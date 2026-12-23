@@ -5,6 +5,9 @@ Saved/
 DerivedDataCache/
 Builds/
 
+# Git LFS writes its hooks here when a tool turns hooks off with core.hooksPath=/dev/null
+/dev/
+
 # IDE files, generated from the .uproject
 .vs/
 .vscode/

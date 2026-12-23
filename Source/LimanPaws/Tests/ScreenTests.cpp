@@ -19,6 +19,8 @@
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
+#include "Mission/MissionObjective.h"
+#include "Mission/MissionSubsystem.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/MoodTrustComponent.h"
 #include "Tests/AutomationCommon.h"
@@ -97,8 +99,21 @@ namespace
 		Test.TestTrue(FString::Printf(TEXT("Nothing has fallen over %s (%d of %d: %s)"), When, Fallen, Total, *Where.Left(120)), Total > 0 && Fallen == 0);
 	}
 
+	/** Waits for something, but not forever. */
+	void Until(float Seconds, TFunction<bool()> Done)
+	{
+		FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShareable(new FUntilCommand([Done = MoveTemp(Done)] { return Done(); }, [] { return true; }, Seconds)));
+	}
+
+	/** How far the first mission is, such as "1 / 10". */
+	FString Pets()
+	{
+		const UMissionObjectiveBase* Step = PlayedWorld()->GetGameInstance()->GetSubsystem<UMissionSubsystem>()->GetCurrentObjective(FGameplayTag::RequestGameplayTag(TEXT("Mission.HarborCharm")));
+		return Step ? Step->GetProgressText().ToString() : FString();
+	}
+
 	/** Takes a picture of the window with everything on it. */
-	void Picture(float Seconds, const TCHAR* Name)
+	void Picture(float Seconds, const FString& Name)
 	{
 		Later(Seconds, [Name] { FScreenshotRequest::RequestScreenshot(FPaths::ProjectDir() / TEXT("Saved/Pictures") / Name, true, false); });
 		Later(0.3f, [] {});
@@ -155,12 +170,20 @@ bool FScreenTest::RunTest(const FString& Parameters)
 	Later(0.f, [this] { Tap(EKeys::Escape); });
 	Later(0.2f, [this] { TestTrue(TEXT("and again plays on"), Page() == EMenuPage::None && !PlayedWorld()->IsPaused()); });
 
-	const TSharedRef<TPair<double, int32>> Timer = MakeShared<TPair<double, int32>>(0.0, 0);
-	Later(0.f, [Timer] { *Timer = { FPlatformTime::Seconds(), int32(GFrameCounter) }; });
-	Later(3.f, [this, Timer]
+	// How the game looks and runs on weaker PCs, up to how it is meant to be.
+	const int32 Picked = ULimanSettings::Get().GetQuality();
+	for (int32 Quality = 0; Quality < 4; ++Quality)
 	{
-		AddInfo(FString::Printf(TEXT("Frames per second: %.0f"), (int32(GFrameCounter) - Timer->Value) / (FPlatformTime::Seconds() - Timer->Key)));
-	});
+		Later(0.f, [Quality] { Visit(TEXT("Zeynep"), 420.f); ULimanSettings::Get().SetQuality(Quality); });
+		const TSharedRef<TPair<double, uint64>> Timer = MakeShared<TPair<double, uint64>>(0.0, 0);
+		Later(3.f, [Timer] { *Timer = { FPlatformTime::Seconds(), GFrameCounter }; });
+		Later(2.f, [this, Timer, Quality]
+		{
+			AddInfo(FString::Printf(TEXT("Graphics quality %d: %.0f frames per second"), Quality, (GFrameCounter - Timer->Value) / (FPlatformTime::Seconds() - Timer->Key)));
+		});
+		Picture(0.f, *FString::Printf(TEXT("Quality%d.png"), Quality));
+	}
+	Later(0.f, [Picked] { ULimanSettings::Get().SetQuality(Picked); });
 
 	Later(0.f, [] { Visit(TEXT("Elif"), 230.f); });
 	Later(1.f, [] { Press(EKeys::E, true); });
@@ -168,18 +191,25 @@ bool FScreenTest::RunTest(const FString& Parameters)
 	Later(0.f, [] { Press(EKeys::E, false); });
 	Later(1.f, [] { Visit(TEXT("Elif"), 75.f); });
 	Later(0.5f, [] { Press(EKeys::F, true); });
-	Picture(2.5f, TEXT("Screen3-Rub.png"));
-	Later(0.f, [] { Press(EKeys::F, false); Visit(TEXT("Kemal"), 200.f); });
-	Picture(1.f, TEXT("Screen4-Grumpy.png"));
+	Picture(1.5f, TEXT("Screen3-Rub.png"));
+	Until(12.f, [] { return Pets() == TEXT("1 / 10"); });
+	Picture(1.2f, TEXT("Screen4-Pet.png"));
+	Later(0.f, [this]
+	{
+		TestEqual(TEXT("Rubbing Elif's legs with real keys earns a pet"), Pets(), FString(TEXT("1 / 10")));
+		Press(EKeys::F, false);
+		Visit(TEXT("Kemal"), 200.f);
+	});
+	Picture(1.f, TEXT("Screen5-Grumpy.png"));
 	Later(0.f, []
 	{
 		Visit(TEXT("Osman"), 260.f);
-		for (int32 Pet = 0; Pet < 10; ++Pet)
+		for (int32 Pet = 1; Pet < 10; ++Pet)
 		{
 			PlayedWorld()->GetGameInstance()->GetSubsystem<UGameEventSubsystem>()->Broadcast({ LimanTags::World_Event_Pet, nullptr, nullptr });
 		}
 	});
-	Picture(1.f, TEXT("Screen5-Complete.png"));
+	Picture(1.f, TEXT("Screen6-Complete.png"));
 	return true;
 }
 

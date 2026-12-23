@@ -6,8 +6,39 @@ A cozy game about a stray cat in a sunny harbor town on Turkey's Mediterranean c
 You move and behave like a real cat: stalking, purring, knocking tea glasses off tables. You also, for no good
 reason, own a hang glider.
 
-**Status: early development. There is nothing to play yet.** The first playable version will appear on the
-[Releases page](https://github.com/Resniick/Liman-Paws/releases). See the [roadmap](docs/roadmap.md).
+**Status: 0.1, the first playable version.** One harbor, six people, one mission: get petted ten times. Diving, the
+hang glider, other animals and four more missions come later; see the [roadmap](docs/roadmap.md).
+
+## Playing it
+
+You need 64-bit Windows 10 or 11 and a graphics card that supports DirectX 12.
+
+1. Download `LimanPaws-0.1.0-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases).
+2. Right-click it, choose **Extract All**, and open the folder. Playing from inside the zip does not work.
+3. Start `LimanPaws.exe`.
+
+**Windows may warn you** with a blue box, "Windows protected your PC". It does so for programs from people who have not
+paid for a signing certificate. If you downloaded the game from the page above, choose **More info** and then
+**Run anyway**. The first start may ask to install Microsoft files that Unreal needs.
+
+| | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Walk, look around | W A S D, mouse | Left stick, right stick |
+| Jump | Space | A |
+| Sprint (hold) | Shift | RT |
+| Stalk | Ctrl | B |
+| Meow | E | X |
+| Rub and purr (hold) | F | Y |
+| Take or give | Q | LB |
+| Groom (hold) | R | D-pad down |
+| Swipe | Left click | RB |
+| Pause | Esc | Menu |
+
+How to win someone over: meow once nearby, walk up while they are curious, and hold the rub button. Meowing too much
+annoys people, and grooming calms them again. Two people in the harbor are grumpy and want something shiny first.
+
+If it runs slowly, lower **Graphics quality** in the settings. Your progress is saved by itself, in
+`%LOCALAPPDATA%\LimanPaws`. To remove the game, delete its folder and that one.
 
 ## Building it yourself
 
@@ -28,4 +59,4 @@ git clone https://github.com/Resniick/Liman-Paws.git
 ## License
 
 Code, documents and original assets are under the [MIT License](LICENSE). The music is not.
-Unreal Engine is covered by [its own license](https://www.unrealengine.com/eula).
+Unreal Engine is covered by [its own license](https://www.unrealengine.com/eula). See [LEGAL.md](LEGAL.md).

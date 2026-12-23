@@ -1,6 +1,6 @@
 # Liman Paws: design
 
-Date: 2026-12-23. Status: waiting for approval.
+Date: 2026-12-23. Status: approved.
 
 Items marked **(my call)** were not in the brief or our conversation. Change any of them.
 

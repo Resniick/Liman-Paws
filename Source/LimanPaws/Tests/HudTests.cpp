@@ -105,6 +105,8 @@ bool FMeterPlaceTest::RunTest(const FString& Parameters)
 	// Up close, the head is above the screen. That is where the cat rubs, so the meter matters most.
 	const FVector2D Close = PlaceMeter(FVector2D(900.f, -700.f), Screen);
 	TestTrue(TEXT("Pulled down when the head is above the screen"), Close.X == 900.f && Close.Y > 50.f && Close.Y < 200.f);
+	const FVector2D Corner = PlaceMeter(FVector2D(300.f, 60.f), Screen);
+	TestTrue(TEXT("Below the mission, which is in the top left corner"), Corner.X == 300.f && Corner.Y > 200.f && Corner.Y < 260.f);
 	const FVector2D Aside = PlaceMeter(FVector2D(5000.f, 3000.f), Screen);
 	TestTrue(TEXT("Pulled in from the side and the bottom"), Aside.X < 1850.f && Aside.X > 1600.f && Aside.Y < 1080.f && Aside.Y > 700.f);
 	return true;

@@ -110,7 +110,13 @@ FHudView ReadHud(const ACatCharacter& Cat)
 FVector2D PlaceMeter(const FVector2D& Head, const FVector2D& Screen)
 {
 	const FVector2D Half(110.f, 90.f); // Half its width, and its height with some air above.
-	return FVector2D(FMath::Clamp(Head.X, Half.X, FMath::Max(Screen.X - Half.X, Half.X)), FMath::Clamp(Head.Y, Half.Y, FMath::Max(Screen.Y - Half.Y, Half.Y)));
+	FVector2D Place(FMath::Clamp(Head.X, Half.X, FMath::Max(Screen.X - Half.X, Half.X)), FMath::Clamp(Head.Y, Half.Y, FMath::Max(Screen.Y - Half.Y, Half.Y)));
+	const FVector2D Mission(540.f, 210.f); // The corner taken by the mission, with half a meter beside and a whole one below.
+	if (Place.X < Mission.X && Place.Y < Mission.Y)
+	{
+		Place.Y = Mission.Y;
+	}
+	return Place;
 }
 
 #undef LOCTEXT_NAMESPACE

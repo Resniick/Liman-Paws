@@ -35,8 +35,18 @@ Close the editor first, then run these in order. Each can be run again at any ti
 
 The map is built entirely by the last script. Changes made to it by hand are lost when the script runs again.
 
+The game's icon comes from `python Tools/make_icon.py`, which needs only Python.
+
 Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 
 - `Tools/run-tests.ps1 -Filter LimanVisual -Render`: the cat, the people and the town, one by one
 - `Tools/run-tests.ps1 -Filter LimanScreen -Game`: the real game window, with everything on screen, on its own save. It presses keys and gamepad buttons
   through the title, the settings and a first meeting, so it also fails if the menus stop working
+
+## Making a release
+
+1. Set `ProjectVersion` in `Config/DefaultGame.ini`.
+2. Run `Tools/package.ps1 -Zip`. It builds the version for players, refuses parts that may not be passed on, adds the
+   license texts and makes `Builds/LimanPaws-<version>-win64.zip`.
+3. Unzip it outside the project and play it: title, music, one pet, quit, start again, Continue.
+4. Tag the commit `v<version>`, push the tag, and publish the zip as a GitHub release.
