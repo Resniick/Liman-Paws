@@ -1,0 +1,41 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "GameplayTagContainer.h"
+#include "MissionDataAsset.generated.h"
+
+class UMissionObjectiveBase;
+
+/** A whole mission as data. New missions built from existing objective types need no code. */
+UCLASS(BlueprintType)
+class LIMANPAWS_API UMissionDataAsset : public UPrimaryDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	/** Unique name for this mission. Add new ones in Project Settings > Gameplay Tags, under Mission. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission", meta = (Categories = "Mission"))
+	FGameplayTag MissionTag;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	FText Title;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission", meta = (MultiLine = true))
+	FText Description;
+
+	/** Missions or rewards that must be finished first. Empty means open from the start. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	FGameplayTagContainer PrerequisiteTags;
+
+	/** Done one after the other, top to bottom. */
+	UPROPERTY(EditAnywhere, Instanced, Category = "Mission")
+	TArray<TObjectPtr<UMissionObjectiveBase>> Objectives;
+
+	/** Given on completion. Other missions can ask for these as prerequisites. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
+	FGameplayTagContainer RewardTags;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission", meta = (Categories = "Music.Mood"))
+	FGameplayTag MusicMood;
+};

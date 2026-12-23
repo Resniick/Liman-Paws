@@ -1,0 +1,21 @@
+#include "Core/LimanTags.h"
+
+namespace LimanTags
+{
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action, "Cat.Action");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Meow, "Cat.Action.Meow");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Meow_Chirp, "Cat.Action.Meow.Chirp");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Meow_Yowl, "Cat.Action.Meow.Yowl");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Meow_Hiss, "Cat.Action.Meow.Hiss");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Purr, "Cat.Action.Purr");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Groom, "Cat.Action.Groom");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Loaf, "Cat.Action.Loaf");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Swipe, "Cat.Action.Swipe");
+
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Pet, "World.Event.Pet");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Trinket_Collected, "World.Event.Trinket.Collected");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Trinket_Given, "World.Event.Trinket.Given");
+
+	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Ambient, "Music.Mood.Ambient");
+	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Combat, "Music.Mood.Combat");
+}

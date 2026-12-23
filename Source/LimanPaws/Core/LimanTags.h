@@ -1,0 +1,24 @@
+#pragma once
+
+#include "NativeGameplayTags.h"
+
+/** Tags the code itself refers to. Mission tags are data and live in Config/DefaultGameplayTags.ini. */
+namespace LimanTags
+{
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Meow);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Meow_Chirp);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Meow_Yowl);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Meow_Hiss);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Purr);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Groom);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Loaf);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Swipe);
+
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Pet);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Trinket_Collected);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Trinket_Given);
+
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Ambient);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Combat);
+}

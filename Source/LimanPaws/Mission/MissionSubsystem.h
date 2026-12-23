@@ -1,0 +1,79 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "MissionSubsystem.generated.h"
+
+class UMissionDataAsset;
+class UMissionObjectiveBase;
+struct FLimanGameEvent;
+
+UENUM()
+enum class EMissionStatus : uint8
+{
+	NotStarted,
+	Active,
+	Complete
+};
+
+/** A mission being played: its data, and private copies of its objectives. */
+USTRUCT()
+struct FActiveMission
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<const UMissionDataAsset> Data;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMissionObjectiveBase>> Objectives;
+
+	int32 ObjectiveIndex = 0;
+};
+
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnMissionChanged, FGameplayTag /*Mission*/, EMissionStatus);
+
+/** Runs missions, feeds them events and saves their progress. Knows nothing about any particular mission. */
+UCLASS()
+class LIMANPAWS_API UMissionSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/**
+	 * Starts a mission, or picks it up where the save left it.
+	 * Returns false if it cannot be played now: already active or complete, prerequisites missing, or set up wrongly.
+	 */
+	bool StartMission(const UMissionDataAsset* Mission);
+
+	EMissionStatus GetStatus(FGameplayTag Mission) const;
+
+	/** The step being worked on, or null if the mission is not active. */
+	const UMissionObjectiveBase* GetCurrentObjective(FGameplayTag Mission) const;
+
+	/** The data of an active mission, or null. */
+	const UMissionDataAsset* GetActiveData(FGameplayTag Mission) const;
+
+	/** The mission the player last made progress in, or the first one started. Empty if none is active. */
+	FGameplayTag GetFocusedMission() const { return Focused; }
+
+	/** A mission started, advanced or finished. Finished missions are reported once. */
+	FOnMissionChanged OnMissionChanged;
+
+private:
+	void HandleEvent(const FLimanGameEvent& Event);
+	void HandleSaveReplaced();
+	void SaveMission(const FActiveMission& Mission, bool bComplete) const;
+
+	UPROPERTY()
+	TMap<FGameplayTag, FActiveMission> Active;
+
+	FGameplayTag Focused;
+
+	FDelegateHandle EventHandle;
+	FDelegateHandle SaveHandle;
+};
