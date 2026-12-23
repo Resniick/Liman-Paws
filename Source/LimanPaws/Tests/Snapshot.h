@@ -21,8 +21,9 @@ namespace LimanSnapshot
 {
 	inline void AddSun(UWorld& World, const FRotator& Direction, float Strength)
 	{
-		ADirectionalLight* Sun = World.SpawnActor<ADirectionalLight>(FVector::ZeroVector, Direction);
+		ADirectionalLight* Sun = World.SpawnActor<ADirectionalLight>();
 		Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+		Sun->SetActorRotation(Direction); // Spawning with a rotation would add it to the light's own tilt.
 		Sun->GetLightComponent()->SetIntensity(Strength);
 		Sun->GetLightComponent()->SetCastShadows(Direction.Pitch < 0.f);
 	}

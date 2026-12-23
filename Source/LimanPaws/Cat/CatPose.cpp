@@ -1,5 +1,7 @@
 #include "Cat/CatPose.h"
 
+#include "Core/Limb.h"
+
 namespace
 {
 	// All sizes in cm, angles in degrees. The body pivots at the middle of the spine.
@@ -16,20 +18,6 @@ namespace
 	constexpr float GallopBeat[4] = { 0.5f, 0.6f, 0.f, 0.1f };
 
 	float Wave(float Radians) { return FMath::Sin(Radians); }
-
-	/** Two rigid halves reaching from a joint to a paw. The knee points towards Pole. */
-	void SolveLeg(const FVector& Joint, const FVector& Paw, const FVector& Pole, FTransform& Upper, FTransform& Lower)
-	{
-		constexpr float Half = CatPose::LegLength;
-		const FVector Direction = (Paw - Joint).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
-		const float Length = FMath::Clamp(float(FVector::Dist(Paw, Joint)), 1.f, 2.f * Half - 0.05f);
-		const FVector Bend = FVector::VectorPlaneProject(Pole, Direction).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
-		const FVector Knee = Joint + Direction * (Length / 2.f) + Bend * FMath::Sqrt(Half * Half - Length * Length / 4.f);
-		const FVector End = Joint + Direction * Length;
-		// Leg meshes hang down from their joint, so their up axis points back at it.
-		Upper = FTransform(FRotationMatrix::MakeFromZX(Joint - Knee, FVector::ForwardVector).ToQuat(), Joint);
-		Lower = FTransform(FRotationMatrix::MakeFromZX(Knee - End, FVector::ForwardVector).ToQuat(), Knee);
-	}
 }
 
 float CatPose::StridesPerSecond(float Speed)
@@ -123,7 +111,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		{
 			Paw.Z = FMath::Max(Paw.Z, 0.f);
 		}
-		SolveLeg(Joint, Paw, Pole, Pose.Parts[CatPart::UpperLeg0 + Leg], Pose.Parts[CatPart::LowerLeg0 + Leg]);
+		SolveLimb(Joint, Paw, Pole, LegLength, Pose.Parts[CatPart::UpperLeg0 + Leg], Pose.Parts[CatPart::LowerLeg0 + Leg]);
 	}
 
 	// Tail: up when content, low when stalking, streaming behind when running, wrapped round when loafing.

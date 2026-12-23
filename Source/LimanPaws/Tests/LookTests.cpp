@@ -5,22 +5,48 @@
 
 #include "Cat/CatCharacter.h"
 #include "Cat/CatPoseComponent.h"
+#include "NPC/HumanCharacter.h"
+#include "NPC/HumanPoseComponent.h"
+#include "World/TrinketPickup.h"
 
 // Pictures for a person to look at. Not part of the normal run: see Tools/run-tests.ps1.
+
+namespace
+{
+	/** A grey floor under light from three sides. */
+	struct FStudio : FTestGame
+	{
+		FStudio()
+			: FTestGame(TEXT("Studio"))
+			, World(*Instance->GetWorld())
+		{
+			SpawnBox(FVector(0.f, 0.f, -50.f), FVector(2000.f, 2000.f, 100.f));
+			LimanSnapshot::AddSun(World, FRotator(-45.f, 150.f, 0.f), 4.f);
+			LimanSnapshot::AddSun(World, FRotator(-25.f, -60.f, 0.f), 1.5f);
+			LimanSnapshot::AddSun(World, FRotator(60.f, 0.f, 0.f), 1.f); // light bouncing up from the ground
+		}
+
+		template <typename T>
+		T* Add(const TCHAR* Blueprint, const FVector& At, float Yaw = 0.f) const
+		{
+			FActorSpawnParameters Always;
+			Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			return World.SpawnActor<T>(LoadClass<T>(nullptr, Blueprint), At, FRotator(0.f, Yaw, 0.f), Always);
+		}
+
+		UWorld& World;
+	};
+
+	const TCHAR* CatBlueprint = TEXT("/Game/Cat/BP_Cat.BP_Cat_C");
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatLookTest, "LimanVisual.CatPoses", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
 bool FCatLookTest::RunTest(const FString& Parameters)
 {
-	FTestGame Game(TEXT("CatLook"));
-	UWorld& World = *Game.Instance->GetWorld();
-	Game.SpawnBox(FVector(0.f, 0.f, -50.f), FVector(2000.f, 2000.f, 100.f));
-	LimanSnapshot::AddSun(World, FRotator(-45.f, 150.f, 0.f), 4.f);
-	LimanSnapshot::AddSun(World, FRotator(-25.f, -60.f, 0.f), 1.5f);
-	LimanSnapshot::AddSun(World, FRotator(60.f, 0.f, 0.f), 1.f); // light bouncing up from the ground
-
-	UClass* CatClass = LoadClass<ACatCharacter>(nullptr, TEXT("/Game/Cat/BP_Cat.BP_Cat_C"));
-	UTEST_NOT_NULL("BP_Cat", CatClass);
-	ACatCharacter* Cat = World.SpawnActor<ACatCharacter>(CatClass, FVector(0.f, 0.f, 14.f), FRotator::ZeroRotator);
+	FStudio Studio;
+	UWorld& World = Studio.World;
+	ACatCharacter* Cat = Studio.Add<ACatCharacter>(CatBlueprint, FVector(0.f, 0.f, 14.f));
+	UTEST_NOT_NULL("BP_Cat", Cat);
 	UCatPoseComponent* Body = Cat->FindComponentByClass<UCatPoseComponent>();
 
 	const auto Moving = [](float Speed, float Stride) { FCatPoseInput In; In.Speed = Speed; In.Stride = Stride; return In; };
@@ -52,6 +78,61 @@ bool FCatLookTest::RunTest(const FString& Parameters)
 		Pictures.Add(Photograph(Pose.Groom + Pose.Swipe > 0.f ? 1.f : -1.f)); // from the side of the busy paw
 	}
 	TestTrue(TEXT("Saved/Pictures/CatPoses.png"), LimanSnapshot::SaveSheet(TEXT("CatPoses"), Pictures, Size, 4));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPeopleLookTest, "LimanVisual.People", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FPeopleLookTest::RunTest(const FString& Parameters)
+{
+	FStudio Studio;
+	struct FLook { const TCHAR* Head; FLinearColor Shirt, Trousers; FHumanPoseInput Pose; };
+	const auto Pose = [](float Speed, float Stride, float Look, float Pet, float Huff)
+	{
+		FHumanPoseInput In;
+		In.Speed = Speed; In.Stride = Stride; In.Look = Look; In.Pet = Pet; In.Huff = Huff;
+		return In;
+	};
+	const FLook Looks[] = {
+		{ TEXT("Ayse"), FLinearColor(0.35f, 0.42f, 0.2f), FLinearColor(0.25f, 0.12f, 0.16f), Pose(110.f, 0.1f, 0.f, 0.f, 0.f) },
+		{ TEXT("Kemal"), FLinearColor(0.05f, 0.12f, 0.25f), FLinearColor(0.16f, 0.13f, 0.08f), Pose(0.f, 0.f, 0.f, 0.f, 1.f) },
+		{ TEXT("Elif"), FLinearColor(0.75f, 0.45f, 0.08f), FLinearColor(0.06f, 0.12f, 0.28f), Pose(0.f, 0.f, 0.f, 1.f, 0.f) },
+		{ TEXT("Osman"), FLinearColor(0.5f, 0.47f, 0.4f), FLinearColor(0.07f, 0.06f, 0.06f), Pose(110.f, 0.6f, 0.f, 0.f, 0.f) },
+		{ TEXT("Zeynep"), FLinearColor(0.1f, 0.35f, 0.33f), FLinearColor(0.5f, 0.45f, 0.35f), Pose(0.f, 0.f, 1.f, 0.f, 0.f) },
+		{ TEXT("Deniz"), FLinearColor(0.8f, 0.78f, 0.72f), FLinearColor(0.12f, 0.25f, 0.4f), Pose(0.f, 0.f, 0.f, 0.f, 0.f) }
+	};
+	const FIntPoint Size(320, 540);
+	TArray<TArray<FColor>> Pictures;
+	for (const FLook& Look : Looks)
+	{
+		AHumanCharacter* Person = Studio.Add<AHumanCharacter>(TEXT("/Game/NPC/BP_Person.BP_Person_C"), FVector(0.f, 0.f, 90.f));
+		UTEST_NOT_NULL("BP_Person", Person);
+		UHumanPoseComponent* Body = Person->FindComponentByClass<UHumanPoseComponent>();
+		Body->HeadMesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/NPC/SM_Head%s"), Look.Head));
+		UTEST_NOT_NULL("Head", Body->HeadMesh.Get());
+		Body->Shirt = Look.Shirt;
+		Body->Trousers = Look.Trousers;
+		Body->Apply(HumanPose::Compute(Look.Pose));
+		AActor* Extra = nullptr;
+		if (Look.Pose.Pet > 0.f)
+		{
+			ACatCharacter* Cat = Studio.Add<ACatCharacter>(CatBlueprint, FVector(46.f, 4.f, 14.f), 90.f);
+			FCatPoseInput Happy;
+			Happy.Purr = 1.f;
+			Cat->FindComponentByClass<UCatPoseComponent>()->Apply(CatPose::Compute(Happy));
+			Extra = Cat;
+		}
+		else if (Look.Pose.Look > 0.f)
+		{
+			Extra = Studio.Add<ATrinketPickup>(TEXT("/Game/NPC/BP_Trinket.BP_Trinket_C"), FVector(90.f, -45.f, 30.f), -40.f);
+		}
+		Pictures.Add(LimanSnapshot::Take(Studio.World, FVector(360.f, -190.f, 130.f), FVector(10.f, 0.f, 90.f), Size, 27.f));
+		Person->Destroy();
+		if (Extra)
+		{
+			Extra->Destroy();
+		}
+	}
+	TestTrue(TEXT("Saved/Pictures/People.png"), LimanSnapshot::SaveSheet(TEXT("People"), Pictures, Size, 6));
 	return true;
 }
 

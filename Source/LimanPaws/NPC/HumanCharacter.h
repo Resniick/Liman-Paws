@@ -1,0 +1,65 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "Interaction/Interactable.h"
+#include "HumanCharacter.generated.h"
+
+class UHumanPoseComponent;
+class UMoodTrustComponent;
+
+/** Someone in town. Strolls between points, stops for a cat that asks nicely, and crouches to pet it. */
+UCLASS()
+class LIMANPAWS_API AHumanCharacter : public ACharacter, public IInteractable
+{
+	GENERATED_BODY()
+
+public:
+	AHumanCharacter();
+
+	/** Shown on screen. */
+	UPROPERTY(EditInstanceOnly, Category = "People")
+	FText DisplayName;
+
+	/** Places to walk between, relative to where the person was put. Empty means standing still. */
+	UPROPERTY(EditInstanceOnly, Category = "People", meta = (MakeEditWidget))
+	TArray<FVector> StrollPoints;
+
+	UPROPERTY(EditAnywhere, Category = "People")
+	float StrollSpeed = 110.f; // cm/s
+
+	/** Time spent standing at each point. */
+	UPROPERTY(EditAnywhere, Category = "People")
+	float PauseSeconds = 4.f;
+
+	/** How long petting takes. */
+	UPROPERTY(EditAnywhere, Category = "People")
+	float PetSeconds = 4.f;
+
+	UMoodTrustComponent* GetMoodTrust() const { return MoodTrust; }
+	bool IsPetting() const { return PetLeft > 0.f; }
+
+	virtual bool CanInteract(const AActor* By) const override;
+	virtual FText GetPrompt() const override;
+	virtual void Interact(AActor* By) override;
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	void Stroll(float DeltaSeconds);
+	void GoToNextPoint(float Pause);
+
+	UPROPERTY(VisibleAnywhere, Category = "People")
+	TObjectPtr<UMoodTrustComponent> MoodTrust;
+
+	UPROPERTY(VisibleAnywhere, Category = "People")
+	TObjectPtr<UHumanPoseComponent> Pose;
+
+	FVector Home = FVector::ZeroVector;
+	int32 NextPoint = 0;
+	float PauseLeft = 0.f; // seconds
+	float Closest = TNumericLimits<float>::Max(); // cm, to the next point so far
+	float StuckFor = 0.f;  // seconds without getting closer
+	float PetLeft = 0.f;   // seconds
+};

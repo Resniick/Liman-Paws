@@ -94,20 +94,12 @@ tail.capsule(ringed, 1.25, 6, along_x((-7.25, 0, 0)), detail=16, segments=10)
 tail.save(FOLDER)
 
 # The Blueprint only says which meshes and sounds the cat uses. How it behaves is in C++.
-path = f"{FOLDER}/BP_Cat"
-blueprint = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
-if not blueprint:
-    factory = unreal.BlueprintFactory()
-    factory.set_editor_property("parent_class", unreal.CatCharacter)
-    blueprint = unreal.AssetToolsHelpers.get_asset_tools().create_asset("BP_Cat", FOLDER, unreal.Blueprint, factory)
-defaults = unreal.get_default_object(blueprint.generated_class())
-pose = defaults.get_component_by_class(unreal.CatPoseComponent)
-for slot, mesh in {"front_mesh": "Front", "back_mesh": "Back", "head_mesh": "Head", "upper_leg_mesh": "UpperLeg",
-                   "lower_leg_mesh": "LowerLeg", "tail_mesh": "Tail"}.items():
-    pose.set_editor_property(slot, unreal.load_asset(f"{FOLDER}/SM_Cat{mesh}"))
-voice = defaults.get_component_by_class(unreal.CatVoiceComponent)
-for slot in ("chirp", "yowl", "hiss", "purr"):
-    voice.set_editor_property(slot, unreal.load_asset(f"{FOLDER}/Voice/MS_Cat{slot.capitalize()}"))
-unreal.BlueprintEditorLibrary.compile_blueprint(blueprint)
-liman_assets.save(blueprint, path)
+liman_assets.blueprint(f"{FOLDER}/BP_Cat", unreal.CatCharacter, {
+    unreal.CatPoseComponent: {
+        f"{slot}_mesh": unreal.load_asset(f"{FOLDER}/SM_Cat{mesh}") for slot, mesh in {
+            "front": "Front", "back": "Back", "head": "Head", "upper_leg": "UpperLeg", "lower_leg": "LowerLeg",
+            "tail": "Tail"}.items()},
+    unreal.CatVoiceComponent: {
+        sound.lower(): unreal.load_asset(f"{FOLDER}/Voice/MS_Cat{sound}") for sound in ("Chirp", "Yowl", "Hiss", "Purr")},
+})
 unreal.log("make_placeholder_cat done")

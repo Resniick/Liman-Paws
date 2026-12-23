@@ -25,7 +25,9 @@ The first run on a computer is slow while Unreal compiles its own shaders. Later
 Close the editor first, then run these in order. Each can be run again at any time.
 
 1. `Tools/import_music.py`: the three tracks and the tension bed
-2. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
-3. `Tools/make_placeholder_cat.py`: the cat's body and `BP_Cat`
+2. `Tools/make_materials.py`: the shared materials
+3. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
+4. `Tools/make_placeholder_cat.py`: the cat's body and `BP_Cat`
+5. `Tools/make_people.py`: the townspeople, the trinket, `BP_Person` and `BP_Trinket`
 
 `Tools/run-tests.ps1 -Filter LimanVisual -Render` saves pictures of the results to `Saved/Pictures`.

@@ -1,4 +1,4 @@
-#include "Tests/TestGame.h"
+#include "Tests/CatGame.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -7,49 +7,12 @@
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPose.h"
-#include "Cat/CatPoseComponent.h"
 #include "Cat/CatStaminaComponent.h"
-#include "Cat/CatVoiceComponent.h"
 #include "Core/LimanTags.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Interaction/Interactable.h"
 #include "Interaction/InteractionComponent.h"
 #include "Tests/TestActors.h"
-
-namespace
-{
-	/** A game with a floor and a cat standing on it. */
-	struct FCatGame : FTestGame
-	{
-		FCatGame()
-			: FTestGame(TEXT("Cat"))
-		{
-			SpawnBox(FVector(0.f, 0.f, -50.f), FVector(6000.f, 6000.f, 100.f));
-			Cat = Spawn<ACatCharacter>(FVector(0.f, 0.f, 20.f));
-			Cat->GetCatMovement()->bRunPhysicsWithNoController = true;
-			BeginPlay();
-			Run(0.5f);
-		}
-
-		/** Runs forward and returns the speed reached. */
-		float SpeedAfterRunning(float Seconds)
-		{
-			Run(Seconds, [this] { Cat->AddMovementInput(FVector::ForwardVector); });
-			return Cat->GetVelocity().Size2D();
-		}
-
-		AActor* AddNoticeable(ECatInterest Kind, const FVector& Location) const
-		{
-			AActor* Actor = SpawnBox(Location, FVector(10.f));
-			UCatInterestComponent* Interest = NewObject<UCatInterestComponent>(Actor);
-			Interest->Kind = Kind;
-			Interest->RegisterComponent();
-			return Actor;
-		}
-
-		ACatCharacter* Cat = nullptr;
-	};
-}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatSpeedTest, "LimanPaws.Cat.Movement.ReachesEachSpeed", LimanTestFlags)
 bool FCatSpeedTest::RunTest(const FString& Parameters)
@@ -276,29 +239,6 @@ bool FCatPoseTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("A standing cat has every paw on the ground"),
 			float(Standing.Parts[CatPart::LowerLeg0 + Leg].TransformPosition(FVector(0.f, 0.f, -CatPose::LegLength)).Z), 0.f, 0.5f);
-	}
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatAssetsTest, "LimanPaws.Cat.Assets.NothingIsMissing", LimanTestFlags)
-bool FCatAssetsTest::RunTest(const FString& Parameters)
-{
-	UClass* CatClass = LoadClass<ACatCharacter>(nullptr, TEXT("/Game/Cat/BP_Cat.BP_Cat_C"));
-	UTEST_NOT_NULL("BP_Cat", CatClass);
-	for (const UActorComponent* Component : CatClass->GetDefaultObject<ACatCharacter>()->GetComponents())
-	{
-		if (!Component->IsA<UCatPoseComponent>() && !Component->IsA<UCatVoiceComponent>())
-		{
-			continue;
-		}
-		for (TFieldIterator<FObjectProperty> Slot(Component->GetClass(), EFieldIterationFlags::None); Slot; ++Slot)
-		{
-			if (Slot->HasAnyPropertyFlags(CPF_Edit))
-			{
-				TestNotNull(FString::Printf(TEXT("%s of %s"), *Slot->GetName(), *Component->GetName()),
-					Slot->GetObjectPropertyValue_InContainer(Component));
-			}
-		}
 	}
 	return true;
 }

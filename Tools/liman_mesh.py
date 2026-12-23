@@ -21,22 +21,15 @@ def rgb(hex_code):
     return unreal.LinearColor(*linear, 1.0)
 
 
+def dyed(shade=1.0):
+    """A part whose color is chosen per object, such as a shirt. See make_materials.py."""
+    return unreal.LinearColor(shade, shade, shade, 0.0)
+
+
 def painted_material():
-    """The shared material: whatever color the mesh was painted, with a matte finish."""
-    if unreal.EditorAssetLibrary.does_asset_exist(PAINTED):
-        return unreal.load_asset(PAINTED)
-    folder, name = PAINTED.rsplit("/", 1)
-    material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        name, folder, unreal.Material, unreal.MaterialFactoryNew())
-    lib = unreal.MaterialEditingLibrary
-    paint = lib.create_material_expression(material, unreal.MaterialExpressionVertexColor, -400, 0)
-    rough = lib.create_material_expression(material, unreal.MaterialExpressionConstant, -400, 250)
-    rough.set_editor_property("r", 0.85)
-    if not (lib.connect_material_property(paint, "", unreal.MaterialProperty.MP_BASE_COLOR)
-            and lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)):
-        raise RuntimeError("Could not connect the painted material")
-    lib.recompile_material(material)
-    liman_assets.save(material, PAINTED)
+    material = unreal.load_asset(PAINTED)
+    if not material:
+        raise RuntimeError("Run make_materials.py first")
     return material
 
 
