@@ -27,7 +27,7 @@ bool FHudKeysTest::RunTest(const FString& Parameters)
 	Is(Controls->Stalk, TEXT("Ctrl"), TEXT("B"));
 	Is(Controls->Meow, TEXT("E"), TEXT("X"));
 	Is(Controls->Purr, TEXT("F"), TEXT("Y"));
-	Is(Controls->Interact, TEXT("Q"), TEXT("LB"));
+	Is(Controls->Interact, TEXT("T"), TEXT("LB"));
 	Is(Controls->Groom, TEXT("R"), TEXT("D-pad down"));
 	Is(Controls->Swipe, TEXT("Left click"), TEXT("RB"));
 	return true;

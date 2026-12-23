@@ -1,4 +1,4 @@
-"""Builds the harbor: L_Harbor, the first mission and the game mode. Everything in the map is placed here.
+"""Builds the harbor: L_Harbor and the game mode. Everything in the map is placed here.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/build_harbor.py
 
@@ -24,32 +24,22 @@ EDGE = 6000
 editor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
-def mission():
-    """Mission 1 is only data: get petted ten times."""
-    path = "/Game/Missions/DA_Mission_HarborCharm"
-    liman_assets.clear_for(path)
-    factory = unreal.DataAssetFactory()
-    factory.set_editor_property("data_asset_class", unreal.MissionDataAsset)
-    folder, name = path.rsplit("/", 1)
-    asset = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.MissionDataAsset, factory)
-    pets = unreal.new_object(unreal.Objective_CountEvent, asset)
-    pets.set_editor_property("description", "Get petted around the harbor")
-    pets.set_editor_property("event_tag", liman_assets.tag("World.Event.Pet"))
-    pets.set_editor_property("required_count", 10)
-    asset.set_editor_property("mission_tag", liman_assets.tag("Mission.HarborCharm"))
-    asset.set_editor_property("title", "Harbor Charming Offensive")
-    asset.set_editor_property("description", "A stray cat needs friends. Say hello, rub some legs, and win over the harbor.")
-    asset.set_editor_property("objectives", [pets])
-    asset.set_editor_property("music_mood", liman_assets.tag("Music.Mood.Ambient"))
-    liman_assets.save(asset, path)
-    return asset
+MISSIONS = ["HarborCharm", "SomethingShiny", "Gravity", "GoodSpots"]  # Made by make_missions.py.
+
+INTRO = [
+    "You came to the harbor asleep in a crate of lemons. Nobody had ordered a cat.",
+    "It was a good summer. Warm stones, fish by the boats, and nobody who minded.",
+    "But now the mornings are cold. The winter rain comes in from the sea, and a stray has nowhere to go when it does.",
+    "An old cat sits on the quay, by the crates. They call him Kaptan. They say he has a plan.",
+]
 
 
-def game_mode(missions):
+def game_mode():
     sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny"}
     made = liman_assets.blueprint("/Game/Core/BP_LimanGameMode", unreal.LimanGameMode, {}, {
         "default_pawn_class": unreal.load_asset("/Game/Cat/BP_Cat").generated_class(),
-        "missions": missions,
+        "missions": [unreal.load_asset(f"/Game/Missions/DA_Mission_{name}") for name in MISSIONS],
+        "intro": INTRO,
         "event_sounds": {liman_assets.tag(k): unreal.load_asset(f"/Game/Audio/World/{v}") for k, v in sounds.items()}})
     return made.generated_class()
 
@@ -65,24 +55,22 @@ def place_mesh(asset, x, y, z, turn=None):
     return actor
 
 
-def put(mesh, x, y, z, yaw=0.0, dye=None, scale=(1, 1, 1), pitch=0.0, roll=0.0, folder="Town", loose=False):
-    """Places a piece. loose pieces can be knocked over."""
+def piece(mesh):
     asset = unreal.load_asset(f"/Game/Town/SM_{mesh}")
     if not asset:
         raise RuntimeError(f"There is no SM_{mesh}. Run make_harbor_kit.py first")
+    return asset
+
+
+def put(mesh, x, y, z, yaw=0.0, dye=None, scale=(1, 1, 1), pitch=0.0, roll=0.0, folder="Town"):
+    """Places a piece."""
+    asset = piece(mesh)
     actor = place_mesh(asset, x, y, z, unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw))
     actor.set_actor_scale3d(unreal.Vector(*scale))
     actor.set_folder_path(folder)
     part = actor.static_mesh_component
     if dye:
         part.set_default_custom_primitive_data_vector4(0, vector4(rgb(dye)))
-    if loose:
-        part.set_mobility(unreal.ComponentMobility.MOVABLE)
-        part.set_collision_profile_name("PhysicsActor")
-        part.set_simulate_physics(True)
-        body = part.get_editor_property("body_instance")
-        body.set_editor_property("start_awake", False)  # Until the cat touches it.
-        part.set_editor_property("body_instance", body)
     return actor
 
 
@@ -98,6 +86,15 @@ def spawn(kind, x, y, z, yaw=0.0, folder="Game"):
     actor = editor.spawn_actor_from_class(kind, unreal.Vector(x, y, z), unreal.Rotator(yaw=yaw))
     actor.set_folder_path(folder)
     return actor
+
+
+def breakable(mesh, event, x, y, z, yaw=0.0):
+    """Something loose that breaks when it falls far enough."""
+    actor = spawn(unreal.Breakable, x, y, z, yaw, folder="Loose")
+    actor.static_mesh_component.set_static_mesh(piece(mesh))
+    for name, value in dict(event_tag=liman_assets.tag(f"World.Event.Broken.{event}"), pieces=piece(f"{mesh}Pieces"),
+                            sound=unreal.load_asset(f"/Game/Audio/World/MS_{event}Break")).items():
+        actor.set_editor_property(name, value)
 
 
 def invisible_wall(x, y, size_x, size_y):
@@ -184,7 +181,7 @@ def bazaar():
     for y in (-3000, -1700, 0, 2500):
         put("Garland", 860, y, 420, yaw=90, folder="Bazaar")
     for i, y in enumerate((-3480, -3400, 1980, 2060)):
-        put("FlowerPot", 560, y, QUAY, loose=True, folder="Loose")
+        breakable("FlowerPot", "Pot", 560, y, QUAY)
 
 
 def waterfront():
@@ -222,11 +219,11 @@ def square():
         put("Table", x, y, TERRACE, folder="Tea garden")
         for dx, dy in ((68, 0), (-68, 8), (6, 70)):
             put("Stool", x + dx, y + dy, TERRACE, yaw=dx + dy, folder="Tea garden")
-        for dx, dy in ((20, 5), (-18, -14)):
-            put("TeaGlass", x + dx, y + dy, TERRACE + 71, loose=True, folder="Loose")
+        for dx, dy in ((20, 5), (-18, -14), (-8, 22)):
+            breakable("TeaGlass", "Glass", x + dx, y + dy, TERRACE + 71, yaw=dx * 7)
     put("IceCreamCart", 2450, 2900, TERRACE, folder="Square")
     for i in range(5):
-        put("FlowerPot", 1830, 2000 + i * 260, TERRACE + 64, loose=True, folder="Loose")
+        breakable("FlowerPot", "Pot", 1830, 2000 + i * 260, TERRACE + 64)
     for x, y in ((2300, -4700), (4300, 3900), (4400, -3600)):
         put("Cypress", x, y, TERRACE, folder="Square")
 
@@ -256,6 +253,46 @@ def people():
         mood = person.get_component_by_class(unreal.MoodTrustComponent)
         mood.set_editor_property("grumpy", grumpy)
         mood.set_editor_property("person_id", name)
+
+
+GREETING = [
+    "So. You're the one from the lemon crate.",
+    "Kaptan. Eleven winters on this quay, and nine of them with one eye. Don't ask.",
+    "Listen. The town is voting on a cat house. A roof, a blanket, out of the wind. Right here, beside me.",
+    "Most of them haven't made up their minds. I'm too old to be charming. You're not.",
+]
+RESTING = ["Out of the wind, a warm blanket, and a view of the boats. Not bad for a cat from a lemon crate."]
+
+
+def kaptan():
+    """The old cat who gives the missions, where the game begins, and the house that is built beside him in the end."""
+    him = spawn(unreal.load_asset("/Game/Cat/BP_Kaptan").generated_class(), -430, -500, QUAY + 21, yaw=-160, folder="Kaptan")
+    him.set_actor_label("Kaptan")
+    him.set_actor_scale3d(unreal.Vector(1.12, 1.12, 1.12))
+    for name, value in dict(person_id="Kaptan", display_name="Kaptan", whereabouts="The old cat on the quay, by the crates",
+                            greeting=GREETING, resting=RESTING).items():
+        him.set_editor_property(name, value)
+    put("Crate", -330, -360, QUAY, yaw=12, folder="Kaptan")
+    put("Crate", -395, -345, QUAY, yaw=-9, folder="Kaptan")
+    put("Crate", -355, -350, QUAY + 60, yaw=31, scale=(0.75, 0.75, 0.75), folder="Kaptan")
+    put("Barrel", -262, -330, QUAY, folder="Kaptan")
+    home = spawn(unreal.ShownAfter, -330, -690, QUAY, yaw=12, folder="Kaptan")
+    home.static_mesh_component.set_static_mesh(piece("CatHouse"))
+    everything = unreal.GameplayTagContainer()
+    everything.import_text("(GameplayTags=(" + ",".join(f'(TagName="Mission.{name}")' for name in MISSIONS) + "))")
+    home.set_editor_property("missions", everything)
+
+
+def sunny_spots():
+    for name, shown, x, y, z, dye in (("Quay", "The quay", -1190, 500, QUAY, "#c9583f"), ("Terrace", "The terrace", 2010, 420, TERRACE, "#e0b04a"),
+                                      ("Pier", "The end of the pier", -4790, -1540, QUAY, "#3f8f97")):
+        spot = spawn(unreal.SunnySpot, x, y, z, folder="Kaptan")
+        spot.set_actor_label(f"Sunny{name}")
+        cushion = spot.get_component_by_class(unreal.StaticMeshComponent)
+        cushion.set_static_mesh(piece("Cushion"))
+        cushion.set_default_custom_primitive_data_vector4(0, vector4(rgb(dye)))
+        spot.set_editor_property("event_tag", liman_assets.tag(f"World.Event.Rest.{name}"))
+        spot.set_editor_property("display_name", shown)
 
 
 def rules():
@@ -307,7 +344,7 @@ def light():
 
 
 liman_assets.clear_for(MAP, ".umap")
-mode = game_mode([mission()])
+mode = game_mode()
 world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
 land()
 houses()
@@ -315,6 +352,8 @@ bazaar()
 waterfront()
 square()
 people()
+kaptan()
+sunny_spots()
 rules()
 title_view()
 light()

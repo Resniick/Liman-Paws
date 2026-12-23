@@ -2,11 +2,14 @@
 
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatMovementComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/LimanSettings.h"
 #include "Core/PosedMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
 #include "GroomAsset.h"
 #include "GroomBindingAsset.h"
 #include "GroomComponent.h"
@@ -34,6 +37,8 @@ void UCatPoseComponent::BeginPlay()
 	Feet = GetRelativeLocation();
 	LastYaw = GetOwner()->GetActorRotation().Yaw;
 	LastHeight = GetOwner()->GetActorLocation().Z;
+	Input.Sit = bSits ? 1.f : 0.f;
+	Input.Time = FMath::Fmod(LastHeight * 0.37f + GetOwner()->GetActorLocation().X * 0.013f, 7.f); // Two cats must not breathe as one.
 	Apply(CatPose::Compute(Input));
 }
 
@@ -45,6 +50,18 @@ void UCatPoseComponent::Apply(const FCatPose& Pose)
 		Body->SetSkeletalMesh(Mesh);
 		Body->SetupAttachment(this);
 		Body->RegisterComponent();
+		for (const TPair<FName, TObjectPtr<UMaterialInterface>>& Look : Looks)
+		{
+			Body->SetMaterialByName(Look.Key, Look.Value);
+		}
+		if (Collar)
+		{
+			Worn = NewObject<UStaticMeshComponent>(GetOwner());
+			Worn->SetStaticMesh(Collar);
+			Worn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Worn->SetupAttachment(this);
+			Worn->RegisterComponent();
+		}
 		if (Fur)
 		{
 			Hairs = NewObject<UGroomComponent>(GetOwner());
@@ -54,6 +71,10 @@ void UCatPoseComponent::Apply(const FCatPose& Pose)
 		}
 	}
 	Body->SetPose(CatPose::Names(), Pose.Bones);
+	if (Worn)
+	{
+		Worn->SetRelativeTransform(Pose.Bones[CatBone::neck1]);
+	}
 	Shown = Pose;
 }
 
@@ -62,6 +83,31 @@ FVector UCatPoseComponent::GetBackSpot(float Along) const
 	constexpr float Skin = 5.f; // cm from the spine to the fur on top
 	const FVector Shoulders = Shown.Bones[CatBone::neck1].GetLocation(), Rump = Shown.Bones[CatBone::pelvis].GetLocation();
 	return GetComponentTransform().TransformPosition(FMath::Lerp(Shoulders, Rump, Along) + FVector(0.f, 0.f, Skin));
+}
+
+void UCatPoseComponent::TurnHead(float DeltaTime)
+{
+	FRotator Wanted = FRotator::ZeroRotator;
+	if (const AActor* Who = LookingAt.Get())
+	{
+		const FVector To = GetComponentTransform().InverseTransformPosition(Who->GetActorLocation()) - Shown.Bones[CatBone::head].GetLocation();
+		Wanted = To.Rotation();
+		Wanted.Pitch = FMath::Clamp(Wanted.Pitch, -30.f, 35.f);
+		Wanted.Yaw = FMath::Clamp(Wanted.Yaw, -75.f, 75.f);
+	}
+	Input.Look = FMath::RInterpTo(Input.Look, Wanted, DeltaTime, 5.f);
+}
+
+void UCatPoseComponent::ShowHairs()
+{
+	if (!Hairs)
+	{
+		return;
+	}
+	constexpr float Far = 1200.f; // cm, where nobody sees the difference
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const bool bNear = !Player || !Player->PlayerCameraManager || FVector::Dist(Player->PlayerCameraManager->GetCameraLocation(), GetComponentLocation()) < Far;
+	Hairs->SetVisibility(bNear && ULimanSettings::Get().GetQuality() > 0); // Does nothing when it is already so.
 }
 
 void UCatPoseComponent::FollowGround(float DeltaTime)
@@ -94,12 +140,21 @@ float UCatPoseComponent::GroundUnder(const FVector& Place) const
 void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (!Movement || DeltaTime <= 0.f)
+	if (DeltaTime <= 0.f)
 	{
 		return;
 	}
+	Input.Time += DeltaTime;
+	TurnHead(DeltaTime);
+	ShowHairs();
 
 	const auto Blend = [DeltaTime](float& Value, bool bOn, float Speed) { Value = FMath::FInterpTo(Value, bOn ? 1.f : 0.f, DeltaTime, Speed); };
+	Blend(Input.Sit, bSits && Input.Speed < 15.f && Input.Air < 0.5f, 3.f);
+	if (!Movement)
+	{
+		Apply(CatPose::Compute(Input)); // Never walks.
+		return;
+	}
 	const ECatAction Action = Behavior ? Behavior->GetCurrentAction() : ECatAction::None;
 	const bool bFalling = Movement->IsFalling();
 	if (Input.Air > 0.5f && !bFalling)
@@ -124,7 +179,6 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	LastYaw = Yaw;
 	Input.Speed = FMath::FInterpTo(Input.Speed, float(Movement->Velocity.Size2D()), DeltaTime, 12.f);
 	Input.VerticalSpeed = bFalling ? Movement->Velocity.Z : 0.f;
-	Input.Time += DeltaTime;
 
 	FollowGround(DeltaTime);
 	const FTransform& Ground = GetComponentTransform();
@@ -137,10 +191,6 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Steps.Advance(DeltaTime, Ground, Movement->Velocity, Input.TurnRate, [this](const FVector& Place) { return GroundUnder(Place); });
 	}
 	Steps.Tell(Input, Ground);
-	if (Hairs)
-	{
-		Hairs->SetVisibility(ULimanSettings::Get().GetQuality() > 0); // Does nothing when it is already so.
-	}
 	Apply(CatPose::Compute(Input));
 }
 

@@ -1,11 +1,16 @@
-"""The cat's coat: a grey-brown mackerel tabby with a white bib and socks. Color, direction and length of the fur
-at any point of the body."""
+"""The cats' coats: the player's grey-brown mackerel tabby with a white bib and socks, and Kaptan, an old ginger tom.
+Color, direction and length of the fur at any point of the body."""
+from types import SimpleNamespace
+
 import numpy as np
 
 import cat_shape as shape
 from liman_paint import clouds, color, mix, noise, step, unit
 
-GROUND, DARK, CREAM, WHITE = color("#8b7760"), color("#261e19"), color("#d3b894"), color("#efe8dc")
+STRAY = SimpleNamespace(ground=color("#8b7760"), dark=color("#261e19"), cream=color("#d3b894"), white=color("#efe8dc"),
+                        flank=color("#a5835f"), bridge=color("#8d6748"), stripes=0.92, bib=1.0, socks=1.0, old=False)
+KAPTAN = SimpleNamespace(ground=color("#b37a45"), dark=color("#83431f"), cream=color("#dfbf92"), white=color("#ece4d6"),
+                         flank=color("#c3935c"), bridge=color("#a96f40"), stripes=0.72, bib=1.7, socks=1.5, old=True)
 NOSE, SKIN, PAD, RIM = color("#b3685c"), color("#c98f80"), color("#7d5148"), color("#1b1411")
 H = shape.HEAD
 
@@ -24,7 +29,7 @@ def _line(d, width):
     return step(width, width * 0.45, np.abs(d))
 
 
-def paint(p, n):
+def paint(p, n, look=STRAY):
     """Linear color and how furry it is (0 on the nose, pads and inside the ears)."""
     x, y, z, h, head, ear, tail, leg = _parts(p)
     hx, hz = h[..., 0], h[..., 2]
@@ -53,23 +58,28 @@ def paint(p, n):
     stripes = mix(stripes, face, head)
     stripes = stripes * (1 - ear) + ear * 0.55
 
-    c = mix(GROUND, GROUND * 0.62, np.clip(step(18, 23.5, z) * 0.6 + rough * 0.5, 0, 1) * (1 - head))
+    ground, dark, cream, white = look.ground, look.dark, look.cream, look.white
+    c = mix(ground, ground * 0.62, np.clip(step(18, 23.5, z) * 0.6 + rough * 0.5, 0, 1) * (1 - head))
     c = c * (1 + (fine * 0.35)[..., None])
-    c = mix(c, color("#a5835f"), 0.3 * step(0.2, 0.8, side) * (1 - head))
-    c = mix(c, CREAM, step(13.8, 11.9, z + rough * 1.2) * step(-0.2, -0.75, n[..., 2]) * (1 - tail) * (1 - head))
-    c = mix(c, DARK * (1 + fine[..., None] * 0.5), np.clip(stripes, 0, 1) * 0.92)
+    c = mix(c, look.flank, 0.3 * step(0.2, 0.8, side) * (1 - head))
+    c = mix(c, cream, step(13.8, 11.9, z + rough * 1.2) * step(-0.2, -0.75, n[..., 2]) * (1 - tail) * (1 - head))
+    c = mix(c, dark * (1 + fine[..., None] * 0.5), np.clip(stripes, 0, 1) * look.stripes)
 
     # Pale around the eyes, on the muzzle and the chin.
     eye = np.linalg.norm(np.stack((p[..., 0], y, z), -1) - shape.EYE, axis=-1)
-    c = mix(c, CREAM * 1.05, head * step(2.05, 1.55, eye + rough * 0.3) * 0.75)
-    c = mix(c, color("#8d6748"), head * _line(y, 0.75) * step(1.6, 0.9, hz) * step(2.6, 3.4, hx) * 0.7)
+    c = mix(c, cream * 1.05, head * step(2.05, 1.55, eye + rough * 0.3) * 0.75)
+    c = mix(c, look.bridge, head * _line(y, 0.75) * step(1.6, 0.9, hz) * step(2.6, 3.4, hx) * 0.7)
     muzzle = head * step(-0.55, -1.0, hz - np.clip(y - 1.6, 0, 2) * -0.5 + rough * 0.25) * step(1.6, 2.7, hx + rough) * step(2.6, 2.0, y)
-    c = mix(c, WHITE, muzzle)
+    c = mix(c, white, muzzle)
     # Bib and socks.
-    bib = step(1.0, 0.0, np.sqrt((y / 3.0) ** 2 + ((z - 17.5) / 6.4) ** 2) + rough * 0.8 - 0.35) * step(10.5, 12.5, x) * step(0.05, 0.35, n[..., 0] - n[..., 2] * 0.5)
-    c = mix(c, WHITE, np.clip(np.maximum(bib, head * step(-1.9, -2.6, hz + rough * 0.5) * step(-1.5, 0.5, hx)), 0, 1))
-    sock = np.where(x > 0, 3.7, 4.8) + rough * 1.8 + fine
-    c = mix(c, WHITE * 0.97, step(sock + 0.35, sock - 0.35, z))
+    bib = step(1.0, 0.0, np.sqrt((y / 3.0) ** 2 + ((z - 17.5) / 6.4) ** 2) / look.bib + rough * 0.8 - 0.35) * step(10.5, 12.5, x) * step(0.05, 0.35, n[..., 0] - n[..., 2] * 0.5)
+    c = mix(c, white, np.clip(np.maximum(bib, head * step(-1.9, -2.6, hz + rough * 0.5) * step(-1.5, 0.5, hx)), 0, 1))
+    sock = np.where(x > 0, 3.7, 4.8) * look.socks + rough * 1.8 + fine
+    c = mix(c, white * 0.97, step(sock + 0.35, sock - 0.35, z))
+
+    if look.old:  # Grey has crept over the face.
+        grey = head * step(-2.0, 2.5, hx) * step(3.4, 0.6, hz) * np.clip(0.30 + rough * 0.9 + fine * 0.8, 0, 0.75)
+        c = mix(c, white * 0.9, grey)
 
     # Bare skin: nose, eyelids, pads, and pink inside the ears.
     nose = step(0.75, 0.55, np.linalg.norm((h - np.array((5.0, 0, -0.72))) / (0.9, 1.02, 0.62), axis=-1)) * head
@@ -79,6 +89,11 @@ def paint(p, n):
     inner = ear * step(0.15, 0.55, n[..., 0] * 0.88 + np.sign(p[..., 1]) * n[..., 1] * 0.48) * step(0.4, -0.6, hx)
     pads = step(0.25, 0.1, z) * step(-0.6, -0.9, n[..., 2])
     c = mix(c, SKIN * 0.9, inner * 0.85)
+    if look.old:  # An old fight has left its mark across the left eye.
+        slant = (p[..., 1] - shape.EYE[1]) - (z - shape.EYE[2]) * 0.32
+        scar = head * _line(slant + rough * 0.25, 0.17) * step(3.1, 2.5, np.abs(z - shape.EYE[2])) * step(-0.5, 0.6, hx)
+        c = mix(c, SKIN * 0.8, scar * 0.9)
+        lids = np.where(p[..., 1] > 0, 0, lids)  # That eye is shut, and furry like the rest.
     c = mix(c, NOSE, nose)
     c = mix(c, RIM, np.clip(lids + split + mouth, 0, 1))
     c = mix(c, PAD, pads)

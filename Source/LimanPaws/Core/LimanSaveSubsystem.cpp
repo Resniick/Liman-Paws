@@ -111,6 +111,11 @@ void ULimanSaveSubsystem::LoadSlot(const FString& Slot)
 	{
 		Current = NewObject<ULimanSaveGame>(this);
 	}
+	else if (Current->Version < 1)
+	{
+		// 0.1 had one mission, which began by itself. It must go on, also if nobody had petted the cat yet.
+		Current->Missions.FindOrAdd(FGameplayTag::RequestGameplayTag(TEXT("Mission.HarborCharm")));
+	}
 	OnSaveReplaced.Broadcast();
 }
 

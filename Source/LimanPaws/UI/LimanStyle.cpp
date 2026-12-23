@@ -9,6 +9,12 @@ const FSlateBrush* LimanStyle::Panel()
 	return &Brush;
 }
 
+const FSlateBrush* LimanStyle::Paper()
+{
+	static const FSlateRoundedBoxBrush Brush(DeepSea.CopyWithNewOpacity(0.9f), 16.f);
+	return &Brush;
+}
+
 const FSlateBrush* LimanStyle::KeyCap()
 {
 	static const FSlateRoundedBoxBrush Brush(Cream, 6.f);
@@ -24,6 +30,12 @@ const FSlateBrush* LimanStyle::Chosen()
 const FSlateBrush* LimanStyle::Pad()
 {
 	static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 14.f);
+	return &Brush;
+}
+
+const FSlateBrush* LimanStyle::Mark()
+{
+	static const FSlateRoundedBoxBrush Brush(Gold, 20.f, Cream, 2.f);
 	return &Brush;
 }
 

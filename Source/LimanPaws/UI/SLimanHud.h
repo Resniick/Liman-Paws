@@ -6,7 +6,7 @@
 
 class APlayerController;
 
-/** Draws a FHudView: mission top left, stamina and trinkets bottom left, hint bottom middle, meter over a person. */
+/** Draws a FHudView: mission top left, stamina and trinkets bottom left, hint bottom middle, meter over a person, and a mark over whoever has a mission. */
 class SLimanHud : public SCompoundWidget
 {
 public:
@@ -17,7 +17,7 @@ public:
 	void Construct(const FArguments& Arguments);
 
 	/** Congratulates the player for a few seconds. */
-	void ShowMissionComplete();
+	void ShowMissionComplete(const FText& Title);
 
 	virtual void Tick(const FGeometry& Geometry, const double CurrentTime, const float DeltaTime) override;
 
@@ -27,6 +27,8 @@ private:
 	TSharedRef<SWidget> MakeBody();
 	TSharedRef<SWidget> MakeMeter();
 	TSharedRef<SWidget> MakeBanner();
+	TSharedRef<SWidget> MakeMark();
+	void UpdateMark(const APlayerController& Controller, const FGeometry& Geometry);
 
 	FText GetMoodText() const;
 	FSlateColor GetMoodColor() const;
@@ -35,8 +37,9 @@ private:
 	FHudView View;
 	FText KeyText;
 	FText FinishedTitle;
-	FText LastTitle;
 	FVector2D MeterAt = FVector2D::ZeroVector;
 	bool bMeterVisible = false;
+	FVector2D MarkAt = FVector2D::ZeroVector;
+	FText MarkText;
 	float BannerLeft = 0.f; // seconds
 };

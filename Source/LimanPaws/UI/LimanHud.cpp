@@ -5,9 +5,11 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Mission/MissionDataAsset.h"
 #include "Mission/MissionSubsystem.h"
 #include "UI/SLimanHud.h"
 #include "UI/SLimanMenu.h"
+#include "UI/SLimanTalk.h"
 
 void ALimanHud::BeginPlay()
 {
@@ -19,6 +21,8 @@ void ALimanHud::BeginPlay()
 	}
 	Screen = SNew(SLimanHud).Player(PlayerOwner.Get());
 	Viewport->AddViewportWidgetContent(Screen.ToSharedRef(), 0);
+	TalkScreen = SNew(SLimanTalk).Player(Cast<ALimanPlayerController>(PlayerOwner));
+	Viewport->AddViewportWidgetContent(TalkScreen.ToSharedRef(), 5);
 	MenuScreen = SNew(SLimanMenu).Player(Cast<ALimanPlayerController>(PlayerOwner));
 	Viewport->AddViewportWidgetContent(MenuScreen.ToSharedRef(), 10);
 	MissionHandle = GetGameInstance()->GetSubsystem<UMissionSubsystem>()->OnMissionChanged.AddUObject(this, &ALimanHud::HandleMissionChanged);
@@ -31,9 +35,11 @@ void ALimanHud::EndPlay(const EEndPlayReason::Type Reason)
 		if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 		{
 			Viewport->RemoveViewportWidgetContent(Screen.ToSharedRef());
+			Viewport->RemoveViewportWidgetContent(TalkScreen.ToSharedRef());
 			Viewport->RemoveViewportWidgetContent(MenuScreen.ToSharedRef());
 		}
 		Screen.Reset();
+		TalkScreen.Reset();
 		MenuScreen.Reset();
 	}
 	if (UMissionSubsystem* Missions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMissionSubsystem>() : nullptr)
@@ -48,10 +54,17 @@ TSharedPtr<SWidget> ALimanHud::GetMenuWidget() const
 	return MenuScreen;
 }
 
+TSharedPtr<SWidget> ALimanHud::GetTalkWidget() const
+{
+	return TalkScreen;
+}
+
 void ALimanHud::HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status)
 {
 	if (Status == EMissionStatus::Complete && Screen)
 	{
-		Screen->ShowMissionComplete();
+		const TArray<TObjectPtr<const UMissionDataAsset>>& All = GetGameInstance()->GetSubsystem<UMissionSubsystem>()->GetMissions();
+		const TObjectPtr<const UMissionDataAsset>* Finished = All.FindByPredicate([Mission](const UMissionDataAsset* Each) { return Each->MissionTag == Mission; });
+		Screen->ShowMissionComplete(Finished ? (*Finished)->Title : FText());
 	}
 }

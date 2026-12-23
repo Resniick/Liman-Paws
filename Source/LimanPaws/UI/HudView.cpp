@@ -8,13 +8,16 @@
 #include "Core/LimanSaveGame.h"
 #include "Core/LimanSaveSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "Interaction/Interactable.h"
 #include "Interaction/InteractionComponent.h"
 #include "Mission/MissionDataAsset.h"
 #include "Mission/MissionObjective.h"
 #include "Mission/MissionSubsystem.h"
 #include "NPC/HumanCharacter.h"
+#include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
+#include "World/SunnySpot.h"
 
 #define LOCTEXT_NAMESPACE "Hud"
 
@@ -84,6 +87,25 @@ FHudView ReadHud(const ACatCharacter& Cat)
 		View.MissionProgress = Step->GetProgressText();
 	}
 
+	constexpr float NewsRange = 2500.f; // cm
+	for (TActorIterator<AMissionGiver> It(Cat.GetWorld()); It; ++It)
+	{
+		if (!It->HasNews())
+		{
+			continue;
+		}
+		if (View.MissionTitle.IsEmpty())
+		{
+			View.MissionTitle = It->GetPrompt();
+			View.MissionStep = It->Whereabouts;
+			View.Giver = *It;
+		}
+		else if (FVector::Dist2D(It->GetActorLocation(), Cat.GetActorLocation()) < NewsRange)
+		{
+			View.Giver = *It;
+		}
+	}
+
 	// While rubbing, the meter stays on that person even if someone else walks past.
 	const ECatAction Action = Cat.GetBehavior()->GetCurrentAction();
 	const AActor* Nearest = Action == ECatAction::Purr ? Cat.GetBehavior()->GetTarget()
@@ -100,6 +122,10 @@ FHudView ReadHud(const ACatCharacter& Cat)
 		View.Hint = Usable->GetPrompt();
 		View.HintAction = Cat.GetControls().Interact;
 	}
+	else if (ASunnySpot::FindAt(Cat.GetWorld(), Cat.GetActorLocation()) && Action == ECatAction::None)
+	{
+		View.Hint = LOCTEXT("Sun", "Sit still and enjoy the sun");
+	}
 	else if (Person && Action != ECatAction::Purr && Action != ECatAction::Groom)
 	{
 		LimanHudView::AddHint(View, Cat, *Person);
@@ -107,16 +133,29 @@ FHudView ReadHud(const ACatCharacter& Cat)
 	return View;
 }
 
+static FVector2D KeepOffMission(const FVector2D& Place)
+{
+	const FVector2D Mission(540.f, 210.f); // The corner taken by the mission, with half a meter beside and a whole one below.
+	return Place.X < Mission.X && Place.Y < Mission.Y ? FVector2D(Place.X, Mission.Y) : Place;
+}
+
 FVector2D PlaceMeter(const FVector2D& Head, const FVector2D& Screen)
 {
 	const FVector2D Half(110.f, 90.f); // Half its width, and its height with some air above.
 	FVector2D Place(FMath::Clamp(Head.X, Half.X, FMath::Max(Screen.X - Half.X, Half.X)), FMath::Clamp(Head.Y, Half.Y, FMath::Max(Screen.Y - Half.Y, Half.Y)));
-	const FVector2D Mission(540.f, 210.f); // The corner taken by the mission, with half a meter beside and a whole one below.
-	if (Place.X < Mission.X && Place.Y < Mission.Y)
+	return KeepOffMission(Place);
+}
+
+FVector2D PlaceMark(const FVector2D& Where, bool bInFront, bool bToTheRight, const FVector2D& Screen)
+{
+	const FVector2D Edge(110.f, 90.f);
+	constexpr float Bottom = 160.f; // Where the hint is.
+	if (!bInFront)
 	{
-		Place.Y = Mission.Y;
+		return FVector2D(bToTheRight ? Screen.X - Edge.X : Edge.X, Screen.Y * 0.45f);
 	}
-	return Place;
+	FVector2D Place(FMath::Clamp(Where.X, Edge.X, FMath::Max(Screen.X - Edge.X, Edge.X)), FMath::Clamp(Where.Y, Edge.Y, FMath::Max(Screen.Y - Bottom, Edge.Y)));
+	return KeepOffMission(Place);
 }
 
 #undef LOCTEXT_NAMESPACE

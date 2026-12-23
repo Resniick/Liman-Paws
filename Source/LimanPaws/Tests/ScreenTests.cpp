@@ -6,6 +6,8 @@
 #include "Cat/CatCharacter.h"
 #include "Core/GameEventSubsystem.h"
 #include "Core/LimanPlayerController.h"
+#include "Core/LimanSaveGame.h"
+#include "Core/LimanSaveSubsystem.h"
 #include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "Core/PosedMeshComponent.h"
@@ -27,12 +29,16 @@
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
+#include "Mission/MissionDataAsset.h"
 #include "Mission/MissionObjective.h"
 #include "Mission/MissionSubsystem.h"
 #include "NPC/HumanCharacter.h"
+#include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
 #include "Tests/AutomationCommon.h"
 #include "UnrealClient.h"
+#include "World/Breakable.h"
+#include "World/SunnySpot.h"
 
 namespace
 {
@@ -64,6 +70,8 @@ namespace
 		FSlateApplication::Get().ProcessKeyUpEvent(Event);
 	}
 
+	FConversation& Talk() { return CastChecked<ALimanPlayerController>(Player())->GetConversation(); }
+
 	EMenuPage Page() { return CastChecked<ALimanPlayerController>(Player())->GetMenu().GetPage(); }
 
 	/** Puts the cat in front of someone, both looking at each other, seen a little from the side. */
@@ -85,6 +93,14 @@ namespace
 	{
 		FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShareable(new FWaitLatentCommand(Seconds)));
 		FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShareable(new FFunctionLatentCommand([What = MoveTemp(What)] { What(); return true; })));
+	}
+
+	/** Straight to the play, with the first mission running. */
+	void SkipStory()
+	{
+		while (Talk().IsOpen()) { Talk().Handle(EMenuInput::Choose); }
+		UMissionSubsystem* Missions = PlayedWorld()->GetGameInstance()->GetSubsystem<UMissionSubsystem>();
+		Missions->StartMission(Missions->GetMissions()[0]);
 	}
 
 	/** Glasses and flower pots must wait for the cat, also while the game is still loading. */
@@ -190,6 +206,7 @@ bool FCatMovesTest::RunTest(const FString& Parameters)
 	{
 		Tap(EKeys::Enter);
 		TestTrue(TEXT("New Game starts"), Page() == EMenuPage::None);
+		SkipStory();
 		*Start = Player()->GetPawn()->GetActorTransform();
 		*Eye = PlayedWorld()->SpawnActor<ACameraActor>();
 		(*Eye)->GetCameraComponent()->SetFieldOfView(28.f);
@@ -245,6 +262,7 @@ bool FRubScreenTest::RunTest(const FString& Parameters)
 	UTEST_NOT_NULL("The game is running", PlayedWorld());
 	FAssetCompilingManager::Get().FinishAllCompilation();
 	Later(2.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, [] { SkipStory(); });
 	Later(0.5f, [] { Visit(TEXT("Elif"), 85.f); });
 	Later(0.5f, [] { Press(EKeys::E, true); });
 	Later(0.2f, []
@@ -272,6 +290,121 @@ bool FRubScreenTest::RunTest(const FString& Parameters)
 		Player()->SetViewTarget(Player()->GetPawn());
 	});
 	Picture(0.3f, TEXT("Pet6.png"));
+	return true;
+}
+
+/** The story as a player meets it, with real keys: the opening, Kaptan and his offer, a broken glass, a warm cushion and the house. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStoryScreenTest, "LimanScreen.Story", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FStoryScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	const auto Kaptan = [] { return *TActorIterator<AMissionGiver>(PlayedWorld()); };
+	const auto Events = [] { return PlayedWorld()->GetGameInstance()->GetSubsystem<UGameEventSubsystem>(); };
+	const auto Missions = [] { return PlayedWorld()->GetGameInstance()->GetSubsystem<UMissionSubsystem>(); };
+	Later(9.f, [] { Tap(EKeys::Enter); });
+	Later(0.5f, [this] { TestTrue(TEXT("New Game tells the story"), Talk().IsOpen()); });
+	Picture(0.3f, TEXT("Story01-Intro.png"));
+	for (int32 Page = 0; Page < 4; ++Page) { Later(0.2f, [] { Tap(EKeys::SpaceBar); }); }
+	Later(2.5f, [this] { TestFalse(TEXT("Space reads it to the end"), Talk().IsOpen()); });
+	Picture(0.f, TEXT("Story02-Start.png"));
+	Later(0.f, [] { Press(EKeys::W, true); });
+	Later(3.4f, [] { Press(EKeys::W, false); });
+	Picture(0.6f, TEXT("Story03-Near.png"));
+	Later(0.f, [] { Press(EKeys::T, true); });
+	Later(0.1f, [this] { Press(EKeys::T, false); TestTrue(TEXT("T talks"), Talk().IsOpen()); });
+	Picture(2.f, TEXT("Story04-Greeting.png"));
+	for (int32 Page = 0; Page < 5; ++Page) { Later(0.2f, [] { Tap(EKeys::T); }); }
+	Picture(1.f, TEXT("Story05-Offer.png"));
+	Later(0.f, [this, Missions] { Tap(EKeys::Enter); TestEqual(TEXT("Accepted"), int32(Missions()->GetStatus(Missions()->GetMissions()[0]->MissionTag) == EMissionStatus::Active), 1); });
+	Picture(1.5f, TEXT("Story06-Accepted.png"));
+
+	// Up close, him and his good eye.
+	Later(0.f, [Kaptan]
+	{
+		ACameraActor* Eye = PlayedWorld()->SpawnActor<ACameraActor>();
+		const FVector Head = Kaptan()->GetActorLocation() + FVector(0.f, 0.f, 12.f);
+		const FVector From = Head + Kaptan()->GetActorForwardVector() * 105.f + Kaptan()->GetActorRightVector() * -22.f + FVector(0.f, 0.f, 8.f);
+		Eye->SetActorLocationAndRotation(From, (Head - From).Rotation());
+		Eye->GetCameraComponent()->SetFieldOfView(32.f);
+		Player()->SetViewTarget(Eye);
+	});
+	Picture(1.5f, TEXT("Story07-Kaptan.png"), false);
+
+	// A glass over the edge.
+	const TSharedRef<int32> Broken = MakeShared<int32>(0);
+	Later(0.f, [=]
+	{
+		Player()->SetViewTarget(Player()->GetPawn());
+		Events()->Subscribe(FGameplayTag::RequestGameplayTag(TEXT("World.Event.Broken.Glass")), FOnLimanEvent::FDelegate::CreateLambda([Broken](const FLimanGameEvent&) { ++*Broken; }));
+		for (TActorIterator<ABreakable> It(PlayedWorld()); It; ++It)
+		{
+			if (It->EventTag == FGameplayTag::RequestGameplayTag(TEXT("World.Event.Broken.Glass")))
+			{
+				const FVector Glass = It->GetActorLocation();
+				Player()->GetPawn()->TeleportTo(Glass + FVector(-36.f, 0.f, 16.f), FRotator::ZeroRotator);
+				Player()->SetControlRotation(FRotator(-25.f, 20.f, 0.f));
+				break;
+			}
+		}
+	});
+	Picture(1.f, TEXT("Story08-Glass.png"));
+	for (int32 Swipe = 0; Swipe < 4; ++Swipe)
+	{
+		Later(0.7f, [] { Press(EKeys::LeftMouseButton, true); });
+		Later(0.1f, [] { Press(EKeys::LeftMouseButton, false); });
+	}
+	Later(0.6f, [this, Broken] { AddInfo(FString::Printf(TEXT("%d glasses broken with a paw"), *Broken)); });
+	Later(0.f, [this]
+	{
+		for (TActorIterator<ABreakable> It(PlayedWorld()); It; ++It)
+		{
+			if (It->IsBroken())
+			{
+				TArray<UStaticMeshComponent*> Parts;
+				It->GetComponents(Parts);
+				ACameraActor* Eye = PlayedWorld()->SpawnActor<ACameraActor>();
+				const FVector At = Parts.Last()->GetComponentLocation(), From = At + FVector(-60.f, -50.f, 55.f);
+				Eye->SetActorLocationAndRotation(From, (At - From).Rotation());
+				Eye->GetCameraComponent()->SetFieldOfView(50.f);
+				Player()->SetViewTarget(Eye);
+				return;
+			}
+		}
+		AddError(TEXT("No glass broke"));
+	});
+	Picture(0.4f, TEXT("Story09-Broken.png"));
+	Later(0.f, [] { Player()->SetViewTarget(Player()->GetPawn()); });
+
+	// A cushion in the sun.
+	Later(0.f, []
+	{
+		const ASunnySpot* Spot = *TActorIterator<ASunnySpot>(PlayedWorld());
+		Player()->GetPawn()->TeleportTo(Spot->GetActorLocation() + FVector(0.f, 0.f, 24.f), FRotator(0.f, 150.f, 0.f));
+		Player()->SetControlRotation(FRotator(-18.f, 60.f, 0.f));
+	});
+	Picture(1.2f, TEXT("Story10-Cushion.png"));
+	Later(0.f, [this]
+	{
+		const AActor* Spot = *TActorIterator<ASunnySpot>(PlayedWorld());
+		const UPosedMeshComponent* Body = Player()->GetPawn()->FindComponentByClass<UPosedMeshComponent>();
+		AddInfo(FString::Printf(TEXT("On the cushion: capsule bottom %.1f, paw %.1f, away from the middle %.1f"), Player()->GetPawn()->GetActorLocation().Z - Player()->GetPawn()->GetSimpleCollisionHalfHeight(),
+			Body->GetBoneLocation(TEXT("toes_l")).Z, FVector::Dist2D(Spot->GetActorLocation(), Player()->GetPawn()->GetActorLocation())));
+	});
+	Picture(5.f, TEXT("Story11-Loaf.png"));
+
+	// Everything done: the house stands.
+	Later(0.f, [=]
+	{
+		const auto Tell = [&](const TCHAR* What, int32 Times) { while (Times-- > 0) { Events()->Broadcast({ FGameplayTag::RequestGameplayTag(What), nullptr, nullptr }); } };
+		PlayedWorld()->GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>()->Get().GiftedPeople = { TEXT("Kemal"), TEXT("Osman") };
+		Tell(TEXT("World.Event.Pet"), 10);
+		for (int32 Next = 1; Next < 4; ++Next) { Missions()->StartMission(Missions()->GetMissions()[Next]); Tell(TEXT("World.Event.Broken.Glass"), 8); }
+		for (TActorIterator<ASunnySpot> It(PlayedWorld()); It; ++It) { Tell(*It->EventTag.ToString(), 1); }
+		Player()->GetPawn()->TeleportTo(Kaptan()->GetActorLocation() + FVector(-190.f, -60.f, 10.f), FRotator(0.f, 0.f, 0.f));
+		Player()->SetControlRotation(FRotator(-12.f, 5.f, 0.f));
+	});
+	Picture(2.f, TEXT("Story12-House.png"));
 	return true;
 }
 
@@ -315,6 +448,7 @@ bool FScreenTest::RunTest(const FString& Parameters)
 		Tap(EKeys::Enter);
 		TestTrue(TEXT("New Game starts"), Page() == EMenuPage::None);
 	});
+	Later(0.2f, [] { SkipStory(); });
 	Picture(3.f, TEXT("Screen1-Start.png"));
 	Later(0.f, [this]
 	{

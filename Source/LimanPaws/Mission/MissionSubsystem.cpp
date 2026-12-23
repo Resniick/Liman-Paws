@@ -40,18 +40,14 @@ bool UMissionSubsystem::StartMission(const UMissionDataAsset* Mission)
 	}
 
 	const FGameplayTag Tag = Mission->MissionTag;
-	if (GetStatus(Tag) != EMissionStatus::NotStarted)
+	ULimanSaveSubsystem* Saves = GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>();
+	const FSavedMission* Begun = Saves->Get().Missions.Find(Tag);
+	if (GetStatus(Tag) != EMissionStatus::NotStarted || (!Begun && !CanStart(*Mission)))
 	{
 		return false;
 	}
-	for (const FGameplayTag& Needed : Mission->PrerequisiteTags)
-	{
-		if (GetStatus(Needed) != EMissionStatus::Complete)
-		{
-			return false;
-		}
-	}
 
+	Known.AddUnique(Mission);
 	FActiveMission& Started = Active.Add(Tag);
 	Started.Data = Mission;
 	for (const UMissionObjectiveBase* Objective : Mission->Objectives)
@@ -59,19 +55,67 @@ bool UMissionSubsystem::StartMission(const UMissionDataAsset* Mission)
 		Started.Objectives.Add(DuplicateObject<UMissionObjectiveBase>(Objective, this));
 	}
 
-	const ULimanSaveGame& Save = GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>()->Get();
-	const FSavedMission Saved = Save.Missions.FindRef(Tag);
 	// The mission may have been shortened since it was saved.
-	Started.ObjectiveIndex = FMath::Clamp(Saved.ObjectiveIndex, 0, Started.Objectives.Num() - 1);
+	Started.ObjectiveIndex = Begun ? FMath::Clamp(Begun->ObjectiveIndex, 0, Started.Objectives.Num() - 1) : 0;
 	UMissionObjectiveBase* Current = Started.Objectives[Started.ObjectiveIndex];
 	Current->Begin();
-	Current->RestoreProgress(Saved.Progress);
-
+	Current->RestoreProgress(Begun ? Begun->Progress : 0);
+	const bool bNew = !Begun;
+	const bool bFinished = Advance(Started); // What it asks for may already have been done.
 	if (!Focused.IsValid())
 	{
 		Focused = Tag;
 	}
+	if (bFinished)
+	{
+		Active.Remove(Tag);
+		Refocus();
+	}
+	if (bNew || bFinished)
+	{
+		Saves->Write();
+	}
 	OnMissionChanged.Broadcast(Tag, EMissionStatus::Active);
+	if (bFinished)
+	{
+		OnMissionChanged.Broadcast(Tag, EMissionStatus::Complete);
+	}
+	return true;
+}
+
+void UMissionSubsystem::SetMissions(TConstArrayView<TObjectPtr<UMissionDataAsset>> All)
+{
+	Known.Reset();
+	for (UMissionDataAsset* Mission : All)
+	{
+		if (Mission)
+		{
+			Known.Add(Mission);
+		}
+	}
+	const ULimanSaveGame& Save = GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>()->Get();
+	for (const UMissionDataAsset* Mission : TArray<TObjectPtr<const UMissionDataAsset>>(Known))
+	{
+		if (Save.Missions.Contains(Mission->MissionTag))
+		{
+			StartMission(Mission); // Does nothing if it is finished.
+		}
+	}
+}
+
+bool UMissionSubsystem::CanStart(const UMissionDataAsset& Mission) const
+{
+	if (GetStatus(Mission.MissionTag) != EMissionStatus::NotStarted)
+	{
+		return false;
+	}
+	for (const FGameplayTag& Needed : Mission.PrerequisiteTags)
+	{
+		if (GetStatus(Needed) != EMissionStatus::Complete)
+		{
+			return false;
+		}
+	}
 	return true;
 }
 
@@ -113,12 +157,7 @@ void UMissionSubsystem::HandleEvent(const FLimanGameEvent& Event)
 			continue;
 		}
 
-		const bool bFinished = Objective->IsComplete() && Mission.ObjectiveIndex == Mission.Objectives.Num() - 1;
-		if (Objective->IsComplete() && !bFinished)
-		{
-			Mission.Objectives[++Mission.ObjectiveIndex]->Begin();
-		}
-		SaveMission(Mission, bFinished);
+		const bool bFinished = Advance(Mission);
 		Focused = It.Key();
 		Changes.Emplace(It.Key(), bFinished ? EMissionStatus::Complete : EMissionStatus::Active);
 		if (bFinished)
@@ -127,11 +166,7 @@ void UMissionSubsystem::HandleEvent(const FLimanGameEvent& Event)
 		}
 	}
 
-	if (!Active.Contains(Focused))
-	{
-		const auto Next = Active.CreateConstIterator();
-		Focused = Next ? Next.Key() : FGameplayTag();
-	}
+	Refocus();
 	if (!Changes.IsEmpty())
 	{
 		GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>()->Write();
@@ -139,6 +174,26 @@ void UMissionSubsystem::HandleEvent(const FLimanGameEvent& Event)
 	for (const TPair<FGameplayTag, EMissionStatus>& Change : Changes)
 	{
 		OnMissionChanged.Broadcast(Change.Key, Change.Value);
+	}
+}
+
+bool UMissionSubsystem::Advance(FActiveMission& Mission) const
+{
+	while (Mission.Objectives[Mission.ObjectiveIndex]->IsComplete() && Mission.ObjectiveIndex < Mission.Objectives.Num() - 1)
+	{
+		Mission.Objectives[++Mission.ObjectiveIndex]->Begin();
+	}
+	const bool bFinished = Mission.Objectives[Mission.ObjectiveIndex]->IsComplete();
+	SaveMission(Mission, bFinished);
+	return bFinished;
+}
+
+void UMissionSubsystem::Refocus()
+{
+	if (!Active.Contains(Focused))
+	{
+		const auto Next = Active.CreateConstIterator();
+		Focused = Next ? Next.Key() : FGameplayTag();
 	}
 }
 

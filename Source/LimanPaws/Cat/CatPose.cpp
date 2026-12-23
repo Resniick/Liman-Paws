@@ -217,7 +217,8 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	FBody Body;
 	const FCatGait Gait = GaitAt(In.Speed);
 	const float Ground = 1.f - In.Air;
-	const float Still = FMath::Max(In.Loaf, In.Groom);
+	const float Seated = FMath::Max(In.Groom, In.Sit);
+	const float Still = FMath::Max(In.Loaf, Seated);
 	const float Walk = Gait.Walk * Ground * (1.f - Still), Trot = Gait.Trot * Ground * (1.f - Still), Gallop = Gait.Gallop * Ground * (1.f - Still);
 	const float S = In.Stride;
 	const float Rise = FMath::Clamp(In.VerticalSpeed / 550.f, -1.f, 1.f) * In.Air;
@@ -228,18 +229,18 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	float Lift = FMath::Lerp(0.f, -5.2f, In.Crouch);
 	Lift -= In.Squash * 4.f * (1.f - In.Crouch * 0.6f);
 	Lift -= 1.1f * Walk + 1.3f * Trot + 1.7f * Gallop;
-	Lift = FMath::Lerp(Lift, -8.6f, In.Groom);
+	Lift = FMath::Lerp(Lift, -8.6f, Seated);
 	Lift = FMath::Lerp(Lift, -10.2f, In.Loaf);
 	Lift += Walk * 0.35f * Crest(S, 0.05f, 2.f) + Trot * -0.9f * Crest(S, 0.16f, 2.f) + Gallop * 1.5f * Crest(S, 0.345f, 2.f);
 	float Pitch = Walk * 1.3f * Crest(S, 0.05f, 2.f) + Gallop * 5.f * Crest(S, 0.3f) + Rise * 26.f;
-	Pitch = FMath::Lerp(Pitch, 28.f, In.Groom * (1.f - In.Loaf));
+	Pitch = FMath::Lerp(Pitch, 28.f + 8.f * (1.f - In.Groom), Seated * (1.f - In.Loaf));
 	const float Lean = In.Purr * In.RubSide;
 	const float Sway = -Walk * 0.9f * Crest(S, 0.3f) + Lean * 1.6f;
 	const FQuat Middle = Turn(Pitch, 0.f, Lean * 9.f + FMath::Clamp(In.TurnRate / 300.f, -1.f, 1.f) * 7.f * (Trot + Gallop));
 
 	// The spine: arched when the paws gather under the cat, hollow when they stretch out.
 	float Arch = Gallop * (28.f * Crest(S, 0.845f) + 6.f) + In.Squash * 10.f + In.Purr * 5.f * (1.f - Still) - Rise * 10.f - In.Crouch * 4.f;
-	Arch += In.Groom * 24.f * (1.f - In.Loaf) + In.Loaf * 6.f;
+	Arch += FMath::Max(In.Groom * 24.f, In.Sit * 14.f) * (1.f - In.Loaf) + In.Loaf * 6.f;
 	const float ChestYaw = Bend * 0.6f + Walk * 5.f * Crest(S, 0.25f);
 	const float ChestRoll = Walk * 3.5f * Crest(S, 0.55f);
 	const float HipYaw = -Bend * 0.6f + Walk * 7.f * Crest(S, 0.f);
@@ -318,7 +319,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 
 		// Sitting: hind paws forward beside the belly. Loafing: everything folded away under the fur.
 		const FVector Sitting = bFront ? FVector(Joint.X + 0.5f, 2.f * Side, RestBall.Z) : FVector(-5.2f, 4.6f * Side, 1.f);
-		Ball = FMath::Lerp(Ball, Sitting, In.Groom * Ground);
+		Ball = FMath::Lerp(Ball, Sitting, Seated * Ground);
 		const FVector Folded = bFront ? FVector(11.f, 2.2f * Side, 1.3f) : FVector(-8.4f, 4.4f * Side, 1.f);
 		const FVector Mouth = Body.Carry(head, FVector(24.2f, 0.8f, 23.2f)) + FVector(0.4f, 0.3f, -1.f + 0.7f * Wave(In.Time * 7.f + 1.f));
 		if (Index == 1) // The right front paw does the fine work.
@@ -338,7 +339,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		Fold -= bFront ? 45.f * Up * In.Air + (Index == 1 ? 50.f * In.Groom - 70.f * In.Swipe : 0.f) : 0.f;
 		FVector Foot = Turn(FMath::Clamp(Angle, -80.f, 80.f) * Leg.Follow + Fold).RotateVector(RestFoot).GetSafeNormal();
 		const FVector Flat = bFront ? FVector(-0.96f, 0.f, -0.1f) : FVector(1.f, 0.f, -0.04f);
-		Foot = FMath::Lerp(Foot, Flat, bFront ? In.Loaf : FMath::Max(In.Loaf, In.Groom * Ground)).GetSafeNormal(UE_SMALL_NUMBER, Flat);
+		Foot = FMath::Lerp(Foot, Flat, bFront ? In.Loaf : FMath::Max(In.Loaf, Seated * Ground)).GetSafeNormal(UE_SMALL_NUMBER, Flat);
 		const FQuat Toes = Turn((Fold * 0.8f) * FMath::Max(Swing, In.Air) - 20.f * Swing + (Index == 1 ? 35.f * In.Swipe : 0.f));
 		if (!bFront)
 		{

@@ -170,7 +170,7 @@ void UCatBehaviorComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 	default:
 		StillFor = IsMovingByChoice() ? 0.f : StillFor + DeltaTime;
-		if (StillFor >= LoafAfter)
+		if (StillFor >= (bComfortable ? LoafAfterInComfort : LoafAfter))
 		{
 			Current = ECatAction::Loaf;
 		}

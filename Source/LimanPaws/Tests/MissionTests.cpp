@@ -6,11 +6,14 @@
 #include "Core/LimanSaveGame.h"
 #include "Core/LimanTags.h"
 #include "HAL/PlatformFileManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Mission/MissionDataAsset.h"
 #include "Mission/MissionSubsystem.h"
 #include "Mission/Objective_CountEvent.h"
+#include "Mission/Objective_EachOf.h"
+#include "Mission/Objective_WinOverPeople.h"
 
 namespace
 {
@@ -169,6 +172,126 @@ bool FMissionDataUntouchedTest::RunTest(const FString& Parameters)
 	Send(Game, LimanTags::World_Event_Pet, 2);
 	TestEqual(TEXT("The copy being played advanced"), Progress(Game, TestMissionA), 2);
 	TestEqual(TEXT("The data asset did not"), Mission->Objectives[0]->GetProgress(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMissionWaitsTest, "LimanPaws.Mission.WaitsUntilAcceptedAndThenGoesOn", LimanTestFlags)
+bool FMissionWaitsTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Mission"));
+	UMissionDataAsset* First = MakePetMission(10);
+	UMissionDataAsset* Second = MakeMission(TestMissionB, { { LimanTags::World_Event_Pet, 1 } });
+	Second->PrerequisiteTags.AddTag(TestMissionA);
+	const TArray<TObjectPtr<UMissionDataAsset>> All = { First, nullptr, Second }; // A mission that could not be loaded must not stop the rest.
+	const auto Missions = [&Game]() -> UMissionSubsystem& { return Game.Get<UMissionSubsystem>(); };
+
+	Missions().SetMissions(All);
+	TestEqual(TEXT("Both are known"), Missions().GetMissions().Num(), 2);
+	TestTrue(TEXT("Nothing starts by itself"), Missions().GetStatus(TestMissionA) == EMissionStatus::NotStarted);
+	TestTrue(TEXT("The first can be started, the second not yet"), Missions().CanStart(*First) && !Missions().CanStart(*Second));
+	Send(Game, LimanTags::World_Event_Pet, 3);
+	TestTrue(TEXT("Accepted"), Missions().StartMission(First));
+	TestFalse(TEXT("It is no longer on offer"), Missions().CanStart(*First));
+	TestEqual(TEXT("Counting starts then"), Progress(Game, TestMissionA), 0);
+
+	Game.Relaunch(); // Right after accepting, before any progress.
+	Missions().SetMissions(All);
+	TestTrue(TEXT("It goes on without asking again"), Missions().GetStatus(TestMissionA) == EMissionStatus::Active);
+	TestTrue(TEXT("The other still waits"), Missions().GetStatus(TestMissionB) == EMissionStatus::NotStarted);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMissionEachOfTest, "LimanPaws.Mission.EachOfCountsEveryThingOnce", LimanTestFlags)
+bool FMissionEachOfTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Mission"));
+	const auto Make = []
+	{
+		UMissionDataAsset* Mission = NewObject<UMissionDataAsset>();
+		Mission->MissionTag = TestMissionA;
+		UObjective_EachOf* Each = NewObject<UObjective_EachOf>(Mission);
+		Each->EventTags = { LimanTags::Cat_Action_Groom, LimanTags::Cat_Action_Loaf, LimanTags::Cat_Action_Swipe };
+		Mission->Objectives.Add(Each);
+		return Mission;
+	};
+	const auto Shown = [&Game] { return Game.Get<UMissionSubsystem>().GetCurrentObjective(TestMissionA)->GetProgressText().ToString(); };
+	Game.Get<UMissionSubsystem>().StartMission(Make());
+	Send(Game, LimanTags::Cat_Action_Loaf, 5);
+	TestEqual(TEXT("The same thing again does not count"), Shown(), FString(TEXT("1 / 3")));
+	Send(Game, LimanTags::Cat_Action_Swipe);
+	Game.Relaunch();
+	Game.Get<UMissionSubsystem>().StartMission(Make());
+	TestEqual(TEXT("It is remembered"), Shown(), FString(TEXT("2 / 3")));
+	Send(Game, LimanTags::Cat_Action_Swipe);
+	TestTrue(TEXT("and which ones they were"), Game.Get<UMissionSubsystem>().GetStatus(TestMissionA) == EMissionStatus::Active);
+	Send(Game, LimanTags::Cat_Action_Groom);
+	TestTrue(TEXT("All three"), Game.Get<UMissionSubsystem>().GetStatus(TestMissionA) == EMissionStatus::Complete);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMissionWinOverTest, "LimanPaws.Mission.PeopleWonOverEarlierCount", LimanTestFlags)
+bool FMissionWinOverTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Mission"));
+	UMissionSubsystem& Missions = Game.Get<UMissionSubsystem>();
+	const auto Make = []
+	{
+		UMissionDataAsset* Mission = NewObject<UMissionDataAsset>();
+		Mission->MissionTag = TestMissionA;
+		UObjective_WinOverPeople* People = NewObject<UObjective_WinOverPeople>(Mission);
+		People->RequiredCount = 2;
+		Mission->Objectives.Add(People);
+		return Mission;
+	};
+	// Someone who has been given a trinket does not want another, so that person has to count, or the mission could never be finished.
+	ULimanSaveGame& Save = Game.Get<ULimanSaveSubsystem>().Get();
+	Save.GiftedPeople.Add(TEXT("Kemal"));
+	Missions.StartMission(Make());
+	TestEqual(TEXT("One was won over before"), Progress(Game, TestMissionA), 1);
+	Save.GiftedPeople.Add(TEXT("Osman"));
+	Send(Game, LimanTags::World_Event_Trinket_Given);
+	TestTrue(TEXT("The second finishes it"), Missions.GetStatus(TestMissionA) == EMissionStatus::Complete);
+
+	Game.Get<ULimanSaveSubsystem>().StartNewGame();
+	Game.Get<ULimanSaveSubsystem>().Get().GiftedPeople = { TEXT("Kemal"), TEXT("Osman") };
+	int32 Completions = 0;
+	Missions.OnMissionChanged.AddLambda([&](FGameplayTag, EMissionStatus Status) { Completions += Status == EMissionStatus::Complete; });
+	TestTrue(TEXT("Both already won over"), Missions.StartMission(Make()));
+	TestTrue(TEXT("It is finished as soon as it is accepted"), Missions.GetStatus(TestMissionA) == EMissionStatus::Complete && Completions == 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFirstVersionSaveTest, "LimanPaws.Save.AGameFromTheFirstVersionGoesOn", LimanTestFlags)
+bool FFirstVersionSaveTest::RunTest(const FString& Parameters)
+{
+	const FGameplayTag Charm = FGameplayTag::RequestGameplayTag(TEXT("Mission.HarborCharm"));
+	const TArray<TObjectPtr<UMissionDataAsset>> All = { MakeMission(Charm, { { LimanTags::World_Event_Pet, 10 } }) };
+
+	// A file as 0.1.0 wrote it: the same marker and checksum, and no version among the values.
+	FTestGame Game(TEXT("Save"));
+	const auto LoadOld = [&](ULimanSaveGame* Old)
+	{
+		TArray<uint8> Data, File;
+		UGameplayStatics::SaveGameToMemory(Old, Data);
+		const uint32 Header[2] = { 0x31574150, FCrc::MemCrc32(Data.GetData(), Data.Num()) };
+		File.Append(reinterpret_cast<const uint8*>(Header), sizeof(Header));
+		File.Append(Data);
+		FFileHelper::SaveArrayToFile(File, *Game.SavePath());
+		Game.Relaunch();
+		Game.Get<UMissionSubsystem>().SetMissions(All);
+	};
+	ULimanSaveGame* Played = NewObject<ULimanSaveGame>();
+	Played->Missions.Add(Charm).Progress = 7;
+	Played->TrinketsHeld = 1;
+	LoadOld(Played);
+	TestEqual(TEXT("The mission goes on where it was"), Progress(Game, Charm), 7);
+	TestEqual(TEXT("with what was carried"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 1);
+
+	// The first version began its only mission by itself, and saved it only once someone had petted the cat.
+	ULimanSaveGame* Barely = NewObject<ULimanSaveGame>();
+	Barely->TrinketsHeld = 1;
+	LoadOld(Barely);
+	TestEqual(TEXT("Also without a single pet"), Progress(Game, Charm), 0);
 	return true;
 }
 

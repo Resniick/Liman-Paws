@@ -58,6 +58,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	float LoafAfter = 10.f;
 
+	/** The same in a place that is warm and soft. */
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float LoafAfterInComfort = 3.f;
+
+	/** Set by such a place while the cat is there. */
+	bool bComfortable = false;
+
 	/** Starts an action. Returns false if the cat can't do it right now. Purr and Groom go on until stopped. */
 	bool RequestAction(ECatAction Action);
 

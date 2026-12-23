@@ -24,6 +24,9 @@ namespace LimanStyle
 	/** Rounded, for text to sit on. */
 	const FSlateBrush* Panel();
 
+	/** The same, darker, for longer texts. */
+	const FSlateBrush* Paper();
+
 	/** A single key or gamepad button. */
 	const FSlateBrush* KeyCap();
 
@@ -32,6 +35,9 @@ namespace LimanStyle
 
 	/** A plain round shape to tint. */
 	const FSlateBrush* Pad();
+
+	/** A round golden mark over someone who has a mission. */
+	const FSlateBrush* Mark();
 
 	const struct FProgressBarStyle* Bar();
 }

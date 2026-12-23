@@ -24,6 +24,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission", meta = (MultiLine = true))
 	FText Description;
 
+	/** Why it matters, for the mission list. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission", meta = (MultiLine = true))
+	FText Purpose;
+
+	/** What the giver says when asking for this, one page each. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talk", meta = (MultiLine = true))
+	TArray<FText> Offer;
+
+	/** Said while it is being done. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talk", meta = (MultiLine = true))
+	TArray<FText> Reminder;
+
+	/** Said once when it is finished. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talk", meta = (MultiLine = true))
+	TArray<FText> Thanks;
+
 	/** Missions or rewards that must be finished first. Empty means open from the start. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission")
 	FGameplayTagContainer PrerequisiteTags;

@@ -50,6 +50,13 @@ public:
 	 */
 	bool StartMission(const UMissionDataAsset* Mission);
 
+	/** Tells which missions there are, in the order they are offered. Those the save says were begun go on. */
+	void SetMissions(TConstArrayView<TObjectPtr<UMissionDataAsset>> All);
+	const TArray<TObjectPtr<const UMissionDataAsset>>& GetMissions() const { return Known; }
+
+	/** On offer: not begun, and everything that has to be finished first is. */
+	bool CanStart(const UMissionDataAsset& Mission) const;
+
 	EMissionStatus GetStatus(FGameplayTag Mission) const;
 
 	/** The step being worked on, or null if the mission is not active. */
@@ -69,8 +76,17 @@ private:
 	void HandleSaveReplaced();
 	void SaveMission(const FActiveMission& Mission, bool bComplete) const;
 
+	/** Goes on to the first step that is not done yet and saves where the mission is. Returns true if none is left. */
+	bool Advance(FActiveMission& Mission) const;
+
+	/** Moves the focus away from a mission that is no longer active. */
+	void Refocus();
+
 	UPROPERTY()
 	TMap<FGameplayTag, FActiveMission> Active;
+
+	UPROPERTY()
+	TArray<TObjectPtr<const UMissionDataAsset>> Known;
 
 	FGameplayTag Focused;
 

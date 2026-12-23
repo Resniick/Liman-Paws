@@ -359,12 +359,23 @@ bool FTitleFlowTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and nothing started yet"), Status() == EMissionStatus::NotStarted);
 	TestNotEqual(TEXT("The camera shows the harbor, not the cat's back"), Player()->GetViewTarget(), static_cast<AActor*>(Player()->GetPawn()));
 
-	// A first game begins without loading anything.
+	const auto ListenToTheEnd = [&]
+	{
+		for (int32 Page = 0; Page < 20 && Player()->GetConversation().IsOpen(); ++Page) { Player()->GetConversation().Handle(EMenuInput::Choose); }
+	};
+
+	// A first game begins without loading anything, with the story.
 	TestTrue(TEXT("New Game"), Choose(TEXT("New Game")));
-	Game.Run(2.f);
+	Game.Run(0.5f);
 	TestFalse(TEXT("The menu is gone"), Player()->IsMenuOpen());
-	TestFalse(TEXT("and so is the mouse"), Player()->bShowMouseCursor);
-	TestTrue(TEXT("The mission has started"), Status() == EMissionStatus::Active);
+	UTEST_TRUE("The story begins", Player()->GetConversation().IsOpen());
+	TestTrue(TEXT("over the view of the harbor"), Player()->GetViewTarget() != Player()->GetPawn());
+	ListenToTheEnd();
+	Game.Run(2.f);
+	TestFalse(TEXT("Then the mouse is gone"), Player()->bShowMouseCursor);
+	TestTrue(TEXT("Nothing starts by itself"), Status() == EMissionStatus::NotStarted);
+	Game.Get<UMissionSubsystem>().StartMission(Game.Get<UMissionSubsystem>().GetMissions()[0]);
+	TestTrue(TEXT("The first mission is this one"), Status() == EMissionStatus::Active);
 	TestEqual(TEXT("The camera is back at the cat"), Player()->GetViewTarget(), static_cast<AActor*>(Player()->GetPawn()));
 	const FVector Start = Player()->GetPawn()->GetActorLocation();
 	Game.Key(EKeys::W, true);
@@ -397,6 +408,7 @@ bool FTitleFlowTest::RunTest(const FString& Parameters)
 	UTEST_TRUE("The title is back", Player()->GetMenu().GetPage() == EMenuPage::Title);
 	TestTrue(TEXT("Continue"), Choose(TEXT("Continue")));
 	Game.Run(0.5f);
+	TestFalse(TEXT("The story is told once"), Player()->GetConversation().IsOpen());
 	TestEqual(TEXT("The pet still counts"), Game.Get<UMissionSubsystem>().GetCurrentObjective(Mission)->GetProgressText().ToString(), FString(TEXT("1 / 10")));
 	TestEqual(TEXT("and so do the trinkets"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 2);
 
@@ -406,8 +418,9 @@ bool FTitleFlowTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Start over"), Choose(TEXT("Start over")));
 	UTEST_TRUE("travels, so the town is as new", Game.Travel());
 	Game.Run(0.5f);
-	TestFalse(TEXT("straight into the game"), Player()->IsMenuOpen());
-	TestEqual(TEXT("with nothing done yet"), Game.Get<UMissionSubsystem>().GetCurrentObjective(Mission)->GetProgressText().ToString(), FString(TEXT("0 / 10")));
+	TestTrue(TEXT("straight into the story"), !Player()->IsMenuOpen() && Player()->GetConversation().IsOpen());
+	ListenToTheEnd();
+	TestTrue(TEXT("with nothing begun yet"), Status() == EMissionStatus::NotStarted);
 	TestEqual(TEXT("and nothing carried"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 0);
 	return true;
 }

@@ -12,9 +12,16 @@
 #include "GameFramework/PlayerStart.h"
 #include "GameMapsSettings.h"
 #include "Mission/MissionSubsystem.h"
+#include "Core/LimanPlayerController.h"
+#include "Core/PosedMeshComponent.h"
+#include "Mission/MissionDataAsset.h"
 #include "NPC/HumanCharacter.h"
+#include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
+#include "World/Breakable.h"
 #include "World/RecoveryPoint.h"
+#include "World/ShownAfter.h"
+#include "World/SunnySpot.h"
 #include "World/TrinketPickup.h"
 #include "World/WaterReturnVolume.h"
 
@@ -213,7 +220,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
 	UTEST_NOT_NULL("who is a cat", Cat);
 	UTEST_TRUE("standing on the ground", Cat->GetCatMovement()->IsMovingOnGround());
-	TestEqual(TEXT("The play screen and the menu are up"), Game.Screen->GetNumWidgets(), 2);
+	TestEqual(TEXT("The play screen, the talk and the menu are up"), Game.Screen->GetNumWidgets(), 3);
 
 	// Who and what is there.
 	const TArray<AHumanCharacter*> People = All<AHumanCharacter>(Game);
@@ -260,7 +267,8 @@ bool FHarborTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("The cat is put back where it can walk on"), Walk.Reaches(Point->GetActorLocation(), 60.f, 60.f));
 	}
 
-	// A real key moves the cat.
+	// A real key moves the cat, here along the quay.
+	Game.Instance->GetFirstLocalPlayerController()->SetControlRotation(FRotator(0.f, 90.f, 0.f));
 	const FVector Before = Cat->GetActorLocation();
 	Game.Key(EKeys::W, true);
 	Game.Run(1.f);
@@ -326,13 +334,149 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	// The mission, from its real data.
 	const FGameplayTag Mission = FGameplayTag::RequestGameplayTag(TEXT("Mission.HarborCharm"));
 	UMissionSubsystem& Missions = Game.Get<UMissionSubsystem>();
-	UTEST_TRUE("The first mission is offered", Missions.GetStatus(Mission) == EMissionStatus::Active);
+	UTEST_TRUE("The first mission is there to be accepted", Missions.GetMissions().Num() > 0 && Missions.StartMission(Missions.GetMissions()[0]) && Missions.GetStatus(Mission) == EMissionStatus::Active);
 	for (int32 Pet = 0; Pet < 10; ++Pet)
 	{
 		TestTrue(TEXT("Not finished early"), Missions.GetStatus(Mission) == EMissionStatus::Active);
 		Game.Get<UGameEventSubsystem>().Broadcast({ LimanTags::World_Event_Pet, People[0], Cat, FVector::ZeroVector, 1.f });
 	}
 	TestTrue(TEXT("Ten pets finish it"), Missions.GetStatus(Mission) == EMissionStatus::Complete);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStoryTest, "LimanPaws.World.Harbor.StoryFromTheFirstLineToTheCatHouse", LimanTestFlags)
+bool FStoryTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Story"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	ALimanPlayerController* Player = Cast<ALimanPlayerController>(Game.Instance->GetFirstLocalPlayerController());
+	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
+	UMissionSubsystem& Missions = Game.Get<UMissionSubsystem>();
+	ULimanSaveSubsystem& Saves = Game.Get<ULimanSaveSubsystem>();
+
+	// Everything a mission says is there.
+	TestEqual(TEXT("Missions"), Missions.GetMissions().Num(), 4);
+	for (const UMissionDataAsset* Mission : Missions.GetMissions())
+	{
+		TestTrue(FString::Printf(TEXT("%s has all its texts"), *Mission->GetName()), !Mission->Title.IsEmpty() && !Mission->Description.IsEmpty() && !Mission->Purpose.IsEmpty()
+			&& Mission->Offer.Num() > 0 && Mission->Reminder.Num() > 0 && Mission->Thanks.Num() > 0);
+	}
+
+	// He sits near where the game starts, and the cat can walk up to him.
+	const TArray<AMissionGiver*> Givers = All<AMissionGiver>(Game);
+	UTEST_EQUAL("Someone gives missions", Givers.Num(), 1);
+	AMissionGiver* Kaptan = Givers[0];
+	const FVector Feet = Kaptan->GetActorLocation() - FVector(0.f, 0.f, 18.f);
+	TestTrue(TEXT("close to the start"), FVector::Dist2D(Feet, Cat->GetActorLocation()) < 1200.f);
+	const FWalkMap Walk(*Game.Instance->GetWorld(), Cat->GetActorLocation());
+	TestTrue(TEXT("where the cat can go"), Walk.Reaches(Feet, 60.f, 20.f));
+	for (const ASunnySpot* Spot : All<ASunnySpot>(Game))
+	{
+		TestTrue(FString::Printf(TEXT("%s can be reached"), *Spot->GetName()), Walk.Reaches(Spot->GetActorLocation(), 45.f, 30.f));
+	}
+
+	// Its paws are on the cushion as they are on the stones.
+	const auto PawOverGround = [&]
+	{
+		Game.Run(0.5f);
+		Cat->GetBehavior()->StopAction(); // On a cushion it lies down at once if it has been idle.
+		Game.Run(1.5f);
+		const FVector Paw = Cat->FindComponentByClass<UPosedMeshComponent>()->GetBoneLocation(TEXT("toes_l"));
+		FHitResult Below;
+		FCollisionQueryParams Exact(NAME_None, true, Cat);
+		Game.Instance->GetWorld()->LineTraceSingleByChannel(Below, Paw + FVector(0.f, 0.f, 20.f), Paw - FVector(0.f, 0.f, 40.f), ECC_Visibility, Exact);
+		return float(Paw.Z - Below.ImpactPoint.Z);
+	};
+	const FVector Start = Cat->GetActorLocation();
+	const float OnStones = PawOverGround();
+	const ASunnySpot* Cushion = All<ASunnySpot>(Game)[0];
+	Cat->TeleportTo(Cushion->GetActorLocation() + FVector(0.f, 0.f, 24.f), FRotator::ZeroRotator);
+	const float OnCushion = PawOverGround();
+	TestTrue(FString::Printf(TEXT("A paw is %.1f cm over the stones and %.1f over the cushion"), OnStones, OnCushion), FMath::Abs(OnStones - OnCushion) < 1.5f);
+	Cat->TeleportTo(Start, FRotator::ZeroRotator);
+
+	const auto Visit = [&]
+	{
+		const FVector ToMe = (Cat->GetActorLocation() - Feet).GetSafeNormal2D();
+		Cat->TeleportTo(Feet + ToMe * 75.f + FVector(0.f, 0.f, 20.f), (-ToMe).Rotation());
+		Game.Run(0.4f);
+		Game.Key(EKeys::T, true);
+		Game.Run(0.1f);
+		Game.Key(EKeys::T, false);
+	};
+	const auto Finish = [&](bool bYes)
+	{
+		FConversation& Talk = Player->GetConversation();
+		for (int32 Page = 0; Page < 20 && Talk.IsOpen() && Talk.GetChoices().IsEmpty(); ++Page) { Talk.Handle(EMenuInput::Choose); }
+		Talk.Handle(bYes ? EMenuInput::Choose : EMenuInput::Back);
+	};
+	const auto Active = [&](const TCHAR* Mission) { return Missions.GetStatus(FGameplayTag::RequestGameplayTag(Mission)) == EMissionStatus::Active; };
+
+	Visit();
+	UTEST_TRUE("T talks to him", Player->GetConversation().IsOpen());
+	TestEqual(TEXT("It is him"), Player->GetConversation().GetWho().ToString(), Kaptan->DisplayName.ToString());
+	TestFalse(TEXT("The harbor goes on around them"), Game.Instance->GetWorld()->IsPaused());
+	const FVector Before = Cat->GetActorLocation();
+	Game.Key(EKeys::W, true);
+	Game.Run(1.f);
+	Game.Key(EKeys::W, false);
+	TestTrue(TEXT("The cat stays while he talks"), FVector::Dist2D(Before, Cat->GetActorLocation()) < 5.f);
+	TestTrue(TEXT("The camera shows the two of them"), Player->GetViewTarget() != Cat);
+	const FVector Eye = Player->PlayerCameraManager->GetCameraLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Ignore;
+	Ignore.AddIgnoredActor(Cat);
+	Ignore.AddIgnoredActor(Kaptan);
+	TestFalse(TEXT("with nothing in between"), Game.Instance->GetWorld()->LineTraceSingleByChannel(Hit, Eye, Kaptan->GetActorLocation(), ECC_Camera, Ignore));
+	Finish(true);
+	TestTrue(TEXT("The first mission starts"), Active(TEXT("Mission.HarborCharm")) && !Player->GetConversation().IsOpen());
+	Game.Run(1.5f);
+	TestTrue(TEXT("and the camera is back"), Player->GetViewTarget() == Cat);
+	Game.Key(EKeys::W, true);
+	Game.Run(0.5f);
+	Game.Key(EKeys::W, false);
+	TestTrue(TEXT("The cat can walk again"), FVector::Dist2D(Before, Cat->GetActorLocation()) > 20.f);
+
+	const auto Tell = [&](const TCHAR* What, int32 Times)
+	{
+		for (int32 Time = 0; Time < Times; ++Time) { Game.Get<UGameEventSubsystem>().Broadcast({ FGameplayTag::RequestGameplayTag(What), nullptr, nullptr }); }
+	};
+	Visit();
+	Finish(true);
+	TestTrue(TEXT("There is a second one at once"), Active(TEXT("Mission.SomethingShiny")));
+	Tell(TEXT("World.Event.Pet"), 10);
+	Visit();
+	Finish(true);
+	TestTrue(TEXT("After the pets, the glasses"), Active(TEXT("Mission.Gravity")));
+
+	// The harbor has what they ask for.
+	int32 Glasses = 0, Grumpy = 0;
+	for (const ABreakable* Thing : All<ABreakable>(Game)) { Glasses += Thing->EventTag == FGameplayTag::RequestGameplayTag(TEXT("World.Event.Broken.Glass")); }
+	for (const AHumanCharacter* Person : All<AHumanCharacter>(Game)) { Grumpy += Person->GetMoodTrust()->bGrumpy; }
+	TestTrue(FString::Printf(TEXT("Enough glasses on the tables (%d)"), Glasses), Glasses >= 8);
+	Tell(TEXT("World.Event.Broken.Glass"), 8);
+	Saves.Get().GiftedPeople = { TEXT("Kemal") };
+	Tell(TEXT("World.Event.Trinket.Given"), 1);
+	TestTrue(TEXT("One grumpy person is not enough"), Active(TEXT("Mission.SomethingShiny")) && Grumpy == 2);
+	Saves.Get().GiftedPeople = { TEXT("Kemal"), TEXT("Osman") };
+	Tell(TEXT("World.Event.Trinket.Given"), 1);
+	Visit();
+	Finish(true);
+	TestTrue(TEXT("Then the last one"), Active(TEXT("Mission.GoodSpots")));
+
+	const TArray<AShownAfter*> Houses = All<AShownAfter>(Game);
+	UTEST_TRUE("There is a cat house to come", Houses.Num() > 0);
+	TestTrue(TEXT("but not yet"), Houses[0]->IsHidden());
+	for (const ASunnySpot* Spot : All<ASunnySpot>(Game))
+	{
+		Tell(*Spot->EventTag.ToString(), 1);
+	}
+	TestTrue(TEXT("Every spot tried: the mission is done"), Missions.GetStatus(FGameplayTag::RequestGameplayTag(TEXT("Mission.GoodSpots"))) == EMissionStatus::Complete);
+	TestFalse(TEXT("and the cat house stands"), Houses[0]->IsHidden());
+	Visit();
+	Finish(true);
+	TestFalse(TEXT("He has nothing more to ask"), Kaptan->HasNews());
 	return true;
 }
 

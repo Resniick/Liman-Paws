@@ -8,14 +8,16 @@
 #include "Core/LimanSettings.h"
 #include "Core/PosedMeshComponent.h"
 #include "GroomComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "NPC/HumanPoseComponent.h"
+#include "NPC/MissionGiver.h"
 
 // A forgotten mesh or sound does not crash the game. It is just invisible or silent, so look for it here.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBlueprintAssetsTest, "LimanPaws.Assets.BlueprintsHaveTheirMeshesAndSounds", LimanTestFlags)
 bool FBlueprintAssetsTest::RunTest(const FString& Parameters)
 {
 	int32 Checked = 0;
-	for (const TCHAR* Path : { TEXT("/Game/Cat/BP_Cat.BP_Cat_C"), TEXT("/Game/NPC/BP_Person.BP_Person_C"), TEXT("/Game/NPC/BP_Trinket.BP_Trinket_C") })
+	for (const TCHAR* Path : { TEXT("/Game/Cat/BP_Cat.BP_Cat_C"), TEXT("/Game/Cat/BP_Kaptan.BP_Kaptan_C"), TEXT("/Game/NPC/BP_Person.BP_Person_C"), TEXT("/Game/NPC/BP_Trinket.BP_Trinket_C") })
 	{
 		const UClass* Class = LoadClass<AActor>(nullptr, Path);
 		if (!TestNotNull(Path, Class))
@@ -35,7 +37,8 @@ bool FBlueprintAssetsTest::RunTest(const FString& Parameters)
 			}
 			for (TFieldIterator<FObjectProperty> Slot(Component->GetClass(), EFieldIterationFlags::None); Slot; ++Slot)
 			{
-				if (Slot->HasAnyPropertyFlags(CPF_Edit))
+				const bool bNotWorn = Slot->GetFName() == GET_MEMBER_NAME_CHECKED(UCatPoseComponent, Collar) && !Class->IsChildOf<AMissionGiver>();
+				if (Slot->HasAnyPropertyFlags(CPF_Edit) && !bNotWorn)
 				{
 					TestNotNull(FString::Printf(TEXT("%s of %s in %s"), *Slot->GetName(), *Component->GetName(), Path),
 						Slot->GetObjectPropertyValue_InContainer(Component));
@@ -44,7 +47,15 @@ bool FBlueprintAssetsTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	TestEqual(TEXT("Slots checked: a body, its fur, what ties them together and 4 sounds for the cat, 6 meshes for people, 1 for the trinket"), Checked, 14);
+	TestEqual(TEXT("Slots checked: a body, its fur, what ties them together and 4 sounds for the cat, the same and a scarf for Kaptan, 6 meshes for people, 1 for the trinket"), Checked, 18);
+	const UClass* Old = LoadClass<AMissionGiver>(nullptr, TEXT("/Game/Cat/BP_Kaptan.BP_Kaptan_C"));
+	UTEST_NOT_NULL("Kaptan", Old);
+	const AMissionGiver* Kaptan = Old->GetDefaultObject<AMissionGiver>();
+	TestNotNull(TEXT("Kaptan's voice"), Kaptan->Voice.Get());
+	for (const TCHAR* Part : { TEXT("Coat"), TEXT("Eye") })
+	{
+		TestNotNull(FString::Printf(TEXT("Kaptan's own %s"), Part), Kaptan->GetPose()->Looks.FindRef(Part).Get());
+	}
 	return true;
 }
 

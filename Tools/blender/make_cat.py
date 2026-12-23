@@ -1,6 +1,7 @@
 """Makes the cat: a skinned body, painted coat, eyes, whiskers and fur. Output goes to Saved/Blender/Cat.
 
 Run with: Tools/run-blender.ps1 -Script Tools/blender/make_cat.py
+With "kaptan" added it makes only what the old cat on the quay has of his own: another coat, and a scarf.
 """
 import os
 import sys
@@ -9,7 +10,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import cat_coat as coat
 import cat_shape as shape
@@ -55,23 +56,28 @@ def streaks(p, n, along):
     return np.clip((out - 0.5) * 3.2 + 0.5, 0, 1)
 
 
-def textures(mesh):
+def textures(mesh, look=coat.STRAY, name="T_CatCoat", bumps=True):
     where, facing, used = paint.fill(mesh, TEXTURE)
     p, n = where[used], facing[used]
-    c, fur = coat.paint(p, n)
+    c, fur = coat.paint(p, n, look)
     lines = streaks(p, n, coat.flow(p, n))
     c = c * (1 + ((lines - 0.5) * 0.75 * fur)[:, None])
     image = np.zeros((TEXTURE, TEXTURE, 4), np.float32)
-    image[..., :3] = coat.GROUND
+    image[..., :3] = look.ground
     image[used] = np.concatenate((c, fur[:, None]), 1)
-    paint.save(os.path.join(OUT, "T_CatCoat.png"), image)
+    paint.save(os.path.join(OUT, f"{name}.png"), image)
+    if not bumps:
+        return
     height = np.full((TEXTURE, TEXTURE), 0.5, np.float32)
     height[used] = 0.5 + (lines - 0.5) * fur
     paint.save(os.path.join(OUT, "T_CatCoatNormal.png"), paint.normals_from_height(height, 1.1), screen=False)
 
 
-def fur(mesh, count):
-    """Hairs as a flat file: number of hairs, points per hair, then place on the texture and points of each."""
+def fur(mesh, count, look=coat.STRAY, name="CatFur"):
+    """Hairs as a flat file: number of hairs, points per hair, then place on the texture and points of each.
+
+    An old cat's fur is longer and wilder. None of it grows under his scarf, and some of it over his shut eye.
+    """
     dice = np.random.default_rng(7)
     p, m, uv = paint.triangles(mesh)
     area = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
@@ -85,12 +91,21 @@ def fur(mesh, count):
     w = np.stack((1 - a - b, a, b), 1)[:, :, None]
     root, n = (p[pick] * w).sum(1), paint.unit((m[pick] * w).sum(1))
     at = (uv[pick] * w).sum(1)
-    c, furry = coat.paint(root, n)
+    c, furry = coat.paint(root, n, look)
     keep = furry > 0.55
+    if look.old:
+        keep &= ~under_scarf(root)
     root, n, c, at = root[keep], n[keep], c[keep], at[keep]
     along, long = coat.flow(root, n), coat.length(root, n) * dice.normal(1, 0.16, keep.sum()).clip(0.55, 1.5)
+    if look.old:
+        long *= 1.15
+        more = shut_eye(dice, 7000)
+        eye = np.linalg.norm(root - shape.EYE, axis=1)
+        near = dice.choice(np.flatnonzero((eye > 1.5) & (eye < 2.1)), len(more[0]))  # They take the color of the fur around it.
+        root, n, along = np.concatenate((root, more[0])), np.concatenate((n, more[1])), np.concatenate((along, more[2]))
+        long, c, at = np.concatenate((long, dice.uniform(0.2, 0.34, len(near)))), np.concatenate((c, c[near])), np.concatenate((at, at[near]))
     clump = np.stack([paint.noise(root, 0.42, 51 + i) - 0.5 for i in range(3)], -1)
-    stray = dice.normal(0, 0.09, (len(root), 3))
+    stray = dice.normal(0, 0.13 if look.old else 0.09, (len(root), 3))
     points = [root - n * 0.02]
     here = root - n * 0.02
     for i in range(1, 6):  # Stands up at the root, then lies down.
@@ -99,10 +114,25 @@ def fur(mesh, count):
         here = here + d * (long / 5)[:, None]
         points.append(here)
     points = np.stack(points, 1).astype(np.float32)
-    with open(os.path.join(OUT, "CatFur.bin"), "wb") as file:
+    with open(os.path.join(OUT, f"{name}.bin"), "wb") as file:
         np.array(points.shape[:2], np.int32).tofile(file)
         np.concatenate((at, points.reshape(len(root), -1)), 1).astype(np.float32).tofile(file)
     return points, c.astype(np.float32)
+
+
+def shut_eye(dice, count):
+    """Places on the left eyeball where fur grows, as M_CatEye draws it shut: above and below the line where the lids meet."""
+    ahead = np.array(shape.eye_direction(1), float); ahead /= np.linalg.norm(ahead)
+    left = np.cross((0, 0, 1), ahead); left /= np.linalg.norm(left)
+    up = np.cross(ahead, left)
+    a, b = dice.uniform(-0.44, 0.44, count), dice.uniform(-0.44, 0.44, count)
+    off = b + 0.065 - 1.8 * a * a
+    keep = (np.hypot(a, b) < 0.44) & (np.abs(off) > 0.012)
+    a, b, off = a[keep], b[keep], off[keep]
+    angle, r = np.hypot(a, b) * np.pi, np.hypot(a, b) + 1e-6
+    n = np.cos(angle)[:, None] * ahead + (np.sin(angle) * a / r)[:, None] * left + (np.sin(angle) * b / r)[:, None] * up
+    d = 0.8 * left + np.sign(off)[:, None] * 0.75 * up
+    return shape.EYE + n * shape.EYE_RADIUS, n, paint.unit(d - n * np.sum(d * n, -1, keepdims=True))
 
 
 def eyes():
@@ -165,9 +195,79 @@ def whiskers():
     return made
 
 
+NECK = np.array((6.1, 0, 5.4)) / np.hypot(6.1, 5.4)  # The way it points, and the middle of the scarf.
+KNOT = np.array((13.0, 0, 22.6))
+
+
+def around_neck(x, y, z):
+    """How far along the neck a place is, in cm, at what angle from the throat, and how far down the scarf hangs there."""
+    t = (x - KNOT[0]) * NECK[0] + (z - KNOT[2]) * NECK[2]
+    around = np.arctan2(y, (x - KNOT[0]) * NECK[2] - (z - KNOT[2]) * NECK[0])
+    return t, around, 1.0 + 6.6 * np.clip(1 - np.abs(around) / 1.15, 0, 1)
+
+
+def under_scarf(p):
+    t, around, low = around_neck(p[:, 0], p[:, 1], p[:, 2])
+    reach = 0.8 + 1.1 * np.clip(1.4 - np.abs(around), 0, 1)  # The bib is long, and would grow out through the cloth.
+    return (t < reach) & (t > 0.5 - low) & (p[:, 0] > 9) & (np.abs(p[:, 1]) < 7.2)
+
+
+def scarf():
+    """A sailor's scarf, laid over the fur of the neck, with a point hanging down in front."""
+    f = shape.sculpt(0.15)
+    x, y, z = (f.low[i] + f.step * np.arange(f.count[i], dtype=np.float32) for i in range(3))
+    x, y, z = np.meshgrid(x, y, z, indexing="ij", sparse=True)
+    t, around, low = around_neck(x, y, z)
+    folds = 0.13 * np.sin(around * 8 + t * 1.3) + 0.07 * np.sin(around * 15 - t)
+    sheet = np.abs(f.value - 0.62 - folds) - 0.24
+    inside = np.maximum(np.maximum(-low - t, t - 1.1), np.maximum(9.0 - x, np.abs(y) - 7.2))
+    f.value = np.maximum(sheet, inside * 0.7).astype(np.float32)
+    made = f.to_mesh("Scarf")
+    made.select_set(True)
+    bpy.context.view_layer.objects.active = made
+    for kind, values in (("SMOOTH", {"iterations": 9, "factor": 0.5}), ("DECIMATE", {"ratio": 0.2})):
+        step = made.modifiers.new(kind, kind)
+        for key, value in values.items():
+            setattr(step, key, value)
+        bpy.ops.object.modifier_apply(modifier=step.name)
+    layer = made.data.uv_layers.new()
+    for loop in made.data.loops:  # Unrolled around the neck, for the dots.
+        t, around, _ = around_neck(*made.data.vertices[loop.vertex_index].co)
+        layer.data[loop.index].uv = (around * 5.2 / 10, t / 10)
+    joint = np.array(next(a for name, _, a, _ in shape.bones() if name == "neck1"))
+    made.data.transform(Matrix.Translation(-Vector(joint)))
+    made.data.shade_smooth()
+    return made, joint
+
+
 view.clear()
 cat = body()
 note(f"body {len(cat.data.polygons)} faces")
+if "kaptan" in sys.argv:
+    textures(cat.data, coat.KAPTAN, "T_KaptanCoat", bumps=False)
+    note("Kaptan's coat painted")
+    made, joint = scarf()
+    made.data.materials.append(bpy.data.materials.new("Scarf"))
+    rig.export_solid(os.path.join(OUT, "SM_KaptanScarf.fbx"), [made])
+    note(f"scarf {len(made.data.polygons)} faces")
+    hairs, hair_color = fur(cat.data, HAIRS, coat.KAPTAN, "KaptanFur")
+    note(f"{len(hairs)} hairs")
+    if "look" in sys.argv:
+        import look_materials
+        balls, long_hairs = eyes(), whiskers()
+        for thing, name in [(cat, "Coat"), (balls[0], "Eye"), (balls[1], "Eye"), (long_hairs, "Whisker")]:
+            thing.data.materials.clear()
+            thing.data.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name))
+        look_materials.dress(cat, balls, long_hairs, hairs, hair_color, OUT, "T_KaptanCoat")
+        look_materials._shader(made.data.materials[0], Base_Color=(0.02, 0.06, 0.16, 1), Roughness=0.9)
+        made.location = Vector(joint)
+        view.light()
+        h = tuple(shape.HEAD)
+        view.montage(view.sheet(OUT, "kaptan", (-6, 0, 16), [("1side", 90, 6, (-9, 0, 16), 118), ("2front", 25, 10), ("3face", 0, 2, h, 46), ("4face34", 38, 8, h, 46)],
+                                100, size=(960, 700), samples=48), os.path.join(OUT, "kaptan.png"), 2)
+        note("pictures")
+    print("DONE")
+    sys.exit(0)
 textures(cat.data)
 note("coat painted")
 hairs, hair_color = fur(cat.data, HAIRS)

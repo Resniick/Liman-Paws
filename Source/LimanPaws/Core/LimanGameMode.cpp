@@ -32,22 +32,15 @@ void ALimanGameMode::StartPlay()
 		}));
 	Game->GetSubsystem<UMusicDirectorSubsystem>()->Play();
 
+	Game->GetSubsystem<UMissionSubsystem>()->SetMissions(Missions);
 	ALimanPlayerController* Player = Cast<ALimanPlayerController>(GetWorld()->GetFirstPlayerController());
-	if (Player && !UGameplayStatics::HasOption(OptionsString, TEXT("Play")))
+	if (Player && UGameplayStatics::HasOption(OptionsString, TEXT("Intro")))
+	{
+		Player->TellIntro();
+	}
+	else if (Player && !UGameplayStatics::HasOption(OptionsString, TEXT("Play")))
 	{
 		Player->ShowTitle();
-	}
-	else
-	{
-		StartMissions();
-	}
-}
-
-void ALimanGameMode::StartMissions()
-{
-	for (const UMissionDataAsset* Mission : Missions)
-	{
-		GetGameInstance()->GetSubsystem<UMissionSubsystem>()->StartMission(Mission);
 	}
 }
 

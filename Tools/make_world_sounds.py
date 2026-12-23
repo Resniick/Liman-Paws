@@ -1,4 +1,4 @@
-"""Synthesizes small sounds of the world: a splash, a find and a pet.
+"""Synthesizes small sounds of the world: a splash, a find, a pet, and things that break.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/make_world_sounds.py
 """
@@ -44,7 +44,26 @@ def chime(name, notes, decay, attack=0.005):
     s.save(FOLDER)
 
 
+def crash(name, notes, rush, decay):
+    """Something hard breaking: a burst of noise with the ring of the pieces in it. rush is [(Hz, loudness)]."""
+    s = Sound(name, one_shot=True)
+    noise = s.add(NOISE, {})
+    pins, index = {}, 0
+    for cutoff, gain in rush:
+        pins[f"In {index}"] = s.out(s.add(FILTER, {"In": s.out(noise, "Audio"), "Cutoff Frequency": cutoff, "Resonance": 2.0}), "Band Pass")
+        pins[f"Gain {index}"] = gain
+        index += 1
+    for pitch, gain in notes:
+        pins[f"In {index}"] = s.out(s.add(SINE, {"Frequency": pitch}), "Audio")
+        pins[f"Gain {index}"] = gain
+        index += 1
+    faded(s, s.out(s.add(mixer(index), pins), "Out"), 0.002, decay)
+    s.save(FOLDER)
+
+
 splash()
+crash("MS_GlassBreak", [(3140.0, 0.12), (4370.0, 0.10), (5830.0, 0.08), (7290.0, 0.05)], [(4600.0, 2.2), (8200.0, 1.4)], decay=0.5)
+crash("MS_PotBreak", [(395.0, 0.16), (640.0, 0.10)], [(520.0, 4.5), (1900.0, 1.6)], decay=0.32)
 chime("MS_Shiny", [(1318.5, 0.22), (1975.5, 0.16), (2637.0, 0.07)], decay=0.7)
 chime("MS_Pet", [(523.3, 0.2), (659.3, 0.16), (784.0, 0.14)], decay=1.1, attack=0.03)
 unreal.log("make_world_sounds done")

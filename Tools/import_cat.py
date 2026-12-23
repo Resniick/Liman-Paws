@@ -1,4 +1,5 @@
-"""Brings the cat that Tools/blender/make_cat.py made into the game, and dresses it: coat, eyes, whiskers and fur.
+"""Brings the cats that Tools/blender/make_cat.py made into the game, and dresses them: coat, eyes, whiskers and fur.
+There is one body. Kaptan wears another coat and a scarf, and keeps one eye shut.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/import_cat.py
 """
@@ -81,7 +82,10 @@ def fur_material(coat):
 
 
 def eye_material():
-    """An iris with a slit. Wide opens the pupil: 0 in bright sun, 1 when something is about to be pounced on."""
+    """An iris with a slit. Wide opens the pupil: 0 in bright sun, 1 when something is about to be pounced on.
+
+    Shut closes the eye on the left (-1) or right (1) side for good: only fur, with a line where the lids meet.
+    """
     path = f"{FOLDER}/M_CatEye"
     m = new_material(path)
     m.set_editor_property("used_with_skeletal_mesh", True)
@@ -89,8 +93,20 @@ def eye_material():
     wide = node(m, unreal.MaterialExpressionScalarParameter, -900, 150, parameter_name="Wide", default_value=0.25)
     iris = node(m, unreal.MaterialExpressionVectorParameter, -900, 300, parameter_name="Iris",
                 default_value=unreal.LinearColor(0.42, 0.50, 0.07, 1))
+    shut = node(m, unreal.MaterialExpressionScalarParameter, -900, 450, parameter_name="Shut", default_value=0.0)
+    side = node(m, unreal.MaterialExpressionVertexInterpolator, -900, 600)
+    link(node(m, unreal.MaterialExpressionPreSkinnedPosition, -1150, 600), "", side, "")
+    closed = shader(m, -700, 500, "return Shut * Place.y > 0.5 ? 1 : 0;", F1, {"Shut": shut, "Place": side})
+    lid = node(m, unreal.MaterialExpressionVectorParameter, -900, 750, parameter_name="Lid",
+               default_value=unreal.LinearColor(0.55, 0.42, 0.31, 1))
     color = shader(m, -500, 0, """
         float2 p = At * 2 - 1;
+        if (Closed > 0.5)
+        {
+            float meet = abs(p.y - 0.13 + 0.9 * p.x * p.x); // the lids meet in a curve
+            float hairs = 0.88 + 0.12 * sin(p.x * 90 + sin(p.y * 23) * 2);
+            return lerp(float3(0.05, 0.025, 0.02), Lid.rgb * hairs, smoothstep(0.018, 0.06, meet));
+        }
         float r = length(p), angle = atan2(p.y, p.x);
         float fibres = 0.78 + 0.22 * sin(angle * 41 + sin(angle * 7) * 3) * saturate(r * 4);
         float3 c = lerp(Iris * 1.25, Iris * 0.55, smoothstep(0.10, 0.40, r)) * fibres;
@@ -98,11 +114,11 @@ def eye_material():
         float2 slit = float2(lerp(0.035, 0.24, Wide), lerp(0.30, 0.27, Wide));
         float pupil = smoothstep(0.85, 1.1, length(p / slit));
         c = lerp(c, dot(c, 0.4), 0.12) * lerp(0.35, 1.0, smoothstep(-0.36, -0.02, p.y)); // in the shade of the upper lid
-        return c * pupil * smoothstep(0.43, 0.37, r) + 0.004;""", F3, {"At": at, "Wide": wide, "Iris": iris})
+        return c * pupil * smoothstep(0.43, 0.37, r) + 0.004;""", F3, {"At": at, "Wide": wide, "Iris": iris, "Closed": closed, "Lid": lid})
     output(color, "", OUT.MP_BASE_COLOR)
-    glow = shader(m, -200, 300, "return Color * 0.12;", F3, {"Color": color})
+    glow = shader(m, -200, 300, "return Color * 0.12 * (1 - Closed);", F3, {"Color": color, "Closed": closed})
     output(glow, "", OUT.MP_EMISSIVE_COLOR)
-    output(number(m, 0.06), "", OUT.MP_ROUGHNESS)
+    output(shader(m, -200, 450, "return lerp(0.06, 0.85, Closed);", F1, {"Closed": closed}), "", OUT.MP_ROUGHNESS)
     finish(m, path)
     return m
 
@@ -115,6 +131,57 @@ def whisker_material():
     output(number(m, 0.35), "", OUT.MP_ROUGHNESS)
     finish(m, path)
     return m
+
+
+def scarf_material():
+    """Washed-out navy cotton with small dots. The flat coordinates go once around the neck, in steps of 10 cm."""
+    path = f"{FOLDER}/M_KaptanScarf"
+    m = new_material(path)
+    at = node(m, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    color = shader(m, -500, 0, """
+        float2 p = At * 7;
+        p.x += 0.5 * (floor(p.y) % 2 == 0 ? 0 : 1);
+        float dot_ = smoothstep(0.24, 0.17, length(frac(p) - 0.5));
+        float weave = 0.9 + 0.1 * sin(At.x * 700) * sin(At.y * 700);
+        float faded = 0.85 + 0.3 * saturate(0.5 + 0.5 * sin(At.x * 5 + At.y * 9));
+        return lerp(float3(0.018, 0.05, 0.13) * faded, float3(0.72, 0.68, 0.58), dot_) * weave;""", F3, {"At": at})
+    output(color, "", OUT.MP_BASE_COLOR)
+    output(number(m, 0.9), "", OUT.MP_ROUGHNESS)
+    output(number(m, 0.2), "", OUT.MP_SPECULAR)
+    finish(m, path)
+    return m
+
+
+def variant(name, parent, textures=None, numbers=None, colors=None):
+    path = f"{FOLDER}/{name}"
+    liman_assets.clear_for(path)
+    made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        name, FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    unreal.MaterialEditingLibrary.set_material_instance_parent(made, parent)
+    for key, value in (textures or {}).items():
+        unreal.MaterialEditingLibrary.set_material_instance_texture_parameter_value(made, key, value)
+    for key, value in (numbers or {}).items():
+        unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(made, key, value)
+    for key, value in (colors or {}).items():
+        unreal.MaterialEditingLibrary.set_material_instance_vector_parameter_value(made, key, value)
+    unreal.MaterialEditingLibrary.update_material_instance(made)
+    liman_assets.save(made, path)
+    return made
+
+
+def solid(name, material):
+    options = unreal.FbxImportUI()
+    for key, value in dict(import_mesh=True, import_as_skeletal=False, import_animations=False, import_materials=False,
+                           import_textures=False, automated_import_should_detect_type=False,
+                           mesh_type_to_import=unreal.FBXImportType.FBXIT_STATIC_MESH).items():
+        options.set_editor_property(key, value)
+    data = options.get_editor_property("static_mesh_import_data")
+    data.set_editor_property("auto_generate_collision", False)
+    data.set_editor_property("combine_meshes", True)
+    mesh = bring(f"{name}.fbx", name, options)
+    mesh.set_material(0, material)
+    liman_assets.save(mesh, f"{FOLDER}/{name}")
+    return mesh
 
 
 def body(materials):
@@ -139,23 +206,40 @@ def body(materials):
     return mesh
 
 
-for name in ("GB_Cat", "GR_Cat", "SK_Cat", "SK_Cat_Skeleton"):
+for name in ("GB_Kaptan", "GR_Kaptan", "GB_Cat", "GR_Cat", "SK_Cat", "SK_Cat_Skeleton"):
     liman_assets.clear_for(f"{FOLDER}/{name}")
 coat, bumps = texture("T_CatCoat"), texture("T_CatCoatNormal", normal=True)
-mesh = body({"Coat": coat_material(coat, bumps), "Eye": eye_material(), "Whisker": whisker_material()})
-fur = unreal.LimanFurLibrary.make_fur(os.path.join(FROM, "CatFur.bin"), f"{FOLDER}/GR_Cat", fur_material(coat), 0.02)
-if not fur:
-    raise RuntimeError("No fur")
-liman_assets.save(fur, f"{FOLDER}/GR_Cat")
-binding = unreal.LimanFurLibrary.bind_fur(fur, mesh, f"{FOLDER}/GB_Cat")
-if not binding:
-    raise RuntimeError("The fur could not be tied to the cat")
-liman_assets.save(binding, f"{FOLDER}/GB_Cat")
+coats, eyes, hairs = coat_material(coat, bumps), eye_material(), fur_material(coat)
+mesh = body({"Coat": coats, "Eye": eyes, "Whisker": whisker_material()})
+
+
+def grow(who, material):
+    """Fur, tied to the body."""
+    fur = unreal.LimanFurLibrary.make_fur(os.path.join(FROM, f"{who}Fur.bin"), f"{FOLDER}/GR_{who}", material, 0.02)
+    if not fur:
+        raise RuntimeError(f"No fur for {who}")
+    liman_assets.save(fur, f"{FOLDER}/GR_{who}")
+    binding = unreal.LimanFurLibrary.bind_fur(fur, mesh, f"{FOLDER}/GB_{who}")
+    if not binding:
+        raise RuntimeError(f"The fur could not be tied to {who}")
+    liman_assets.save(binding, f"{FOLDER}/GB_{who}")
+    return {"fur": fur, "fur_binding": binding}
+
+
 
 # The Blueprint only says what the cat looks and sounds like. How it behaves is in C++.
 liman_assets.blueprint(f"{FOLDER}/BP_Cat", unreal.CatCharacter, {
-    unreal.CatPoseComponent: {"mesh": mesh, "fur": fur, "fur_binding": binding},
+    unreal.CatPoseComponent: {"mesh": mesh, **grow("Cat", hairs)},
     unreal.CatVoiceComponent: {
         sound.lower(): unreal.load_asset(f"{FOLDER}/Voice/MS_Cat{sound}") for sound in ("Chirp", "Yowl", "Hiss", "Purr")},
 })
+
+old_coat = texture("T_KaptanCoat")
+liman_assets.blueprint(f"{FOLDER}/BP_Kaptan", unreal.MissionGiver, {
+    unreal.CatPoseComponent: {
+        "mesh": mesh, **grow("Kaptan", variant("MI_KaptanFur", hairs, {"Coat": old_coat})),
+        "looks": {"Coat": variant("MI_KaptanCoat", coats, {"Coat": old_coat}), "Eye": variant(
+            "MI_KaptanEye", eyes, numbers={"Shut": -1.0}, colors={"Lid": unreal.LinearColor(0.62, 0.45, 0.31, 1)})},
+        "collar": solid("SM_KaptanScarf", scarf_material())},
+}, {"voice": unreal.load_asset(f"{FOLDER}/Voice/MS_CatChirp")})
 unreal.log("import_cat done")

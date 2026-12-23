@@ -233,6 +233,69 @@ for i in range(9):
     pot.ball(PINK if i % 3 == 0 else LEAF[i % 3], 6.5, place(at=(math.cos(a) * i * 1.1, math.sin(a) * i * 1.1, 34 - i * 1.0)), detail=8)
 pot.save(FOLDER, solid="simple")
 
+def pieces(name, colors, count, size, spread, seed):
+    """What is left on the ground when something breaks."""
+    m, rng = Model(name), random.Random(seed)
+    for i in range(count):
+        a, r, s = rng.uniform(0, math.tau), spread * rng.uniform(0.1, 1) ** 0.7, size * rng.uniform(0.4, 1)
+        m.cone(colors[i % len(colors)], s, s * 0.7, 0.35, place(
+            at=(math.cos(a) * r, math.sin(a) * r, 0.3), pitch=rng.uniform(-24, 24), roll=rng.uniform(-24, 24), yaw=rng.uniform(0, 360)), detail=3)
+    return m
+
+
+glass_pieces = pieces("SM_TeaGlassPieces", [rgb("#d5e3e4"), rgb("#bcd0d2"), rgb("#eef5f5")], 16, 1.9, 13, 3)
+glass_pieces.cylinder(rgb("#7a2a12"), 9, 0.25, place(at=(2, 1, 0.2), scale=(1, 0.7, 1)), detail=18)  # and the tea
+glass_pieces.cylinder(FRAME, 5.2, 0.8, place(at=(-6, 5, 0.4), pitch=8), detail=14)
+glass_pieces.save(FOLDER, smooth=False)
+
+pot_pieces = pieces("SM_FlowerPotPieces", [TILE, TILE_DARK, TILE], 15, 5.5, 21, 8)
+pot_pieces.ball(rgb("#4a3524"), 11, place(scale=(1, 0.9, 0.32)), detail=10)
+for i in range(6):
+    pot_pieces.ball(PINK if i % 2 else LEAF[i % 3], 5.5, place(at=(6 + i * 3.4, -4 + i % 3 * 5, 3.5), scale=(1, 1, 0.8)), detail=8)
+pot_pieces.save(FOLDER, smooth=False)
+
+cushion = Model("SM_Cushion")  # 74 cm wide, for lying on
+cushion.ball(dyed(), 36, place(at=(0, 0, 2), scale=(1, 1, 0.15)), detail=24)
+cushion.cylinder(dyed(0.75), 37, 2.4, place(at=(0, 0, 1)), detail=32)
+cushion.ball(CREAM, 2.6, place(at=(0, 0, 7.2), scale=(1, 1, 0.5)), detail=10)
+cushion.save(FOLDER, solid="exact")
+
+PAINT = [rgb("#2f6d8c"), rgb("#2a6480"), rgb("#357694")]
+home = Model("SM_CatHouse")  # Two doors towards the sea, one room behind each, and a porch on top of the rain.
+for x in (-46, 46):
+    for y in (-66, 66):
+        box(home, STONE_DARK, (14, 14, 9), (x, y, 0))
+for i in range(8):
+    box(home, PLANK[i % 4], (136, 18.4, 4), (-12, -64.4 + i * 18.4, 9))
+for i in range(6):  # Rows of boards, 10 cm high. The doors are 36 wide and 40 high.
+    z, paint = 13 + i * 10, PAINT[i % 3]
+    box(home, paint, (4, 148, 9.7), (50, 0, z))
+    for side in (-1, 1):
+        box(home, paint, (100, 4, 9.7), (0, 72 * side, z))
+    if i < 4:
+        for y, width in ((-65, 18), (0, 40), (65, 18)):
+            box(home, paint, (4, width, 9.7), (-50, y, z))
+    else:
+        box(home, paint, (4, 148, 9.7), (-50, 0, z))
+box(home, PAINT[1], (96, 3, 60), (0, 0, 13))
+for side in (-1, 1):
+    y = 38 * side
+    for edge in (-20, 20):
+        box(home, FRAME, (6, 4, 43), (-51, y + edge, 13))
+    box(home, FRAME, (6, 44, 5), (-51, y, 53))
+    home.ball(rgb("#c9583f") if side < 0 else rgb("#e0b04a"), 26, place(at=(8, y, 14), scale=(1.2, 1, 0.16)), detail=18)
+    for i in range(4):  # the gable
+        box(home, PAINT[i % 3], (96 - i * 26, 4, 9.7), (0, 72 * side, 73 + i * 10))
+    for i in range(5):  # tiles
+        reach = 74 - i * 15
+        home.box(TILE if i % 2 else TILE_DARK, (19, 172, 4), place(at=(side * (reach - 7.5), 0, 68 + i * 11.2), pitch=-36 * side))
+box(home, TILE_DARK, (14, 174, 6), (0, 0, 118))
+home.cylinder(CREAM, 9, 3, place(at=(-52, 0, 64), pitch=90), detail=20)  # A paw over the doors.
+home.ball(rgb("#573820"), 3.6, place(at=(-55, 0, 61.5), scale=(0.3, 1.1, 0.9)), detail=10)
+for y, z in ((-4.6, 65.5), (-1.7, 68.2), (1.7, 68.2), (4.6, 65.5)):
+    home.ball(rgb("#573820"), 1.6, place(at=(-55, y, z), scale=(0.4, 1, 1.2)), detail=8)
+home.save(FOLDER, smooth=False, solid="exact")
+
 plane = Model("SM_PlaneTree")  # The big tree every Turkish square has.
 plane.cone(rgb("#9b8b72"), 46, 26, 420, place(), detail=12)
 rng = random.Random(11)

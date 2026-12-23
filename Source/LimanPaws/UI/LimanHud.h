@@ -7,6 +7,7 @@
 
 class SLimanHud;
 class SLimanMenu;
+class SLimanTalk;
 class SWidget;
 enum class EMissionStatus : uint8;
 
@@ -23,10 +24,14 @@ public:
 	/** Takes the keys while the menu is open. Null without a screen. */
 	TSharedPtr<SWidget> GetMenuWidget() const;
 
+	/** Takes the keys while someone talks. Null without a screen. */
+	TSharedPtr<SWidget> GetTalkWidget() const;
+
 private:
 	void HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status);
 
 	TSharedPtr<SLimanHud> Screen;
+	TSharedPtr<SLimanTalk> TalkScreen;
 	TSharedPtr<SLimanMenu> MenuScreen;
 	FDelegateHandle MissionHandle;
 };

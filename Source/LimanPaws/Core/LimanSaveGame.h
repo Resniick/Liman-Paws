@@ -18,6 +18,10 @@ struct FSavedMission
 
 	UPROPERTY()
 	bool bComplete = false;
+
+	/** Whoever gave it has said thank you. */
+	UPROPERTY()
+	bool bThanked = false;
 };
 
 /** Everything the game remembers between sessions. */
@@ -34,6 +38,7 @@ public:
 	UPROPERTY()
 	int32 Version = 0;
 
+	/** Missions that were begun. One that is only on offer is not here. */
 	UPROPERTY()
 	TMap<FGameplayTag, FSavedMission> Missions;
 
@@ -48,4 +53,12 @@ public:
 	/** Grumpy people already won over with a trinket. */
 	UPROPERTY()
 	TSet<FName> GiftedPeople;
+
+	/** People with missions who have introduced themselves. */
+	UPROPERTY()
+	TSet<FName> MetPeople;
+
+	/** The story at the start of a new game has been told. */
+	UPROPERTY()
+	bool bHeardIntro = false;
 };

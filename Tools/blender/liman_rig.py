@@ -69,6 +69,13 @@ def export(path, bones, things):
                              apply_unit_scale=True, use_armature_deform_only=False)
 
 
+def export_solid(path, things):
+    """Things without bones."""
+    _only(things, things[0])
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH"}, bake_anim=False, mesh_smooth_type="FACE",
+                             use_tspace=False, axis_forward="-Z", axis_up="Y", apply_unit_scale=True)
+
+
 def write_header(path, script, bones):
     """The same bones for the C++ side, which computes poses. Unreal's Y points right, so it is turned around here."""
     order = {name: i for i, (name, *_) in enumerate(bones)}

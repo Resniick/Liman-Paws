@@ -23,9 +23,9 @@ def _picture(material, path, target, plain=False):
     return node
 
 
-def dress(cat, balls, whiskers, hairs, colors, folder):
+def dress(cat, balls, whiskers, hairs, colors, folder, name="T_CatCoat"):
     coat = cat.data.materials[0]
-    _picture(coat, os.path.join(folder, "T_CatCoat.png"), _shader(coat, Roughness=0.7).inputs["Base Color"])
+    _picture(coat, os.path.join(folder, f"{name}.png"), _shader(coat, Roughness=0.7).inputs["Base Color"])
     _shader(whiskers.data.materials[0], Base_Color=(0.9, 0.9, 0.88, 1), Roughness=0.4)
 
     # An iris with a slit pupil, drawn from the flat coordinates.

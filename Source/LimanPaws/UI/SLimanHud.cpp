@@ -6,7 +6,9 @@
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/InputDeviceSubsystem.h"
 #include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "NPC/HumanCharacter.h"
+#include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
 #include "UI/LimanStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -38,13 +40,14 @@ void SLimanHud::Construct(const FArguments& Arguments)
 	Player = Arguments._Player;
 	SetVisibility(TAttribute<EVisibility>::CreateLambda([this]
 	{
-		const ALimanPlayerController* Ours = Cast<ALimanPlayerController>(Player.Get());
-		return ShowIf(!Ours || !Ours->IsMenuOpen());
+		ALimanPlayerController* Ours = Cast<ALimanPlayerController>(Player.Get());
+		return ShowIf(!Ours || (!Ours->IsMenuOpen() && !Ours->GetConversation().IsOpen()));
 	}));
 	SetCanTick(true);
 	ChildSlot
 	[
 		SNew(SOverlay)
+		+ SOverlay::Slot() [ MakeMark() ]
 		+ SOverlay::Slot() [ MakeMeter() ]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(EdgeMargin) [ MakeMission() ]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(EdgeMargin) [ MakeBody() ]
@@ -175,9 +178,54 @@ TSharedRef<SWidget> SLimanHud::MakeBanner()
 		];
 }
 
-void SLimanHud::ShowMissionComplete()
+TSharedRef<SWidget> SLimanHud::MakeMark()
 {
-	FinishedTitle = LastTitle; // By now the mission is no longer active, so its title has to be remembered.
+	return SNew(SConstraintCanvas)
+		+ SConstraintCanvas::Slot()
+		.AutoSize(true)
+		.Alignment(FVector2D(0.5f, 1.f))
+		.Offset(TAttribute<FMargin>::CreateLambda([this] { return FMargin(float(MarkAt.X), float(MarkAt.Y), 0.f, 0.f); }))
+		[
+			SNew(SVerticalBox)
+			.Visibility_Lambda([this] { return ShowIf(View.Giver.IsValid()); })
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(SBorder)
+				.BorderImage(LimanStyle::Mark())
+				.Padding(FMargin(15.f, 3.f, 15.f, 5.f))
+				[ Text(INVTEXT("!"), 24, true, LimanStyle::DeepSea) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
+			[
+				SNew(SBorder)
+				.BorderImage(LimanStyle::Panel())
+				.Padding(FMargin(10.f, 3.f))
+				[ Text(TAttribute<FText>::CreateLambda([this] { return MarkText; }), 13, true) ]
+			]
+		];
+}
+
+void SLimanHud::UpdateMark(const APlayerController& Controller, const FGeometry& Geometry)
+{
+	const AMissionGiver* Giver = View.Giver.Get();
+	if (!Giver || !Controller.PlayerCameraManager)
+	{
+		return;
+	}
+	constexpr float OverHead = 34.f; // cm above his middle
+	const FVector Head = Giver->GetActorLocation() + FVector(0.f, 0.f, OverHead);
+	const FTransform Eye(Controller.PlayerCameraManager->GetCameraRotation(), Controller.PlayerCameraManager->GetCameraLocation());
+	const FVector Seen = Eye.InverseTransformPosition(Head);
+	FVector2D Pixels = FVector2D::ZeroVector;
+	const bool bInFront = Seen.X > 0.f && Controller.ProjectWorldLocationToScreen(Head, Pixels, true);
+	MarkAt = PlaceMark(Pixels / Geometry.Scale, bInFront, Seen.Y > 0.f, Geometry.GetLocalSize());
+	const int32 Meters = FMath::RoundToInt(FVector::Dist(Head, Controller.GetPawn()->GetActorLocation()) / 100.f);
+	MarkText = Meters > 5 ? FText::Format(LOCTEXT("Away", "{0}, {1} m"), Giver->DisplayName, Meters) : Giver->DisplayName;
+}
+
+void SLimanHud::ShowMissionComplete(const FText& Title)
+{
+	FinishedTitle = Title;
 	BannerLeft = BannerSeconds;
 }
 
@@ -195,10 +243,7 @@ void SLimanHud::Tick(const FGeometry& Geometry, const double CurrentTime, const 
 		return;
 	}
 	View = ReadHud(*Cat);
-	if (!View.MissionTitle.IsEmpty())
-	{
-		LastTitle = View.MissionTitle;
-	}
+	UpdateMark(*Controller, Geometry);
 
 	const UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get();
 	const bool bGamepad = Devices && Controller->GetLocalPlayer()

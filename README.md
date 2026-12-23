@@ -29,10 +29,13 @@ paid for a signing certificate. If you downloaded the game from the page above, 
 | Stalk | Ctrl | B |
 | Meow | E | X |
 | Rub and purr (hold) | F | Y |
-| Take or give | Q | LB |
+| Talk, take or give | T | LB |
 | Groom (hold) | R | D-pad down |
 | Swipe | Left click | RB |
 | Pause | Esc | Menu |
+
+Start by talking to **Kaptan**, the old cat with one eye who sits on the quay. The town is voting on a house for its
+cats, and he knows how to win the vote. A golden mark shows where he is when he has something to say.
 
 How to win someone over: meow once nearby, walk up while they are curious, and hold the rub button. If someone is
 annoyed, grooming nearby calms them again. Two people in the harbor are grumpy and want something shiny first.

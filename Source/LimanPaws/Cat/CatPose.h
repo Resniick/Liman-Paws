@@ -42,6 +42,7 @@ struct FCatPoseInput
 	float Crouch = 0.f;
 	float Loaf = 0.f;
 	float Groom = 0.f;
+	float Sit = 0.f;
 	float Purr = 0.f;
 	float Swipe = 0.f;
 	float Squash = 0.f;        // landing after a jump

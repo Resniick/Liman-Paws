@@ -60,7 +60,7 @@ UCatControls* UCatControls::Create(UObject* Outer)
 	Controls->Stalk = Button(TEXT("Stalk"), EKeys::LeftControl, EKeys::Gamepad_FaceButton_Right);
 	Controls->Meow = Button(TEXT("Meow"), EKeys::E, EKeys::Gamepad_FaceButton_Left);
 	Controls->Purr = Button(TEXT("Purr"), EKeys::F, EKeys::Gamepad_FaceButton_Top);
-	Controls->Interact = Button(TEXT("Interact"), EKeys::Q, EKeys::Gamepad_LeftShoulder);
+	Controls->Interact = Button(TEXT("Interact"), EKeys::T, EKeys::Gamepad_LeftShoulder);
 	Controls->Groom = Button(TEXT("Groom"), EKeys::R, EKeys::Gamepad_DPad_Down);
 	Controls->Swipe = Button(TEXT("Swipe"), EKeys::LeftMouseButton, EKeys::Gamepad_RightShoulder);
 	return Controls;
