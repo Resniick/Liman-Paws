@@ -3,13 +3,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Interaction/Conversation.h"
+#include "UI/LimanBook.h"
 #include "UI/LimanMenu.h"
 #include "LimanPlayerController.generated.h"
 
 class ACameraActor;
 class UCatControls;
 
-/** Runs the menu: the title over the harbor, pausing, and who gets the mouse and keys. */
+/** Runs what is in front of the game: the menu, conversations and the book, and which of them gets the mouse and keys. */
 UCLASS()
 class LIMANPAWS_API ALimanPlayerController : public APlayerController
 {
@@ -29,17 +30,23 @@ public:
 
 	FConversation& GetConversation() { return Conversation; }
 
+	FLimanBook& GetBook() { return Book; }
+
 	/** The title or a pause is in front of the game. */
 	bool IsMenuOpen() const { return Menu.IsOpen(); }
 
 	virtual void BeginPlay() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
 protected:
 	virtual void SetupInputComponent() override;
 
 private:
 	void OpenPauseMenu();
+	void OpenMissions();
+	void OpenMap();
+	void HandleBookChanged();
 	void Continue();
 	void StartNewGame();
 
@@ -59,6 +66,7 @@ private:
 
 	FLimanMenu Menu;
 	FConversation Conversation;
+	FLimanBook Book;
 
 	UPROPERTY()
 	TObjectPtr<UCatControls> Controls;

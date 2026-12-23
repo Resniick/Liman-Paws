@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/EventSource.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
 #include "SunnySpot.generated.h"
@@ -11,7 +12,7 @@ struct FLimanGameEvent;
 
 /** A warm place where a cat tucks in its paws sooner. Resting there is an event of its own. */
 UCLASS()
-class LIMANPAWS_API ASunnySpot : public AActor
+class LIMANPAWS_API ASunnySpot : public AActor, public IEventSource
 {
 	GENERATED_BODY()
 
@@ -37,6 +38,9 @@ public:
 
 	/** The spot at a place, or null. */
 	static const ASunnySpot* FindAt(const UWorld* World, const FVector& Place);
+
+	virtual FGameplayTag GetPossibleEvent() const override { return EventTag; }
+	virtual FText GetPlaceName() const override { return DisplayName; }
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;

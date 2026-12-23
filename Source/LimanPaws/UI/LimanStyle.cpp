@@ -39,6 +39,18 @@ const FSlateBrush* LimanStyle::Mark()
 	return &Brush;
 }
 
+const FSlateBrush* LimanStyle::Marked()
+{
+	static const FSlateRoundedBoxBrush Brush(FLinearColor(0.42f, 0.25f, 0.09f, 0.35f), 8.f);
+	return &Brush;
+}
+
+const FSlateBrush* LimanStyle::Spot()
+{
+	static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 10.f, Ink, 2.f);
+	return &Brush;
+}
+
 const FProgressBarStyle* LimanStyle::Bar()
 {
 	static const FProgressBarStyle Style = FProgressBarStyle()

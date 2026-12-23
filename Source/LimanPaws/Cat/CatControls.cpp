@@ -66,6 +66,11 @@ UCatControls* UCatControls::Create(UObject* Outer)
 	return Controls;
 }
 
+bool UCatControls::IsForGoing(const FKey& Key) const
+{
+	return Mapping->GetMappings().ContainsByPredicate([&](const FEnhancedActionKeyMapping& Entry) { return Entry.Key == Key && (Entry.Action == Move || Entry.Action == Sprint); });
+}
+
 FText UCatControls::GetKeyText(const UInputAction* Action, bool bGamepad) const
 {
 	// Unreal's own names are long ("Gamepad Face Button Bottom"). Players know these.

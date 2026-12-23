@@ -1,5 +1,6 @@
 #include "Mission/Objective_EachOf.h"
 
+#include "Core/EventSource.h"
 #include "Core/GameEventSubsystem.h"
 
 bool UObjective_EachOf::Has(const FGameplayTag& EventTag) const
@@ -32,4 +33,10 @@ void UObjective_EachOf::RestoreProgress(int32 Progress)
 FText UObjective_EachOf::GetProgressText() const
 {
 	return FText::Format(NSLOCTEXT("LimanPaws", "CountProgress", "{0} / {1}"), FMath::CountBits(Done), EventTags.Num());
+}
+
+bool UObjective_EachOf::Wants(const AActor& Thing) const
+{
+	const IEventSource* Source = Cast<IEventSource>(&Thing);
+	return Source && EventTags.Contains(Source->GetPossibleEvent()) && !Has(Source->GetPossibleEvent());
 }

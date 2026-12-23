@@ -62,15 +62,15 @@ bool UMissionSubsystem::StartMission(const UMissionDataAsset* Mission)
 	Current->RestoreProgress(Begun ? Begun->Progress : 0);
 	const bool bNew = !Begun;
 	const bool bFinished = Advance(Started); // What it asks for may already have been done.
-	if (!Focused.IsValid())
+	if (bNew || !Focused.IsValid())
 	{
 		Focused = Tag;
 	}
 	if (bFinished)
 	{
 		Active.Remove(Tag);
-		Refocus();
 	}
+	Refocus();
 	if (bNew || bFinished)
 	{
 		Saves->Write();
@@ -142,6 +142,19 @@ const UMissionDataAsset* UMissionSubsystem::GetActiveData(FGameplayTag Mission) 
 	return Found ? Found->Data : nullptr;
 }
 
+bool UMissionSubsystem::Follow(FGameplayTag Mission)
+{
+	if (!Active.Contains(Mission))
+	{
+		return false;
+	}
+	ULimanSaveSubsystem* Saves = GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>();
+	Saves->Get().FollowedMission = Mission;
+	Saves->Write();
+	Refocus();
+	return true;
+}
+
 void UMissionSubsystem::HandleEvent(const FLimanGameEvent& Event)
 {
 	// Reacting to a change can start another mission, so changes are announced after every mission has been updated.
@@ -190,7 +203,12 @@ bool UMissionSubsystem::Advance(FActiveMission& Mission) const
 
 void UMissionSubsystem::Refocus()
 {
-	if (!Active.Contains(Focused))
+	const FGameplayTag Followed = GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>()->Get().FollowedMission;
+	if (Active.Contains(Followed))
+	{
+		Focused = Followed;
+	}
+	else if (!Active.Contains(Focused))
 	{
 		const auto Next = Active.CreateConstIterator();
 		Focused = Next ? Next.Key() : FGameplayTag();

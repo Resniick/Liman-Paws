@@ -18,6 +18,8 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Mission/MissionSubsystem.h"
+#include "InputKeyEventArgs.h"
 #include "NPC/MissionGiver.h"
 #include "UI/LimanHud.h"
 
@@ -65,6 +67,15 @@ void ALimanPlayerController::BeginPlay()
 	Menu.Setup(MoveTemp(Host), Controls);
 	Menu.OnChanged.AddUObject(this, &ALimanPlayerController::UpdateFocus);
 	Conversation.OnChanged.AddUObject(this, &ALimanPlayerController::UpdateFocus);
+	Book.Setup({
+		[this]
+		{
+			const ACatCharacter* Cat = Cast<ACatCharacter>(GetPawn());
+			const ALimanGameMode* Mode = GetWorld()->GetAuthGameMode<ALimanGameMode>();
+			return Cat && Mode ? ReadBook(*Cat, Mode->GetMapArea()) : FBookView();
+		},
+		[this](FGameplayTag Mission) { return GetGameInstance()->GetSubsystem<UMissionSubsystem>()->Follow(Mission); } });
+	Book.OnChanged.AddUObject(this, &ALimanPlayerController::HandleBookChanged);
 	UpdateFocus();
 }
 
@@ -86,6 +97,17 @@ void ALimanPlayerController::SetupInputComponent()
 	Super::SetupInputComponent();
 	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ALimanPlayerController::OpenPauseMenu);
 	InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &ALimanPlayerController::OpenPauseMenu);
+	InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ALimanPlayerController::OpenMissions);
+	InputComponent->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &ALimanPlayerController::OpenMissions);
+	InputComponent->BindKey(EKeys::M, IE_Pressed, this, &ALimanPlayerController::OpenMap);
+	InputComponent->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &ALimanPlayerController::OpenMap);
+}
+
+bool ALimanPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	// Closing something with a key that stays down must not count as pressing it again, here in the game.
+	const bool bStillHeld = Params.Event == IE_Repeat && !IsInputKeyDown(Params.Key);
+	return bStillHeld && Controls && !Controls->IsForGoing(Params.Key) ? true : Super::InputKey(Params);
 }
 
 void ALimanPlayerController::ShowTitle()
@@ -193,7 +215,7 @@ void ALimanPlayerController::EndTalk()
 
 void ALimanPlayerController::OpenPauseMenu()
 {
-	if (!Menu.IsOpen() && !Conversation.IsOpen())
+	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen())
 	{
 		SetPause(true);
 		Menu.Open(EMenuPage::Paused);
@@ -234,15 +256,37 @@ void ALimanPlayerController::Reopen(const TCHAR* Options)
 	UGameplayStatics::OpenLevel(this, FName(*Level), true, Options);
 }
 
+void ALimanPlayerController::OpenMissions()
+{
+	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen())
+	{
+		Book.Press(EBookPage::Missions);
+	}
+}
+
+void ALimanPlayerController::OpenMap()
+{
+	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen())
+	{
+		Book.Press(EBookPage::Map);
+	}
+}
+
+void ALimanPlayerController::HandleBookChanged()
+{
+	SetPause(Book.IsOpen());
+	UpdateFocus();
+}
+
 void ALimanPlayerController::UpdateFocus()
 {
-	bShowMouseCursor = Menu.IsOpen() || Conversation.IsOpen();
+	bShowMouseCursor = Menu.IsOpen() || Conversation.IsOpen() || Book.IsOpen();
 	if (bShowMouseCursor)
 	{
 		FlushPressedKeys(); // A key that is let go in the menu would otherwise stay pressed in the game.
 		FInputModeUIOnly Mode;
 		const ALimanHud* Hud = GetHUD<ALimanHud>();
-		Mode.SetWidgetToFocus(!Hud ? nullptr : Menu.IsOpen() ? Hud->GetMenuWidget() : Hud->GetTalkWidget());
+		Mode.SetWidgetToFocus(!Hud ? nullptr : Menu.IsOpen() ? Hud->GetMenuWidget() : Book.IsOpen() ? Hud->GetBookWidget() : Hud->GetTalkWidget());
 		SetInputMode(Mode);
 	}
 	else

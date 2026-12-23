@@ -7,6 +7,7 @@ class ACatCharacter;
 class AHumanCharacter;
 class AMissionGiver;
 class UInputAction;
+enum class EHumanMood : uint8;
 
 /** Everything the screen shows while playing, worked out apart from how it is drawn. */
 struct FHudView
@@ -32,6 +33,9 @@ struct FHudView
 };
 
 LIMANPAWS_API FHudView ReadHud(const ACatCharacter& Cat);
+
+/** In a word or a few, such as "curious". */
+LIMANPAWS_API FText DescribeMood(EHumanMood Mood);
 
 /** Where the bottom middle of the meter goes, given where the head is on the screen. Never off the screen. */
 LIMANPAWS_API FVector2D PlaceMeter(const FVector2D& Head, const FVector2D& Screen);

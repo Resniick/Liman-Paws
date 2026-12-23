@@ -133,9 +133,21 @@ FHudView ReadHud(const ACatCharacter& Cat)
 	return View;
 }
 
+FText DescribeMood(EHumanMood Mood)
+{
+	switch (Mood)
+	{
+	case EHumanMood::Curious: return LOCTEXT("Curious", "curious");
+	case EHumanMood::Charmed: return LOCTEXT("Charmed", "charmed");
+	case EHumanMood::Annoyed: return LOCTEXT("Annoyed", "annoyed");
+	case EHumanMood::Wary: return LOCTEXT("Wary", "grumpy");
+	default: return LOCTEXT("Neutral", "has not noticed you");
+	}
+}
+
 static FVector2D KeepOffMission(const FVector2D& Place)
 {
-	const FVector2D Mission(540.f, 210.f); // The corner taken by the mission, with half a meter beside and a whole one below.
+	const FVector2D Mission(540.f, 240.f); // The corner taken by the mission, with half a meter beside and a whole one below.
 	return Place.X < Mission.X && Place.Y < Mission.Y ? FVector2D(Place.X, Mission.Y) : Place;
 }
 

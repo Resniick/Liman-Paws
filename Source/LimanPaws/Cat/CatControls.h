@@ -19,6 +19,9 @@ public:
 	/** The button for an action as a short label, such as "T" or "LB". */
 	FText GetKeyText(const UInputAction* Action, bool bGamepad) const;
 
+	/** Walks or sprints. Such a key may be held through a menu and work on afterwards. */
+	bool IsForGoing(const FKey& Key) const;
+
 	UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
 
 	UPROPERTY() TObjectPtr<UInputAction> Move;

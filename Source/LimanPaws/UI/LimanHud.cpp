@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Mission/MissionDataAsset.h"
 #include "Mission/MissionSubsystem.h"
+#include "UI/SLimanBook.h"
 #include "UI/SLimanHud.h"
 #include "UI/SLimanMenu.h"
 #include "UI/SLimanTalk.h"
@@ -23,6 +24,8 @@ void ALimanHud::BeginPlay()
 	Viewport->AddViewportWidgetContent(Screen.ToSharedRef(), 0);
 	TalkScreen = SNew(SLimanTalk).Player(Cast<ALimanPlayerController>(PlayerOwner));
 	Viewport->AddViewportWidgetContent(TalkScreen.ToSharedRef(), 5);
+	BookScreen = SNew(SLimanBook).Player(Cast<ALimanPlayerController>(PlayerOwner));
+	Viewport->AddViewportWidgetContent(BookScreen.ToSharedRef(), 7);
 	MenuScreen = SNew(SLimanMenu).Player(Cast<ALimanPlayerController>(PlayerOwner));
 	Viewport->AddViewportWidgetContent(MenuScreen.ToSharedRef(), 10);
 	MissionHandle = GetGameInstance()->GetSubsystem<UMissionSubsystem>()->OnMissionChanged.AddUObject(this, &ALimanHud::HandleMissionChanged);
@@ -36,10 +39,12 @@ void ALimanHud::EndPlay(const EEndPlayReason::Type Reason)
 		{
 			Viewport->RemoveViewportWidgetContent(Screen.ToSharedRef());
 			Viewport->RemoveViewportWidgetContent(TalkScreen.ToSharedRef());
+			Viewport->RemoveViewportWidgetContent(BookScreen.ToSharedRef());
 			Viewport->RemoveViewportWidgetContent(MenuScreen.ToSharedRef());
 		}
 		Screen.Reset();
 		TalkScreen.Reset();
+		BookScreen.Reset();
 		MenuScreen.Reset();
 	}
 	if (UMissionSubsystem* Missions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMissionSubsystem>() : nullptr)
@@ -57,6 +62,11 @@ TSharedPtr<SWidget> ALimanHud::GetMenuWidget() const
 TSharedPtr<SWidget> ALimanHud::GetTalkWidget() const
 {
 	return TalkScreen;
+}
+
+TSharedPtr<SWidget> ALimanHud::GetBookWidget() const
+{
+	return BookScreen;
 }
 
 void ALimanHud::HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status)

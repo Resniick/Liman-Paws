@@ -16,6 +16,11 @@ namespace LimanStyle
 	inline const FLinearColor Terracotta(0.75f, 0.17f, 0.06f);
 	inline const FLinearColor Gold(0.85f, 0.5f, 0.08f);
 
+	// The book: ink on old paper.
+	inline const FLinearColor Ink(0.022f, 0.03f, 0.045f);
+	inline const FLinearColor FadedInk(0.022f, 0.03f, 0.045f, 0.68f);
+	inline const FLinearColor RedInk(0.42f, 0.07f, 0.025f);
+
 	inline FSlateFontInfo Font(int32 Size, bool bBold = false)
 	{
 		return FCoreStyle::GetDefaultFontStyle(bBold ? TEXT("Bold") : TEXT("Regular"), Size);
@@ -38,6 +43,12 @@ namespace LimanStyle
 
 	/** A round golden mark over someone who has a mission. */
 	const FSlateBrush* Mark();
+
+	/** The line one reads about, on paper. */
+	const FSlateBrush* Marked();
+
+	/** A small round spot to tint, with an inked edge. */
+	const FSlateBrush* Spot();
 
 	const struct FProgressBarStyle* Bar();
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/EventSource.h"
 #include "GameFramework/Character.h"
 #include "Interaction/Interactable.h"
 #include "HumanCharacter.generated.h"
@@ -10,7 +11,7 @@ class UMoodTrustComponent;
 
 /** Someone in town. Strolls between points, stops for a cat that asks nicely, and crouches to pet it. */
 UCLASS()
-class LIMANPAWS_API AHumanCharacter : public ACharacter, public IInteractable
+class LIMANPAWS_API AHumanCharacter : public ACharacter, public IInteractable, public IEventSource
 {
 	GENERATED_BODY()
 
@@ -42,6 +43,10 @@ public:
 	virtual bool CanInteract(const AActor* By) const override;
 	virtual FText GetPrompt() const override;
 	virtual void Interact(AActor* By) override;
+
+	/** Pets a cat, unless too grumpy. */
+	virtual FGameplayTag GetPossibleEvent() const override;
+	virtual FText GetPlaceName() const override { return DisplayName; }
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

@@ -5,13 +5,14 @@
 #include "GameplayTagContainer.h"
 #include "LimanHud.generated.h"
 
+class SLimanBook;
 class SLimanHud;
 class SLimanMenu;
 class SLimanTalk;
 class SWidget;
 enum class EMissionStatus : uint8;
 
-/** Puts the play screen and the menu up while a level runs. What they show is decided in HudView and LimanMenu. */
+/** Puts up everything that is drawn over a level. What it shows is decided in HudView, Conversation, LimanBook and LimanMenu. */
 UCLASS()
 class LIMANPAWS_API ALimanHud : public AHUD
 {
@@ -27,11 +28,15 @@ public:
 	/** Takes the keys while someone talks. Null without a screen. */
 	TSharedPtr<SWidget> GetTalkWidget() const;
 
+	/** Takes the keys while the book is open. Null without a screen. */
+	TSharedPtr<SWidget> GetBookWidget() const;
+
 private:
 	void HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status);
 
 	TSharedPtr<SLimanHud> Screen;
 	TSharedPtr<SLimanTalk> TalkScreen;
+	TSharedPtr<SLimanBook> BookScreen;
 	TSharedPtr<SLimanMenu> MenuScreen;
 	FDelegateHandle MissionHandle;
 };

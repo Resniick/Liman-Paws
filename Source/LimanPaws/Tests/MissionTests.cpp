@@ -137,10 +137,13 @@ bool FMissionFocusTest::RunTest(const FString& Parameters)
 	UMissionSubsystem& Missions = Game.Get<UMissionSubsystem>();
 	Missions.StartMission(MakePetMission(5));
 	Missions.StartMission(MakeMission(TestMissionB, { { LimanTags::World_Event_Trinket_Given, 2 } }));
-	TestEqual(TEXT("The first one started has focus"), Missions.GetFocusedMission(), TestMissionA.GetTag());
+	TestEqual(TEXT("The one just accepted has focus"), Missions.GetFocusedMission(), TestMissionB.GetTag());
+
+	Send(Game, LimanTags::World_Event_Pet);
+	TestEqual(TEXT("Progress moves the focus"), Missions.GetFocusedMission(), TestMissionA.GetTag());
 
 	Send(Game, LimanTags::World_Event_Trinket_Given);
-	TestEqual(TEXT("Progress moves the focus"), Missions.GetFocusedMission(), TestMissionB.GetTag());
+	TestEqual(TEXT("and moves it back"), Missions.GetFocusedMission(), TestMissionB.GetTag());
 
 	Send(Game, LimanTags::World_Event_Trinket_Given);
 	TestEqual(TEXT("Finishing hands it to a mission still open"), Missions.GetFocusedMission(), TestMissionA.GetTag());

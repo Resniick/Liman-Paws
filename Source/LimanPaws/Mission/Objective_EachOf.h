@@ -24,6 +24,7 @@ public:
 	virtual int32 GetProgress() const override { return Done; }
 	virtual void RestoreProgress(int32 Progress) override;
 	virtual FText GetProgressText() const override;
+	virtual bool Wants(const AActor& Thing) const override;
 
 private:
 	int32 Done = 0; // one bit for each

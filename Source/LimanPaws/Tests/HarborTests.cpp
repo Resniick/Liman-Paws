@@ -220,7 +220,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
 	UTEST_NOT_NULL("who is a cat", Cat);
 	UTEST_TRUE("standing on the ground", Cat->GetCatMovement()->IsMovingOnGround());
-	TestEqual(TEXT("The play screen, the talk and the menu are up"), Game.Screen->GetNumWidgets(), 3);
+	TestEqual(TEXT("The play screen, the talk, the book and the menu are up"), Game.Screen->GetNumWidgets(), 4);
 
 	// Who and what is there.
 	const TArray<AHumanCharacter*> People = All<AHumanCharacter>(Game);

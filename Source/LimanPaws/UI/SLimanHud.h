@@ -39,6 +39,7 @@ private:
 	FText FinishedTitle;
 	FVector2D MeterAt = FVector2D::ZeroVector;
 	bool bMeterVisible = false;
+	bool bGamepad = false; // used last
 	FVector2D MarkAt = FVector2D::ZeroVector;
 	FText MarkText;
 	float BannerLeft = 0.f; // seconds

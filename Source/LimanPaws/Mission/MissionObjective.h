@@ -32,6 +32,9 @@ public:
 
 	/** For the screen, such as "7 / 10". */
 	virtual FText GetProgressText() const = 0;
+
+	/** Whether the player should go to this thing, for the marks on the map. */
+	virtual bool Wants(const AActor& Thing) const { return false; }
 };
 
 /** Base for objectives that are set up inside a mission data asset. */

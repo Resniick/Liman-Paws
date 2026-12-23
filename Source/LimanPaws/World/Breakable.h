@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/EventSource.h"
 #include "Engine/StaticMeshActor.h"
 #include "GameplayTagContainer.h"
 #include "Breakable.generated.h"
@@ -9,7 +10,7 @@ class USoundBase;
 
 /** A glass or a pot that breaks when a paw helps it over the edge. Someone sets out a new one once the cat is gone. */
 UCLASS()
-class LIMANPAWS_API ABreakable : public AStaticMeshActor
+class LIMANPAWS_API ABreakable : public AStaticMeshActor, public IEventSource
 {
 	GENERATED_BODY()
 
@@ -43,6 +44,8 @@ public:
 
 	/** Stands where it is now, ready to be knocked over. */
 	void SetUp();
+
+	virtual FGameplayTag GetPossibleEvent() const override { return EventTag; }
 
 	virtual void BeginPlay() override;
 

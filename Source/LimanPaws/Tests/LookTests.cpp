@@ -9,9 +9,13 @@
 #include "Cat/CatSteps.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Core/LimanGameMode.h"
 #include "Engine/SkyLight.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/HumanPoseComponent.h"
+#include "NPC/MissionGiver.h"
 #include "World/TrinketPickup.h"
 
 // Pictures for a person to look at. Not part of the normal run: see Tools/run-tests.ps1.
@@ -192,6 +196,69 @@ bool FHarborLookTest::RunTest(const FString& Parameters)
 		Pictures.Add(LimanSnapshot::Take(World, View.From, View.At, Size, View.Field, /*bLevelExposure*/ true));
 	}
 	TestTrue(TEXT("Saved/Pictures/Harbor.png"), LimanSnapshot::SaveSheet(TEXT("Harbor"), Pictures, Size, 2));
+	return true;
+}
+
+/** The harbor from straight above, as colors and as heights, for Tools/blender/paint_map.py to paint the map from. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMapLookTest, "LimanVisual.Map", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FMapLookTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("MapLook"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(1.f);
+	UWorld& World = *Game.Instance->GetWorld();
+	const ALimanGameMode* Mode = World.GetAuthGameMode<ALimanGameMode>();
+	UTEST_TRUE("The map has a size", Mode->MapWidth > 0.f);
+	for (TActorIterator<APawn> It(&World); It; ++It) { It->SetActorHiddenInGame(true); }
+	for (TActorIterator<AMissionGiver> It(&World); It; ++It) { It->SetActorHiddenInGame(true); }
+
+	constexpr int32 Size = 2048;
+	const FVector Above(Mode->MapMiddle.X, Mode->MapMiddle.Y, 20000.f);
+	const auto Look = [&](ESceneCaptureSource Source, ETextureRenderTargetFormat Format)
+	{
+		UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>();
+		Target->RenderTargetFormat = Format;
+		Target->InitAutoFormat(Size, Size);
+		ASceneCapture2D* Camera = World.SpawnActor<ASceneCapture2D>(Above, FRotator(-90.f, 0.f, 0.f));
+		USceneCaptureComponent2D* Capture = Camera->GetCaptureComponent2D();
+		Capture->bCaptureEveryFrame = false;
+		Capture->ProjectionType = ECameraProjectionMode::Orthographic;
+		Capture->OrthoWidth = Mode->MapWidth;
+		Capture->bAutoCalculateOrthoPlanes = false;
+		Capture->CaptureSource = Source;
+		Capture->TextureTarget = Target;
+		for (int32 Pass = 0; Pass < 3; ++Pass)
+		{
+			FAssetCompilingManager::Get().FinishAllCompilation();
+			World.SendAllEndOfFrameUpdates();
+			Capture->CaptureScene();
+			FlushRenderingCommands();
+		}
+		Camera->Destroy();
+		return Target;
+	};
+	const FString Folder = FPaths::ProjectSavedDir() / TEXT("Map");
+	TArray<FColor> Colors;
+	Look(SCS_BaseColor, RTF_RGBA8_SRGB)->GameThread_GetRenderTargetResource()->ReadPixels(Colors);
+	TArray<FLinearColor> Depths;
+	Look(SCS_SceneDepth, RTF_RGBA32f)->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Depths);
+	UTEST_EQUAL("Every place has a height", Depths.Num(), Size * Size);
+	TArray<FColor> Heights;
+	Heights.Reserve(Depths.Num());
+	float Lowest = MAX_flt, Highest = -MAX_flt;
+	for (int32 Index = 0; Index < Depths.Num(); ++Index)
+	{
+		Colors[Index].A = 255;
+		const float Height = Above.Z - Depths[Index].R;
+		Lowest = FMath::Min(Lowest, Height);
+		Highest = FMath::Max(Highest, Height);
+		const int32 Steps = FMath::Clamp(FMath::RoundToInt((Height + 2000.f) * 10.f), 0, 65535); // mm above -20 m, in red and green
+		Heights.Add(FColor(uint8(Steps >> 8), uint8(Steps & 255), 0, 255));
+	}
+	AddInfo(FString::Printf(TEXT("From %.0f to %.0f cm high"), Lowest, Highest));
+	TestTrue(TEXT("Not all at one height"), Highest - Lowest > 100.f);
+	TestTrue(TEXT("Saved/Map/Colors.png"), FImageUtils::SaveImageByExtension(*(Folder / TEXT("Colors.png")), FImageView(Colors.GetData(), Size, Size)));
+	TestTrue(TEXT("Saved/Map/Heights.png"), FImageUtils::SaveImageByExtension(*(Folder / TEXT("Heights.png")), FImageView(Heights.GetData(), Size, Size)));
 	return true;
 }
 

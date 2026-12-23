@@ -42,6 +42,10 @@ public:
 	UPROPERTY()
 	TMap<FGameplayTag, FSavedMission> Missions;
 
+	/** The mission the player chose to see while playing. */
+	UPROPERTY()
+	FGameplayTag FollowedMission;
+
 	/** Trinkets picked up in the world, by the name each was placed with. */
 	UPROPERTY()
 	TSet<FName> CollectedTrinkets;

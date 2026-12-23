@@ -20,6 +20,7 @@ public:
 	virtual int32 GetProgress() const override { return Count; }
 	virtual void RestoreProgress(int32 Progress) override {} // The save already knows who they are.
 	virtual FText GetProgressText() const override;
+	virtual bool Wants(const AActor& Thing) const override;
 
 private:
 	int32 Count = 0;

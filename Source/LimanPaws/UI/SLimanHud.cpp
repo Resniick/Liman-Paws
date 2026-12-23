@@ -41,7 +41,7 @@ void SLimanHud::Construct(const FArguments& Arguments)
 	SetVisibility(TAttribute<EVisibility>::CreateLambda([this]
 	{
 		ALimanPlayerController* Ours = Cast<ALimanPlayerController>(Player.Get());
-		return ShowIf(!Ours || (!Ours->IsMenuOpen() && !Ours->GetConversation().IsOpen()));
+		return ShowIf(!Ours || (!Ours->IsMenuOpen() && !Ours->GetConversation().IsOpen() && !Ours->GetBook().IsOpen()));
 	}));
 	SetCanTick(true);
 	ChildSlot
@@ -58,7 +58,7 @@ void SLimanHud::Construct(const FArguments& Arguments)
 
 TSharedRef<SWidget> SLimanHud::MakeMission()
 {
-	return SNew(SBorder)
+	const TSharedRef<SWidget> Mission = SNew(SBorder)
 		.BorderImage(LimanStyle::Panel())
 		.Padding(FMargin(20.f, 14.f))
 		.Visibility_Lambda([this] { return ShowIf(!View.MissionTitle.IsEmpty()); })
@@ -71,6 +71,29 @@ TSharedRef<SWidget> SLimanHud::MakeMission()
 				+ SHorizontalBox::Slot().AutoWidth() [ Text(TAttribute<FText>::CreateLambda([this] { return View.MissionStep; }), 14, false, LimanStyle::Faded) ]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(14.f, 0.f, 0.f, 0.f) [ Text(TAttribute<FText>::CreateLambda([this] { return View.MissionProgress; }), 14, true, LimanStyle::Gold) ]
 			]
+		];
+
+	// The way to the book, for those who do not read the list of controls.
+	const auto Key = [this](const TCHAR* Keyboard, const FText& Gamepad, const FText& Page)
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBorder).BorderImage(LimanStyle::KeyCap()).Padding(FMargin(8.f, 2.f))
+				[ Text(TAttribute<FText>::CreateLambda([this, Keyboard = FText::AsCultureInvariant(Keyboard), Gamepad] { return bGamepad ? Gamepad : Keyboard; }), 12, true, LimanStyle::DeepSea) ]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 20.f, 0.f)
+			[
+				SNew(STextBlock).Text(Page).Font(LimanStyle::Font(13, true)).ColorAndOpacity(LimanStyle::Cream).ShadowOffset(FVector2D(1.f, 1.f)).ShadowColorAndOpacity(LimanStyle::DeepSea)
+			];
+	};
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left) [ Mission ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 10.f, 0.f, 0.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth() [ Key(TEXT("Q"), LOCTEXT("View", "View"), LOCTEXT("Missions", "Missions")) ]
+			+ SHorizontalBox::Slot().AutoWidth() [ Key(TEXT("M"), LOCTEXT("DPadUp", "D-pad up"), LOCTEXT("Map", "Map")) ]
 		];
 }
 
@@ -246,7 +269,7 @@ void SLimanHud::Tick(const FGeometry& Geometry, const double CurrentTime, const 
 	UpdateMark(*Controller, Geometry);
 
 	const UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get();
-	const bool bGamepad = Devices && Controller->GetLocalPlayer()
+	bGamepad = Devices && Controller->GetLocalPlayer()
 		&& Devices->GetMostRecentlyUsedHardwareDevice(Controller->GetLocalPlayer()->GetPlatformUserId()).PrimaryDeviceType == EHardwareDevicePrimaryType::Gamepad;
 	KeyText = Cat->GetControls().GetKeyText(View.HintAction, bGamepad);
 
@@ -271,14 +294,7 @@ void SLimanHud::Tick(const FGeometry& Geometry, const double CurrentTime, const 
 FText SLimanHud::GetMoodText() const
 {
 	const AHumanCharacter* Person = View.Person.Get();
-	switch (Person ? Person->GetMoodTrust()->GetMood() : EHumanMood::Neutral)
-	{
-	case EHumanMood::Curious: return LOCTEXT("Curious", "curious");
-	case EHumanMood::Charmed: return LOCTEXT("Charmed", "charmed");
-	case EHumanMood::Annoyed: return LOCTEXT("Annoyed", "annoyed");
-	case EHumanMood::Wary: return LOCTEXT("Wary", "grumpy");
-	default: return LOCTEXT("Neutral", "has not noticed you");
-	}
+	return DescribeMood(Person ? Person->GetMoodTrust()->GetMood() : EHumanMood::Neutral);
 }
 
 FSlateColor SLimanHud::GetMoodColor() const

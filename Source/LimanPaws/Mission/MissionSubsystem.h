@@ -65,8 +65,11 @@ public:
 	/** The data of an active mission, or null. */
 	const UMissionDataAsset* GetActiveData(FGameplayTag Mission) const;
 
-	/** The mission the player last made progress in, or the first one started. Empty if none is active. */
+	/** The mission shown while playing: the one the player follows, else the one last accepted or worked on. Empty if none is active. */
 	FGameplayTag GetFocusedMission() const { return Focused; }
+
+	/** Keeps an active mission on the screen until it is finished. Remembered in the save. */
+	bool Follow(FGameplayTag Mission);
 
 	/** A mission started, advanced or finished. Finished missions are reported once. */
 	FOnMissionChanged OnMissionChanged;

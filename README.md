@@ -32,6 +32,8 @@ paid for a signing certificate. If you downloaded the game from the page above, 
 | Talk, take or give | T | LB |
 | Groom (hold) | R | D-pad down |
 | Swipe | Left click | RB |
+| Missions | Q | View |
+| Map | M | D-pad up |
 | Pause | Esc | Menu |
 
 Start by talking to **Kaptan**, the old cat with one eye who sits on the quay. The town is voting on a house for its

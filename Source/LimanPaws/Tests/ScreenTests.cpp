@@ -502,4 +502,53 @@ bool FScreenTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** The book, opened with its own keys: both pages early on, and later when more is going on. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBookScreenTest, "LimanScreen.Book", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FBookScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	const auto Book = []() -> FLimanBook& { return CastChecked<ALimanPlayerController>(Player())->GetBook(); };
+	const auto Missions = [] { return PlayedWorld()->GetGameInstance()->GetSubsystem<UMissionSubsystem>(); };
+	const auto Tell = [](const TCHAR* Event) { PlayedWorld()->GetGameInstance()->GetSubsystem<UGameEventSubsystem>()->Broadcast({ FGameplayTag::RequestGameplayTag(Event), nullptr, nullptr }); };
+	Later(9.f, [] { Tap(EKeys::Enter); });
+	Later(0.5f, [] { while (Talk().IsOpen()) { Talk().Handle(EMenuInput::Choose); } });
+	Later(1.f, [] { Tap(EKeys::Q); });
+	Later(0.3f, [this, Book] { TestTrue(TEXT("Q opens the missions"), Book().GetPage() == EBookPage::Missions); });
+	Picture(0.3f, TEXT("Book1-New.png"));
+	Later(0.2f, [] { Tap(EKeys::Q); });
+	Later(0.3f, [this, Book, Missions, Tell]
+	{
+		TestFalse(TEXT("Q closes it"), Book().IsOpen() || PlayedWorld()->IsPaused());
+		for (const int32 Which : { 0, 1 }) { TestTrue(TEXT("Accepted"), Missions()->StartMission(Missions()->GetMissions()[Which])); }
+		for (int32 Pet = 0; Pet < 4; ++Pet) { Tell(TEXT("World.Event.Pet")); }
+	});
+	Picture(0.5f, TEXT("Book2-Play.png"));
+	Later(0.2f, [] { Tap(EKeys::Q); });
+	Picture(0.5f, TEXT("Book3-Missions.png"));
+	Later(0.2f, [] { Tap(EKeys::Down); });
+	Later(0.2f, [this, Book] { TestEqual(TEXT("Down goes to the next"), Book().GetSelected(), 1); });
+	Picture(0.3f, TEXT("Book4-Second.png"));
+	Later(0.2f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, [this, Missions] { TestTrue(TEXT("Enter shows it while playing"), Missions()->GetFocusedMission() == Missions()->GetMissions()[1]->MissionTag); Tap(EKeys::M); });
+	Later(0.2f, [this, Book] { TestTrue(TEXT("M turns to the map"), Book().GetPage() == EBookPage::Map); });
+	Picture(0.5f, TEXT("Book5-Map.png"));
+	Later(0.2f, [] { Tap(EKeys::Escape); });
+	Later(0.3f, [this, Book, Missions, Tell]
+	{
+		TestFalse(TEXT("Escape closes the book, and does not pause"), Book().IsOpen() || CastChecked<ALimanPlayerController>(Player())->IsMenuOpen());
+		for (int32 Pet = 0; Pet < 8; ++Pet) { Tell(TEXT("World.Event.Pet")); }
+		for (int32 Which = 2; Which < Missions()->GetMissions().Num(); ++Which)
+		{
+			if (Missions()->CanStart(*Missions()->GetMissions()[Which])) { Missions()->StartMission(Missions()->GetMissions()[Which]); Missions()->Follow(Missions()->GetMissions()[Which]->MissionTag); }
+		}
+	});
+	Later(0.5f, [] { Tap(EKeys::M); });
+	Picture(0.5f, TEXT("Book6-MapLater.png"));
+	Later(0.2f, [] { Tap(EKeys::Q); });
+	Picture(0.5f, TEXT("Book7-Later.png"));
+	Later(0.2f, [] { Tap(EKeys::Escape); });
+	return true;
+}
+
 #endif

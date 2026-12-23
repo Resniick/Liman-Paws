@@ -34,12 +34,31 @@ INTRO = [
 ]
 
 
+# The map shows this much of the world: up is +X, inland. The picture is painted from the level itself, so after changing
+# the level: run-tests.ps1 -Filter LimanVisual.Map -Render, then run-blender.ps1 Tools/blender/paint_map.py, then make_map.py.
+MAP_MIDDLE, MAP_WIDTH = (150, 0), 12800
+MAP_NAMES = [("The pier", -3750, -350), ("The bazaar", 1000, 3000), ("The square", 4050, 900), ("The tea garden", 3950, -2700), ("The quay", -750, 4300)]
+
+
+def map_name(text, x, y):
+    made = unreal.LimanMapName()
+    made.set_editor_property("name", text)
+    made.set_editor_property("place", unreal.Vector2D(x, y))
+    return made
+
+
 def game_mode():
     sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny"}
     made = liman_assets.blueprint("/Game/Core/BP_LimanGameMode", unreal.LimanGameMode, {}, {
         "default_pawn_class": unreal.load_asset("/Game/Cat/BP_Cat").generated_class(),
         "missions": [unreal.load_asset(f"/Game/Missions/DA_Mission_{name}") for name in MISSIONS],
         "intro": INTRO,
+        "map_picture": unreal.load_asset("/Game/UI/T_HarborMap"),
+        "map_cat": unreal.load_asset("/Game/UI/T_MapCat"),
+        "book_paper": unreal.load_asset("/Game/UI/T_BookPaper"),
+        "map_middle": unreal.Vector2D(*MAP_MIDDLE),
+        "map_width": MAP_WIDTH,
+        "map_names": [map_name(*name) for name in MAP_NAMES],
         "event_sounds": {liman_assets.tag(k): unreal.load_asset(f"/Game/Audio/World/{v}") for k, v in sounds.items()}})
     return made.generated_class()
 

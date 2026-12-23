@@ -82,6 +82,13 @@ struct FTestGame
 			Which, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
 	}
 
+	/** What Windows sends over and over while a key is held. */
+	void RepeatKey(const FKey& Which) const
+	{
+		Instance->GetFirstLocalPlayerController()->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(),
+			Which, IE_Repeat, 1.f, false, FPlatformTime::Cycles64()));
+	}
+
 	/** Moves the mouse, in pixels. */
 	void MoveMouse(const FVector2D& Pixels) const
 	{

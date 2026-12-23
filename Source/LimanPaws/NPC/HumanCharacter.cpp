@@ -1,5 +1,6 @@
 #include "NPC/HumanCharacter.h"
 
+#include "Core/LimanTags.h"
 #include "Cat/CatInterestComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/LimanSaveGame.h"
@@ -42,6 +43,11 @@ AHumanCharacter::AHumanCharacter()
 	Pose = CreateDefaultSubobject<UHumanPoseComponent>(TEXT("Pose"));
 	Pose->SetupAttachment(GetCapsuleComponent());
 	Pose->SetRelativeLocation(FVector(0.f, 0.f, -LimanPeople::HalfHeight));
+}
+
+FGameplayTag AHumanCharacter::GetPossibleEvent() const
+{
+	return MoodTrust->WantsTrinket() ? FGameplayTag() : LimanTags::World_Event_Pet.GetTag();
 }
 
 void AHumanCharacter::BeginPlay()

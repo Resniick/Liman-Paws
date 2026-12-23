@@ -212,7 +212,7 @@ void FLimanMenu::Show(EMenuPage NewPage)
 				{ LOCTEXT("Stalk", "Stalk"), Cat->Stalk },
 				{ LOCTEXT("MeowKey", "Meow"), Cat->Meow },
 				{ LOCTEXT("Purr", "Rub and purr (hold)"), Cat->Purr },
-				{ LOCTEXT("Interact", "Take or give"), Cat->Interact },
+				{ LOCTEXT("Interact", "Talk, take or give"), Cat->Interact },
 				{ LOCTEXT("GroomKey", "Groom (hold)"), Cat->Groom },
 				{ LOCTEXT("Swipe", "Swipe"), Cat->Swipe }
 			};
@@ -221,6 +221,8 @@ void FLimanMenu::Show(EMenuPage NewPage)
 				AddKey(Action.Key, LimanMenu::Both(Cat->GetKeyText(Action.Value, false), Cat->GetKeyText(Action.Value, true)));
 			}
 		}
+		AddKey(LOCTEXT("Missions", "Missions"), LOCTEXT("MissionKeys", "Q / View"));
+		AddKey(LOCTEXT("Map", "Map"), LOCTEXT("MapKeys", "M / D-pad up"));
 		AddKey(LOCTEXT("Pause", "Pause"), LOCTEXT("PauseKeys", "Esc / Menu"));
 		AddBack();
 		break;
