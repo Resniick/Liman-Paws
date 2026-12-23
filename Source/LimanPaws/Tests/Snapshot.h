@@ -28,8 +28,8 @@ namespace LimanSnapshot
 		Sun->GetLightComponent()->SetCastShadows(Direction.Pitch < 0.f);
 	}
 
-	/** Exposure is fixed unless bAutoExposure, so pictures can be compared. */
-	inline TArray<FColor> Take(UWorld& World, const FVector& From, const FVector& At, FIntPoint Size, float FieldOfView = 35.f, bool bAutoExposure = false)
+	/** bLevelExposure uses the brightness set in the level; otherwise it is fixed, for levels without any. */
+	inline TArray<FColor> Take(UWorld& World, const FVector& From, const FVector& At, FIntPoint Size, float FieldOfView = 35.f, bool bLevelExposure = false)
 	{
 		UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>();
 		Target->RenderTargetFormat = RTF_RGBA8;
@@ -41,7 +41,7 @@ namespace LimanSnapshot
 		Capture->CaptureSource = SCS_FinalColorLDR;
 		Capture->TextureTarget = Target;
 		Capture->FOVAngle = FieldOfView;
-		if (!bAutoExposure)
+		if (!bLevelExposure)
 		{
 			Capture->PostProcessSettings.bOverride_AutoExposureMethod = true;
 			Capture->PostProcessSettings.AutoExposureMethod = AEM_Manual;

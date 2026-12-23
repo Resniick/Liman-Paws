@@ -1,0 +1,315 @@
+"""Builds the harbor: L_Harbor, the first mission and the game mode. Everything in the map is placed here.
+
+Run with: Tools/run-editor-script.ps1 -Script Tools/build_harbor.py
+
+The map is 120 x 120 m. X points inland, Y along the shore, Z up, in cm:
+  sea        x < -1500          water at z = -90
+  quay       -1500 to 1800      z = 0, with a row of houses and the bazaar lane behind them
+  terrace    1800 to 6000       z = 300, with the square, the tea garden and more houses
+Changes made to the map by hand are lost when this runs again. Change this file instead.
+"""
+import os
+import sys
+
+import unreal
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import liman_assets
+from liman_mesh import COBBLES, WATER, rgb
+
+MAP = "/Game/Maps/L_Harbor"
+SEA, QUAY, TERRACE = -90, 0, 300
+EDGE = 6000
+
+editor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+
+def mission():
+    """Mission 1 is only data: get petted ten times."""
+    path = "/Game/Missions/DA_Mission_HarborCharm"
+    liman_assets.clear_for(path)
+    factory = unreal.DataAssetFactory()
+    factory.set_editor_property("data_asset_class", unreal.MissionDataAsset)
+    folder, name = path.rsplit("/", 1)
+    asset = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.MissionDataAsset, factory)
+    pets = unreal.new_object(unreal.Objective_CountEvent, asset)
+    pets.set_editor_property("description", "Get petted around the harbor")
+    pets.set_editor_property("event_tag", liman_assets.tag("World.Event.Pet"))
+    pets.set_editor_property("required_count", 10)
+    asset.set_editor_property("mission_tag", liman_assets.tag("Mission.HarborCharm"))
+    asset.set_editor_property("title", "Harbor Charming Offensive")
+    asset.set_editor_property("description", "A stray cat needs friends. Say hello, rub some legs, and win over the harbor.")
+    asset.set_editor_property("objectives", [pets])
+    asset.set_editor_property("music_mood", liman_assets.tag("Music.Mood.Ambient"))
+    liman_assets.save(asset, path)
+    return asset
+
+
+def game_mode(missions):
+    sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny"}
+    made = liman_assets.blueprint("/Game/Core/BP_LimanGameMode", unreal.LimanGameMode, {}, {
+        "default_pawn_class": unreal.load_asset("/Game/Cat/BP_Cat").generated_class(),
+        "missions": missions,
+        "event_sounds": {liman_assets.tag(k): unreal.load_asset(f"/Game/Audio/World/{v}") for k, v in sounds.items()}})
+    return made.generated_class()
+
+
+def vector4(color):
+    return unreal.Vector4(color.r, color.g, color.b, 1.0)
+
+
+def place_mesh(asset, x, y, z, turn=None):
+    """Placing a mesh by its asset needs the editor window, so place an empty mesh actor and fill it."""
+    actor = editor.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x, y, z), turn or unreal.Rotator())
+    actor.static_mesh_component.set_static_mesh(asset)
+    return actor
+
+
+def put(mesh, x, y, z, yaw=0.0, dye=None, scale=(1, 1, 1), pitch=0.0, roll=0.0, folder="Town", loose=False):
+    """Places a piece. loose pieces can be knocked over."""
+    asset = unreal.load_asset(f"/Game/Town/SM_{mesh}")
+    if not asset:
+        raise RuntimeError(f"There is no SM_{mesh}. Run make_harbor_kit.py first")
+    actor = place_mesh(asset, x, y, z, unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw))
+    actor.set_actor_scale3d(unreal.Vector(*scale))
+    actor.set_folder_path(folder)
+    part = actor.static_mesh_component
+    if dye:
+        part.set_default_custom_primitive_data_vector4(0, vector4(rgb(dye)))
+    if loose:
+        part.set_mobility(unreal.ComponentMobility.MOVABLE)
+        part.set_collision_profile_name("PhysicsActor")
+        part.set_simulate_physics(True)
+        body = part.get_editor_property("body_instance")
+        body.set_editor_property("start_awake", False)  # Until the cat touches it.
+        part.set_editor_property("body_instance", body)
+    return actor
+
+
+def ground(x0, x1, y0, y1, top, thick, dye, material=COBBLES):
+    actor = put("Block", (x0 + x1) / 2, (y0 + y1) / 2, top, dye=dye,
+                scale=((x1 - x0) / 100, (y1 - y0) / 100, thick / 100), folder="Ground")
+    if material:
+        actor.static_mesh_component.set_material(0, unreal.load_asset(material))
+    return actor
+
+
+def spawn(kind, x, y, z, yaw=0.0, folder="Game"):
+    actor = editor.spawn_actor_from_class(kind, unreal.Vector(x, y, z), unreal.Rotator(yaw=yaw))
+    actor.set_folder_path(folder)
+    return actor
+
+
+def invisible_wall(x, y, size_x, size_y):
+    actor = put("Block", x, y, 3000, scale=(size_x / 100, size_y / 100, 40), folder="Edges")
+    actor.set_actor_hidden_in_game(True)
+    actor.static_mesh_component.set_collision_profile_name("InvisibleWall")
+    actor.static_mesh_component.set_editor_property("cast_shadow", False)
+
+
+def land():
+    ground(-1500, 1800, -EDGE, EDGE, QUAY, 500, "#b9a684")
+    ground(1800, EDGE, -EDGE, EDGE, TERRACE, 800, "#c2ab84")
+    ground(-1560, -1440, -EDGE, EDGE, QUAY + 1, 500, "#a5967f")  # The quay's edge, in darker stone.
+    ground(-20000, -1500, -20000, 20000, -520, 100, "#7f8f7a", None)
+    stairs = put("Stairs", 960, 1200, QUAY, dye="#cdbb9b")
+    stairs.static_mesh_component.set_material(0, unreal.load_asset(COBBLES))
+    stairs = put("Stairs", 960, -4100, QUAY, dye="#cdbb9b")
+    stairs.static_mesh_component.set_material(0, unreal.load_asset(COBBLES))
+    # A low wall along the terrace, open where the stairs arrive.
+    y = -EDGE + 200
+    while y < EDGE:
+        if min(abs(y - 1200), abs(y + 4100)) > 520:
+            put("Parapet", 1830, y, TERRACE)
+        y += 400
+    for i in range(8):
+        put("PierPiece", -1700 - i * 400, -1100, QUAY, folder="Pier")
+    for y in (-1500, -1100, -700):
+        put("PierPiece", -4900, y, QUAY, yaw=90, folder="Pier")
+
+    sea = place_mesh(unreal.load_asset("/Engine/BasicShapes/Plane"), -1500 - 200000, 0, SEA)
+    sea.set_actor_scale3d(unreal.Vector(4000, 8000, 1))
+    sea.set_folder_path("Ground")
+    sea.static_mesh_component.set_material(0, unreal.load_asset(WATER))
+    sea.static_mesh_component.set_collision_profile_name("NoCollision")
+    sea.static_mesh_component.set_editor_property("cast_shadow", False)
+
+    invisible_wall(2250, -EDGE - 50, 7600, 100)
+    invisible_wall(2250, EDGE + 50, 7600, 100)
+    invisible_wall(EDGE + 50, 0, 100, 2 * EDGE)
+
+
+def houses():
+    row = [("Bay", 1000, "#ead9b8"), ("Small", 800, "#d79a63"), None, ("Tall", 900, "#d9e0d6"), ("Flat", 1100, "#e8c98a")]
+    y = -5900
+    for piece in row:
+        if not piece:
+            y += 300  # An alley to the water.
+            continue
+        kind, width, color = piece
+        put(f"House{kind}", 100, y + width / 2, QUAY, dye=color)
+        y += width + 40
+    row = [("Small", 800, "#cf7f5c"), ("Bay", 1000, "#dfe4dd"), None, ("Tall", 900, "#e9cf9a"), ("Flat", 1100, "#e7dcc6"), ("Bay", 1000, "#d99a72")]
+    y = 520
+    for piece in row:
+        if not piece:
+            y += 300
+            continue
+        kind, width, color = piece
+        put(f"House{kind}", 100, y + width / 2, QUAY, dye=color)
+        y += width + 40
+    back = [("Tall", 900, "#e3c08b"), ("Flat", 1100, "#e8dec9"), ("Bay", 1000, "#cd8560"), ("Small", 800, "#dce3df"),
+            ("Tall", 900, "#ecd9ae"), ("Bay", 1000, "#d6a274"), ("Flat", 1100, "#e9e0cd"), ("Small", 800, "#d28d66"),
+            ("Tall", 900, "#dfe3d4"), ("Bay", 1000, "#e7c78f"), ("Small", 800, "#e6dac2")]
+    y = -5700
+    for kind, width, color in back:
+        put(f"House{kind}", 5350, y + width / 2, TERRACE, dye=color)
+        y += width + 30
+    put("HouseFlat", 2900, -5350, TERRACE, yaw=-90, dye="#e2d3b4")
+    put("HouseBay", 2700, 5350, TERRACE, yaw=90, dye="#d8a87c")
+    put("HouseSmall", 3900, 5350, TERRACE, yaw=90, dye="#e8e1cf")
+    for i in range(6):
+        put("Cypress", 3900 + i * 190, -5750, TERRACE, yaw=i * 50, scale=(1, 1, 0.9 + i % 3 * 0.12))
+
+
+def bazaar():
+    for i, (y, dye) in enumerate(((-3300, "#c4483a"), (-2750, "#2f7f93"), (-2050, "#4c7a4a"), (-1500, "#c98a2b"), (-300, "#a63a55"), (250, "#2f7f93"),
+                                  (2200, "#c4483a"), (2800, "#4c7a4a"), (3700, "#c98a2b"))):
+        put("Stall", 1430, y, QUAY, dye=dye, folder="Bazaar")
+        put("Crate", 1560, y + 175, QUAY, yaw=i * 23, folder="Bazaar")
+        if i % 2:
+            put("Barrel", 1450, y + 210, QUAY, folder="Bazaar")
+    for i, dye in enumerate(("#8f2b2b", "#24506b", "#8a5a1f", "#5d2a4f", "#2f6b57")):
+        put("Rug", 1794, -2500 + i * 175, 60, dye=dye, folder="Bazaar")
+    for y in (-3000, -1700, 0, 2500):
+        put("Garland", 860, y, 420, yaw=90, folder="Bazaar")
+    for i, y in enumerate((-3480, -3400, 1980, 2060)):
+        put("FlowerPot", 560, y, QUAY, loose=True, folder="Loose")
+
+
+def waterfront():
+    for i in range(10):
+        y = -5400 + i * 1200
+        if abs(y + 1100) > 300:
+            put("Bollard", -1410, y, QUAY, folder="Waterfront")
+    for y in (-5000, -3100, 1300, 3300, 4700):
+        put("Bench", -1180, y, QUAY, yaw=180, folder="Waterfront")
+    for y in (-4400, -1900, 200, 2300, 4100):
+        put("Lamp", -1250, y, QUAY, folder="Waterfront")
+    for x, y, yaw, dye in ((-2000, -4300, 82, "#2f6d8c"), (-2050, -2400, 96, "#c4483a"), (-2400, -480, 4, "#4c8f6a"), (-3600, -1720, -3, "#e0b04a"), (-2000, 2700, 88, "#c4483a")):
+        put("Boat", x, y, SEA - 38, yaw=yaw, dye=dye, folder="Waterfront")
+    # Things left on the pier. The small stack is the way up to a trinket.
+    put("Crate", -4960, -1640, QUAY, yaw=8, folder="Pier")
+    put("Crate", -4895, -1648, QUAY, yaw=-5, folder="Pier")
+    put("Crate", -4930, -1640, QUAY + 60, yaw=20, scale=(0.8, 0.8, 0.6), folder="Pier")
+    put("Barrel", -4960, -560, QUAY, folder="Pier")
+    put("Lamp", -4960, -1250, QUAY, folder="Pier")
+    put("Lighthouse", -11500, 5200, SEA + 80, folder="Far away")
+    for x, y, yaw, size in ((13500, -5000, 0, 3.2), (15500, 4500, 20, 3.8), (5500, -15500, 80, 3.0), (6500, 16000, 100, 3.1), (-42000, -26000, 60, 4.5), (-52000, 21000, 110, 5.0)):
+        put("Hill", x, y, SEA, yaw=yaw, scale=(size, size, size), folder="Far away")
+
+
+def square():
+    put("PlaneTree", 3350, -150, TERRACE, folder="Square")
+    trunk = put("Block", 3350, -150, TERRACE + 300, scale=(0.8, 0.8, 3), folder="Edges")  # The tree itself is only for looks.
+    trunk.set_actor_hidden_in_game(True)
+    put("Fountain", 3100, 1700, TERRACE, folder="Square")
+    for x, y, yaw in ((2900, 500, 90), (3800, 500, 90), (3350, -900, -90)):
+        put("Bench", x, y, TERRACE, yaw=yaw, folder="Square")
+    for x, y in ((2150, -300), (2150, 2300), (4500, -1200), (4500, 1800), (2150, -2900)):
+        put("Lamp", x, y, TERRACE, folder="Square")
+    for i, (x, y) in enumerate(((2500, -1700), (3100, -1600), (2450, -2500), (3700, -2050), (3200, -2950))):
+        put("Table", x, y, TERRACE, folder="Tea garden")
+        for dx, dy in ((68, 0), (-68, 8), (6, 70)):
+            put("Stool", x + dx, y + dy, TERRACE, yaw=dx + dy, folder="Tea garden")
+        for dx, dy in ((20, 5), (-18, -14)):
+            put("TeaGlass", x + dx, y + dy, TERRACE + 71, loose=True, folder="Loose")
+    put("IceCreamCart", 2450, 2900, TERRACE, folder="Square")
+    for i in range(5):
+        put("FlowerPot", 1830, 2000 + i * 260, TERRACE + 64, loose=True, folder="Loose")
+    for x, y in ((2300, -4700), (4300, 3900), (4400, -3600)):
+        put("Cypress", x, y, TERRACE, folder="Square")
+
+
+PEOPLE = [
+    # name, on screen, place, walks to, shirt, trousers, skin, grumpy
+    ("Ayse", "Ayşe", (980, -2300, QUAY), [(0, -700), (0, 600)], "#7f9a4a", "#7d4a58", "#d9a684", False),
+    ("Kemal", "Kemal", (-4880, -1050, QUAY), [(0, -330), (0, 330)], "#2f4f74", "#6e6048", "#c98f6c", True),
+    ("Elif", "Elif", (-900, 2400, QUAY), [(0, -900), (0, 900)], "#dda63a", "#3a5a8c", "#e0b08e", False),
+    ("Osman", "Osman", (2850, -2100, TERRACE), [(0, -200), (150, 100)], "#b9b19f", "#3c3836", "#d6a582", True),
+    ("Zeynep", "Zeynep", (-900, -3700, QUAY), [(0, -1100), (0, 1100)], "#3f8f88", "#b8ab93", "#ecc3a4", False),
+    ("Deniz", "Deniz", (2650, 2900, TERRACE), [(0, -350), (0, 450)], "#ece6d8", "#5a86ad", "#b57d5b", False),
+]
+
+
+def people():
+    kind = unreal.load_asset("/Game/NPC/BP_Person").generated_class()
+    for name, shown, (x, y, z), walk, shirt, trousers, skin, grumpy in PEOPLE:
+        person = spawn(kind, x, y, z + 92, yaw=180, folder="People")
+        person.set_actor_label(name)
+        person.set_editor_property("display_name", shown)
+        person.set_editor_property("stroll_points", [unreal.Vector(dx, dy, 0) for dx, dy in walk])
+        look = person.get_component_by_class(unreal.HumanPoseComponent)
+        look.set_editor_property("head_mesh", unreal.load_asset(f"/Game/NPC/SM_Head{name}"))
+        for slot, color in (("shirt", shirt), ("trousers", trousers), ("skin", skin)):
+            look.set_editor_property(slot, rgb(color))
+        mood = person.get_component_by_class(unreal.MoodTrustComponent)
+        mood.set_editor_property("grumpy", grumpy)
+        mood.set_editor_property("person_id", name)
+
+
+def rules():
+    spawn(unreal.PlayerStart, -850, -650, QUAY + 100, yaw=20)
+    kind = unreal.load_asset("/Game/NPC/BP_Trinket").generated_class()
+    for name, x, y, z in (("Pier", -4930, -1640, QUAY + 116), ("Bazaar", 1690, -3050, QUAY + 22), ("Fountain", 3100, 1560, TERRACE + 80)):
+        spawn(kind, x, y, z).set_editor_property("trinket_id", name)
+    for x, y in ((-1200, -5300), (-1200, -2600), (-1200, -1100), (-3300, -1100), (-1200, 700), (-1200, 2900), (-1200, 5200)):
+        spawn(unreal.RecoveryPoint, x, y, QUAY + 20)
+    water = spawn(unreal.WaterReturnVolume, -11500, 0, SEA - 200)
+    water.get_component_by_class(unreal.BoxComponent).set_box_extent(unreal.Vector(10000, 20000, 200))
+    water.set_editor_property("splash", unreal.load_asset("/Game/Audio/World/MS_Splash"))
+
+
+def light():
+    """A clear morning. Exposure is fixed, so it looks the same on every PC."""
+    sun = spawn(unreal.DirectionalLight, 0, 0, 2000, folder="Light")
+    sun.set_actor_rotation(unreal.Rotator(pitch=-42, yaw=35), False)
+    rays = sun.get_component_by_class(unreal.DirectionalLightComponent)
+    rays.set_mobility(unreal.ComponentMobility.MOVABLE)
+    rays.set_intensity(7.0)
+    rays.set_light_color(unreal.LinearColor(1.0, 0.9, 0.76))
+    rays.set_editor_property("atmosphere_sun_light", True)
+    spawn(unreal.SkyAtmosphere, 0, 0, 0, folder="Light")
+    sky = spawn(unreal.SkyLight, 0, 0, 1500, folder="Light").get_component_by_class(unreal.SkyLightComponent)
+    sky.set_mobility(unreal.ComponentMobility.MOVABLE)
+    sky.set_editor_property("real_time_capture", True)
+    sky.set_intensity(1.3)
+    fog = spawn(unreal.ExponentialHeightFog, 0, 0, 0, folder="Light").get_component_by_class(unreal.ExponentialHeightFogComponent)
+    fog.set_editor_property("fog_density", 0.006)
+    fog.set_editor_property("fog_height_falloff", 0.1)
+    look = spawn(unreal.PostProcessVolume, 0, 0, 0, folder="Light")
+    look.set_editor_property("unbound", True)
+    settings = look.get_editor_property("settings")
+    for name, value in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL), ("auto_exposure_apply_physical_camera_exposure", False),
+                        ("auto_exposure_bias", 0.25), ("vignette_intensity", 0.2), ("motion_blur_amount", 0.0)):
+        settings.set_editor_property(f"override_{name}", True)
+        settings.set_editor_property(name, value)
+    look.set_editor_property("settings", settings)
+
+
+liman_assets.clear_for(MAP, ".umap")
+mode = game_mode([mission()])
+world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+land()
+houses()
+bazaar()
+waterfront()
+square()
+people()
+rules()
+light()
+world.get_world_settings().set_editor_property("default_game_mode", mode)
+if not unreal.EditorLoadingAndSavingUtils.save_map(world, MAP):
+    raise RuntimeError(f"Could not save {MAP}")
+unreal.log(f"made {MAP} with {len(editor.get_all_level_actors())} actors")
+unreal.log("build_harbor done")

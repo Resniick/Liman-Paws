@@ -2,7 +2,8 @@
 # Exits 1 if any test fails, or if no test ran at all.
 # -Render draws for real, for the picture checks: run-tests.ps1 -Filter LimanVisual -Render saves pictures to
 # Saved/Pictures. They are for looking at, so they are not part of the normal run.
-param([string]$Filter = 'LimanPaws', [switch]$ShowInfo, [switch]$Render)
+# -Game plays the real game instead of the editor, with its own save, for run-tests.ps1 -Filter LimanScreen -Game.
+param([string]$Filter = 'LimanPaws', [switch]$ShowInfo, [switch]$Render, [switch]$Game)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $engine = & (Join-Path $PSScriptRoot 'find-engine.ps1')
@@ -12,16 +13,25 @@ $report = Join-Path $root "Saved\TestReport\$name"
 $log = Join-Path $root "Saved\Logs\Tests-$name.log"
 if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report -Recurse -Force }
 
+# In the editor, start on an empty map: a map that is already open cannot be played by a test.
+$start = if ($Game) { "-game -windowed -ResX=1280 -ResY=720 -UserDir=`"$root/Saved/GameTest/`"" } else { '/Engine/Maps/Entry -NoLiveCoding' }
+
+if ($Game) {
+    # A new game every time, in a folder only this test uses.
+    $saves = Join-Path $root 'Saved\GameTest\Saved\SaveGames'
+    if (Test-Path -LiteralPath $saves) { Remove-Item -LiteralPath $saves -Recurse -Force }
+}
+
 # The AI connection plugins are not needed here and slow the start.
 $arguments = @(
-    "`"$root\LimanPaws.uproject`"",
+    "`"$root\LimanPaws.uproject`"", $start,
     "-ExecCmds=`"Automation RunTests $Filter; Quit`"",
     '-TestExit="Automation Test Queue Empty"',
     "-ReportExportPath=`"$report`"",
     "-abslog=`"$log`"",
     '-DisablePlugins=AllToolsets,ModelContextProtocol',
-    $(if ($Render) { '-RenderOffscreen' } else { '-nullrhi' }),
-    '-unattended', '-nosound', '-nosplash', '-nopause', '-NoLiveCoding'
+    $(if ($Render -or $Game) { '-RenderOffscreen' } else { '-nullrhi' }),
+    '-unattended', '-nosound', '-nosplash', '-nopause'
 )
 $editor = Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $process = Start-Process -FilePath $editor -ArgumentList $arguments -NoNewWindow -PassThru -Wait -RedirectStandardOutput (Join-Path $env:TEMP "liman-tests-$name.txt")

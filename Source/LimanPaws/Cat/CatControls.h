@@ -16,6 +16,9 @@ class LIMANPAWS_API UCatControls : public UObject
 public:
 	static UCatControls* Create(UObject* Outer);
 
+	/** The button for an action as a short label, such as "Q" or "LB". */
+	FText GetKeyText(const UInputAction* Action, bool bGamepad) const;
+
 	UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
 
 	UPROPERTY() TObjectPtr<UInputAction> Move;

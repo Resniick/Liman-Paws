@@ -35,7 +35,7 @@ public:
 };
 
 /** Base for objectives that are set up inside a mission data asset. */
-UCLASS(Abstract, EditInlineNew, DefaultToInstanced, CollapseCategories)
+UCLASS(Abstract, BlueprintType, EditInlineNew, DefaultToInstanced, CollapseCategories)
 class LIMANPAWS_API UMissionObjectiveBase : public UObject, public IMissionObjective
 {
 	GENERATED_BODY()

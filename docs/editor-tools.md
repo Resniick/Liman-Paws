@@ -29,5 +29,13 @@ Close the editor first, then run these in order. Each can be run again at any ti
 3. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
 4. `Tools/make_placeholder_cat.py`: the cat's body and `BP_Cat`
 5. `Tools/make_people.py`: the townspeople, the trinket, `BP_Person` and `BP_Trinket`
+6. `Tools/make_world_sounds.py`: a splash, a find and a pet
+7. `Tools/make_harbor_kit.py`: houses, stalls, boats, trees and things to knock over
+8. `Tools/build_harbor.py`: the map `L_Harbor`, the first mission and `BP_LimanGameMode`
 
-`Tools/run-tests.ps1 -Filter LimanVisual -Render` saves pictures of the results to `Saved/Pictures`.
+The map is built entirely by the last script. Changes made to it by hand are lost when the script runs again.
+
+Two ways to look at the results. Both save pictures to `Saved/Pictures`:
+
+- `Tools/run-tests.ps1 -Filter LimanVisual -Render`: the cat, the people and the town, one by one
+- `Tools/run-tests.ps1 -Filter LimanScreen -Game`: the real game window, with everything on screen, on its own save

@@ -29,8 +29,11 @@ public:
 	UCatStaminaComponent* GetStamina() const { return Stamina; }
 	UCatPoseComponent* GetPose() const { return Pose; }
 	UInteractionComponent* GetInteraction() const { return Interaction; }
+	const UCatControls& GetControls() const { return *Controls; }
 
+	virtual void PostInitializeComponents() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PawnClientRestart() override;
 

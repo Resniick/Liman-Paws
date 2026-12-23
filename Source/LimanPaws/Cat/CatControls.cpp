@@ -4,6 +4,8 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 
+#define LOCTEXT_NAMESPACE "CatControls"
+
 UCatControls* UCatControls::Create(UObject* Outer)
 {
 	UCatControls* Controls = NewObject<UCatControls>(Outer);
@@ -63,3 +65,33 @@ UCatControls* UCatControls::Create(UObject* Outer)
 	Controls->Swipe = Button(TEXT("Swipe"), EKeys::LeftMouseButton, EKeys::Gamepad_RightShoulder);
 	return Controls;
 }
+
+FText UCatControls::GetKeyText(const UInputAction* Action, bool bGamepad) const
+{
+	// Unreal's own names are long ("Gamepad Face Button Bottom"). Players know these.
+	static const TMap<FKey, FText> Short = {
+		{ EKeys::SpaceBar, LOCTEXT("Space", "Space") },
+		{ EKeys::LeftShift, LOCTEXT("Shift", "Shift") },
+		{ EKeys::LeftControl, LOCTEXT("Ctrl", "Ctrl") },
+		{ EKeys::LeftMouseButton, LOCTEXT("LeftClick", "Left click") },
+		{ EKeys::Gamepad_FaceButton_Bottom, INVTEXT("A") },
+		{ EKeys::Gamepad_FaceButton_Right, INVTEXT("B") },
+		{ EKeys::Gamepad_FaceButton_Left, INVTEXT("X") },
+		{ EKeys::Gamepad_FaceButton_Top, INVTEXT("Y") },
+		{ EKeys::Gamepad_LeftShoulder, INVTEXT("LB") },
+		{ EKeys::Gamepad_RightShoulder, INVTEXT("RB") },
+		{ EKeys::Gamepad_RightTrigger, INVTEXT("RT") },
+		{ EKeys::Gamepad_DPad_Down, LOCTEXT("DPadDown", "D-pad down") }
+	};
+	for (const FEnhancedActionKeyMapping& Entry : Mapping->GetMappings())
+	{
+		if (Entry.Action == Action && Entry.Key.IsGamepadKey() == bGamepad)
+		{
+			const FText* Known = Short.Find(Entry.Key);
+			return Known ? *Known : Entry.Key.GetDisplayName(false);
+		}
+	}
+	return FText::GetEmpty();
+}
+
+#undef LOCTEXT_NAMESPACE

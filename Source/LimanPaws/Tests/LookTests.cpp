@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Cat/CatCharacter.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Cat/CatPoseComponent.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/HumanPoseComponent.h"
@@ -133,6 +134,35 @@ bool FPeopleLookTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("Saved/Pictures/People.png"), LimanSnapshot::SaveSheet(TEXT("People"), Pictures, Size, 6));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborLookTest, "LimanVisual.Harbor", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FHarborLookTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("HarborLook"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor")));
+	Game.Run(1.f);
+	UWorld& World = *Game.Instance->GetWorld();
+	const APlayerCameraManager* Camera = Game.Instance->GetFirstLocalPlayerController()->PlayerCameraManager;
+	const FVector Eye = Camera->GetCameraLocation();
+
+	struct FView { FVector From, At; float Field; };
+	const FView Views[] = {
+		{ Eye, Eye + Camera->GetCameraRotation().Vector() * 100.f, 80.f }, // what the player sees first
+		{ FVector(-7500.f, -4500.f, 2600.f), FVector(1200.f, -300.f, 0.f), 60.f },
+		{ FVector(850.f, -4300.f, 170.f), FVector(1000.f, 0.f, 120.f), 75.f },
+		{ FVector(1950.f, 2100.f, 520.f), FVector(3600.f, -1200.f, 380.f), 75.f },
+		{ FVector(-4600.f, -1100.f, 170.f), FVector(-1000.f, -600.f, 250.f), 75.f },
+		{ FVector(-600.f, 5200.f, 220.f), FVector(-1100.f, 0.f, 60.f), 75.f }
+	};
+	const FIntPoint Size(800, 450);
+	TArray<TArray<FColor>> Pictures;
+	for (const FView& View : Views)
+	{
+		Pictures.Add(LimanSnapshot::Take(World, View.From, View.At, Size, View.Field, /*bLevelExposure*/ true));
+	}
+	TestTrue(TEXT("Saved/Pictures/Harbor.png"), LimanSnapshot::SaveSheet(TEXT("Harbor"), Pictures, Size, 2));
 	return true;
 }
 

@@ -1,0 +1,44 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "WaterReturnVolume.generated.h"
+
+class ACharacter;
+class UBoxComponent;
+class UPrimitiveComponent;
+class USoundBase;
+
+/** Water, until the cat learns to swim: it paddles for a moment and is put back on shore. */
+UCLASS()
+class LIMANPAWS_API AWaterReturnVolume : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AWaterReturnVolume();
+
+	/** How long the cat paddles before it is back on shore, in seconds. */
+	UPROPERTY(EditAnywhere, Category = "Water")
+	float PaddleSeconds = 1.2f;
+
+	UPROPERTY(EditAnywhere, Category = "Water")
+	TObjectPtr<USoundBase> Splash;
+
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	UFUNCTION()
+	void HandleEntered(UPrimitiveComponent* Component, AActor* Other, UPrimitiveComponent* OtherComponent, int32 BodyIndex, bool bFromSweep, const FHitResult& Hit);
+
+	/** The top of the box is the surface. */
+	UPROPERTY(VisibleAnywhere, Category = "Water")
+	TObjectPtr<UBoxComponent> Water;
+
+	struct FSwimmer
+	{
+		TWeakObjectPtr<ACharacter> Character;
+		float Left = 0.f; // seconds
+	};
+	TArray<FSwimmer> Swimmers;
+};

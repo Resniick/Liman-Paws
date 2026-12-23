@@ -12,6 +12,8 @@ _COLORS = unreal.GeometryScript_VertexColors
 _LISTS = unreal.GeometryScript_List
 
 PAINTED = "/Game/Materials/M_Painted"
+COBBLES = "/Game/Materials/M_Cobbles"
+WATER = "/Game/Materials/M_Water"
 
 
 def rgb(hex_code):
@@ -66,8 +68,20 @@ class Model:
         """Stands on its base."""
         return self._add(color, lambda m: _SHAPES.append_box(m, self._options, where, *size))
 
-    def save(self, folder, smooth=True):
-        """smooth rounds the shading. Turn it off for buildings and crates."""
+    def bowl(self, color, radius, where, detail=20):
+        """The lower half of a ball, closed with a flat top. where.scale stretches it, for boat hulls."""
+        def shape(m):
+            _SHAPES.append_sphere_lat_long(m, self._options, unreal.Transform(), radius, detail, detail + 4)
+            unreal.GeometryScript_MeshBooleans.apply_mesh_plane_cut(
+                m, unreal.Transform(), unreal.GeometryScriptMeshPlaneCutOptions())
+            unreal.GeometryScript_MeshTransforms.transform_mesh(m, where)
+        return self._add(color, shape)
+
+    def save(self, folder, smooth=True, solid=None):
+        """
+        smooth rounds the shading; turn it off for buildings and crates.
+        solid is "exact" for things to walk on and bump into, "simple" for things that can be knocked over, or None.
+        """
         if smooth:
             unreal.GeometryScript_Normals.set_per_vertex_normals(self.mesh)
         path = f"{folder}/{self.name}"
@@ -78,6 +92,14 @@ class Model:
         if outcome != unreal.GeometryScriptOutcomePins.SUCCESS:
             raise RuntimeError(f"Could not make {path}")
         asset.set_material(0, painted_material())
+        if solid == "exact":
+            asset.get_editor_property("body_setup").set_editor_property(
+                "collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        elif solid == "simple":
+            shapes = unreal.GeometryScriptCollisionFromMeshOptions()
+            shapes.set_editor_property("method", unreal.GeometryScriptCollisionGenerationMethod.CONVEX_HULLS)
+            shapes.set_editor_property("max_convex_hulls_per_mesh", 1)
+            unreal.GeometryScript_Collision.set_static_mesh_collision_from_mesh(self.mesh, asset, shapes)
         liman_assets.save(asset, path)
         return asset
 

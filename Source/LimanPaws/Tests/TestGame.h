@@ -7,11 +7,18 @@
 #include "Core/LimanSaveSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
+#include "InputKeyEventArgs.h"
 #include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
+#include "Tickable.h"
+#include "UObject/GarbageCollection.h"
+#include "Widgets/SOverlay.h"
 
 inline constexpr EAutomationTestFlags LimanTestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
 
@@ -49,15 +56,42 @@ struct FTestGame
 		World->GetWorldSettings()->NotifyBeginPlay();
 	}
 
-	/** Runs the level at 60 frames per second. EachFrame is called before every frame. */
-	void Run(float Seconds, TFunctionRef<void()> EachFrame = [] {}) const
+	/** Loads a real map with its game mode, player, screen and missions, as the game does. */
+	bool OpenMap(const TCHAR* Map)
 	{
-		constexpr float Frame = 1.f / 60.f;
+		FString Error;
+		FWorldContext& Context = *Instance->GetWorldContext();
+		if (!Context.GameViewport)
+		{
+			Context.GameViewport = NewObject<UGameViewportClient>(GEngine, GEngine->GameViewportClientClass);
+			Context.GameViewport->Init(Context, Instance, false);
+			Screen = SNew(SOverlay);
+			// The newer way needs a real window, which these tests do without.
+			PRAGMA_DISABLE_DEPRECATION_WARNINGS
+			Context.GameViewport->SetViewportOverlayWidget(nullptr, Screen.ToSharedRef());
+			PRAGMA_ENABLE_DEPRECATION_WARNINGS
+			Instance->CreateLocalPlayer(IPlatformInputDeviceMapper::Get().GetPrimaryPlatformUser(), Error, false);
+		}
+		return GEngine->LoadMap(Context, FURL(nullptr, Map, TRAVEL_Absolute), nullptr, Error);
+	}
+
+	/** Presses or releases a key, taking the same path as a real one from the window onwards. */
+	void Key(const FKey& Which, bool bDown) const
+	{
+		Instance->GetFirstLocalPlayerController()->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(),
+			Which, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
+	}
+
+	/** Runs the level. EachFrame is called before every frame. */
+	void Run(float Seconds, TFunctionRef<void()> EachFrame = [] {}, float FramesPerSecond = 60.f) const
+	{
+		const float Frame = 1.f / FramesPerSecond;
 		for (int32 Left = FMath::RoundToInt(Seconds / Frame); Left > 0; --Left)
 		{
 			EachFrame();
 			++GFrameCounter;
 			Instance->GetWorld()->Tick(LEVELTICK_All, Frame);
+			FTickableGameObject::TickObjects(nullptr, LEVELTICK_All, false, Frame); // Outside any level, such as key mappings.
 		}
 	}
 
@@ -91,9 +125,13 @@ struct FTestGame
 
 	UGameInstance* Instance = nullptr;
 
+	/** What is drawn over the level. Only there once a map was opened. */
+	TSharedPtr<SOverlay> Screen;
+
 private:
 	void Start()
 	{
+		EditorWorld = GWorld;
 		Instance = NewObject<UGameInstance>(GEngine);
 		Instance->AddToRoot();
 		Instance->InitializeStandalone();
@@ -115,6 +153,12 @@ private:
 		}
 		Instance->RemoveFromRoot();
 		Instance = nullptr;
+		GWorld = EditorWorld; // Opening a map changes it, and the editor stops if it is not its own.
+		if (Screen)
+		{
+			Screen.Reset();
+			CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS); // So the next test loads the map afresh.
+		}
 	}
 
 	void DeleteFiles() const
@@ -124,6 +168,7 @@ private:
 	}
 
 	FString Slot;
+	UWorld* EditorWorld = nullptr;
 };
 
 #endif

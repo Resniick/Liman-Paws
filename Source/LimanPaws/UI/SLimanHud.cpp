@@ -1,0 +1,247 @@
+#include "UI/SLimanHud.h"
+
+#include "Cat/CatCharacter.h"
+#include "Cat/CatControls.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/InputDeviceSubsystem.h"
+#include "GameFramework/PlayerController.h"
+#include "NPC/HumanCharacter.h"
+#include "NPC/MoodTrustComponent.h"
+#include "UI/LimanStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SConstraintCanvas.h"
+#include "Widgets/Notifications/SProgressBar.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+#define LOCTEXT_NAMESPACE "Hud"
+
+namespace
+{
+	constexpr float EdgeMargin = 36.f;
+	constexpr float BannerSeconds = 7.f;
+	constexpr float HeadHeight = 105.f; // cm above the middle of a person
+
+	EVisibility ShowIf(bool bShow) { return bShow ? EVisibility::HitTestInvisible : EVisibility::Collapsed; }
+
+	TSharedRef<STextBlock> Text(const TAttribute<FText>& What, int32 Size, bool bBold = false, const FLinearColor& Color = LimanStyle::Cream)
+	{
+		return SNew(STextBlock).Text(What).Font(LimanStyle::Font(Size, bBold)).ColorAndOpacity(Color);
+	}
+}
+
+void SLimanHud::Construct(const FArguments& Arguments)
+{
+	Player = Arguments._Player;
+	SetVisibility(EVisibility::HitTestInvisible);
+	SetCanTick(true);
+	ChildSlot
+	[
+		SNew(SOverlay)
+		+ SOverlay::Slot() [ MakeMeter() ]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(EdgeMargin) [ MakeMission() ]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(EdgeMargin) [ MakeBody() ]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(EdgeMargin, 0.f, EdgeMargin, 90.f) [ MakeHint() ]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 140.f, 0.f, 0.f) [ MakeBanner() ]
+	];
+}
+
+TSharedRef<SWidget> SLimanHud::MakeMission()
+{
+	return SNew(SBorder)
+		.BorderImage(LimanStyle::Panel())
+		.Padding(FMargin(20.f, 14.f))
+		.Visibility_Lambda([this] { return ShowIf(!View.MissionTitle.IsEmpty()); })
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight() [ Text(TAttribute<FText>::CreateLambda([this] { return View.MissionTitle; }), 18, true) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth() [ Text(TAttribute<FText>::CreateLambda([this] { return View.MissionStep; }), 14, false, LimanStyle::Faded) ]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(14.f, 0.f, 0.f, 0.f) [ Text(TAttribute<FText>::CreateLambda([this] { return View.MissionProgress; }), 14, true, LimanStyle::Gold) ]
+			]
+		];
+}
+
+TSharedRef<SWidget> SLimanHud::MakeBody()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 0.f, 0.f, 10.f)
+		[
+			SNew(SBorder)
+			.BorderImage(LimanStyle::Panel())
+			.Padding(FMargin(14.f, 8.f))
+			.Visibility_Lambda([this] { return ShowIf(View.Trinkets > 0); })
+			[ Text(TAttribute<FText>::CreateLambda([this] { return FText::Format(LOCTEXT("Trinkets", "{0}|plural(one=1 trinket,other={0} trinkets)"), View.Trinkets); }), 14, true) ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+		[
+			SNew(SBox)
+			.WidthOverride(240.f)
+			.HeightOverride(12.f)
+			.Visibility_Lambda([this] { return ShowIf(View.Stamina < 0.995f); })
+			[
+				SNew(SProgressBar)
+				.Style(LimanStyle::Bar())
+				.Percent_Lambda([this] { return TOptional<float>(View.Stamina); })
+				.FillColorAndOpacity_Lambda([this] { return FSlateColor(View.Stamina < 0.2f ? LimanStyle::Terracotta : LimanStyle::Turquoise); })
+			]
+		];
+}
+
+TSharedRef<SWidget> SLimanHud::MakeHint()
+{
+	return SNew(SBorder)
+		.BorderImage(LimanStyle::Panel())
+		.Padding(FMargin(16.f, 10.f))
+		.Visibility_Lambda([this] { return ShowIf(!View.Hint.IsEmpty()); })
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			.Padding(TAttribute<FMargin>::CreateLambda([this] { return FMargin(0.f, 0.f, View.HintAction ? 10.f : 0.f, 0.f); }))
+			[
+				SNew(SBorder)
+				.BorderImage(LimanStyle::KeyCap())
+				.Padding(FMargin(11.f, 4.f))
+				.Visibility_Lambda([this] { return ShowIf(View.HintAction != nullptr); })
+				[ Text(TAttribute<FText>::CreateLambda([this] { return KeyText; }), 15, true, LimanStyle::DeepSea) ]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[ Text(TAttribute<FText>::CreateLambda([this] { return View.Hint; }), 15) ]
+		];
+}
+
+TSharedRef<SWidget> SLimanHud::MakeMeter()
+{
+	return SNew(SConstraintCanvas)
+		+ SConstraintCanvas::Slot()
+		.AutoSize(true)
+		.Alignment(FVector2D(0.5f, 1.f))
+		.Offset(TAttribute<FMargin>::CreateLambda([this] { return FMargin(float(MeterAt.X), float(MeterAt.Y), 0.f, 0.f); }))
+		[
+			SNew(SBorder)
+			.BorderImage(LimanStyle::Panel())
+			.Padding(FMargin(12.f, 7.f))
+			.Visibility_Lambda([this] { return ShowIf(bMeterVisible); })
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth() [ Text(TAttribute<FText>::CreateLambda([this] { return View.Person.IsValid() ? View.Person->DisplayName : FText::GetEmpty(); }), 13, true) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+					[
+						SNew(STextBlock)
+						.Font(LimanStyle::Font(13))
+						.Text_Lambda([this] { return GetMoodText(); })
+						.ColorAndOpacity_Lambda([this] { return GetMoodColor(); })
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 5.f, 0.f, 1.f)
+				[
+					SNew(SBox)
+					.WidthOverride(150.f)
+					.HeightOverride(9.f)
+					.Visibility_Lambda([this] { return ShowIf(View.Affection > 0.f); })
+					[
+						SNew(SProgressBar)
+						.Style(LimanStyle::Bar())
+						.Percent_Lambda([this] { return TOptional<float>(View.Affection); })
+						.FillColorAndOpacity(LimanStyle::Terracotta)
+					]
+				]
+			]
+		];
+}
+
+TSharedRef<SWidget> SLimanHud::MakeBanner()
+{
+	return SNew(SBorder)
+		.BorderImage(LimanStyle::Panel())
+		.Padding(FMargin(48.f, 24.f))
+		.Visibility_Lambda([this] { return ShowIf(BannerLeft > 0.f); })
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center) [ Text(LOCTEXT("Complete", "Mission complete"), 16, false, LimanStyle::Gold) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f) [ Text(TAttribute<FText>::CreateLambda([this] { return FinishedTitle; }), 30, true) ]
+		];
+}
+
+void SLimanHud::ShowMissionComplete()
+{
+	FinishedTitle = LastTitle; // By now the mission is no longer active, so its title has to be remembered.
+	BannerLeft = BannerSeconds;
+}
+
+void SLimanHud::Tick(const FGeometry& Geometry, const double CurrentTime, const float DeltaTime)
+{
+	SCompoundWidget::Tick(Geometry, CurrentTime, DeltaTime);
+	BannerLeft = FMath::Max(BannerLeft - DeltaTime, 0.f);
+	bMeterVisible = false;
+
+	const APlayerController* Controller = Player.Get();
+	const ACatCharacter* Cat = Controller ? Cast<ACatCharacter>(Controller->GetPawn()) : nullptr;
+	if (!Cat)
+	{
+		View = FHudView();
+		return;
+	}
+	View = ReadHud(*Cat);
+	if (!View.MissionTitle.IsEmpty())
+	{
+		LastTitle = View.MissionTitle;
+	}
+
+	const UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get();
+	const bool bGamepad = Devices && Controller->GetLocalPlayer()
+		&& Devices->GetMostRecentlyUsedHardwareDevice(Controller->GetLocalPlayer()->GetPlatformUserId()).PrimaryDeviceType == EHardwareDevicePrimaryType::Gamepad;
+	KeyText = Cat->GetControls().GetKeyText(View.HintAction, bGamepad);
+
+	if (const AHumanCharacter* Person = View.Person.Get())
+	{
+		FVector2D Pixels;
+		const FVector2D Screen = Geometry.GetLocalSize();
+		const FVector Head = Person->GetActorLocation() + FVector(0.f, 0.f, Person->IsPetting() ? 40.f : HeadHeight);
+		if (Controller->ProjectWorldLocationToScreen(Head, Pixels, true))
+		{
+			bMeterVisible = true;
+			MeterAt = PlaceMeter(Pixels / Geometry.Scale, Screen); // From pixels to widget units, which grow with the screen.
+		}
+		else if (View.Affection > 0.f)
+		{
+			bMeterVisible = true; // They are behind the camera. Keep showing how it goes.
+			MeterAt = PlaceMeter(FVector2D(Screen.X / 2.f, 0.f), Screen);
+		}
+	}
+}
+
+FText SLimanHud::GetMoodText() const
+{
+	const AHumanCharacter* Person = View.Person.Get();
+	switch (Person ? Person->GetMoodTrust()->GetMood() : EHumanMood::Neutral)
+	{
+	case EHumanMood::Curious: return LOCTEXT("Curious", "curious");
+	case EHumanMood::Charmed: return LOCTEXT("Charmed", "charmed");
+	case EHumanMood::Annoyed: return LOCTEXT("Annoyed", "annoyed");
+	case EHumanMood::Wary: return LOCTEXT("Wary", "grumpy");
+	default: return LOCTEXT("Neutral", "has not noticed you");
+	}
+}
+
+FSlateColor SLimanHud::GetMoodColor() const
+{
+	const AHumanCharacter* Person = View.Person.Get();
+	switch (Person ? Person->GetMoodTrust()->GetMood() : EHumanMood::Neutral)
+	{
+	case EHumanMood::Curious:
+	case EHumanMood::Charmed: return LimanStyle::Gold;
+	case EHumanMood::Annoyed:
+	case EHumanMood::Wary: return FLinearColor(1.f, 0.35f, 0.2f);
+	default: return LimanStyle::Faded;
+	}
+}
+
+#undef LOCTEXT_NAMESPACE

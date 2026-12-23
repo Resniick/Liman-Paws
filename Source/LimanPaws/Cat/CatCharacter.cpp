@@ -15,6 +15,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputMappingContext.h"
 #include "Interaction/InteractionComponent.h"
+#include "World/RecoveryPoint.h"
 
 namespace
 {
@@ -60,6 +61,20 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 	Camera->SetFieldOfView(80.f);
 }
 
+void ACatCharacter::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	Controls = UCatControls::Create(this);
+}
+
+void ACatCharacter::FellOutOfWorld(const UDamageType& DamageType)
+{
+	if (!ARecoveryPoint::Recover(*this))
+	{
+		Super::FellOutOfWorld(DamageType);
+	}
+}
+
 UCatMovementComponent* ACatCharacter::GetCatMovement() const
 {
 	return CastChecked<UCatMovementComponent>(GetCharacterMovement());
@@ -96,11 +111,6 @@ void ACatCharacter::PawnClientRestart()
 void ACatCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
-	if (!Controls)
-	{
-		Controls = UCatControls::Create(this);
-	}
-
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
 	Input->BindAction(Controls->Move, ETriggerEvent::Triggered, this, &ACatCharacter::HandleMove);
 	Input->BindAction(Controls->Look, ETriggerEvent::Triggered, this, &ACatCharacter::HandleLook);
