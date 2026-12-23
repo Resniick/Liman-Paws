@@ -8,42 +8,8 @@ import sys
 import unreal
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-import liman_assets
+from liman_material import OUT, finish, link, new_material, node, output, shader
 from liman_mesh import COBBLES, PAINTED, WATER
-
-LIB = unreal.MaterialEditingLibrary
-OUT = unreal.MaterialProperty
-
-
-def new_material(path):
-    liman_assets.clear_for(path)
-    folder, name = path.rsplit("/", 1)
-    return unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        name, folder, unreal.Material, unreal.MaterialFactoryNew())
-
-
-def node(material, kind, x, y, **settings):
-    made = LIB.create_material_expression(material, kind, x, y)
-    for key, value in settings.items():
-        made.set_editor_property(key, value)
-    return made
-
-
-def link(source, pin, target, target_pin):
-    if not LIB.connect_material_expressions(source, pin, target, target_pin):
-        names = [str(n) for n in LIB.get_material_expression_input_names(target)]
-        raise RuntimeError(f"{target.get_name()} has no input '{target_pin}' for {source.get_name()}, only {names}")
-
-
-def output(source, pin, which):
-    if not LIB.connect_material_property(source, pin, which):
-        raise RuntimeError(f"Could not connect {source.get_name()}.{pin} to {which}")
-
-
-def finish(material, path):
-    LIB.recompile_material(material)
-    liman_assets.save(material, path)
-
 
 def paint_color(m):
     """The color the mesh was painted. Where the paint's alpha is 0, it is dyed with a color chosen per object."""
@@ -59,20 +25,6 @@ def paint_color(m):
     link(paint, "", color, "A")
     link(choice, "", color, "B")
     return color
-
-
-def shader(m, x, y, code, result, inputs):
-    """A few lines of shader code. inputs is {name: node}."""
-    made = node(m, unreal.MaterialExpressionCustom, x, y, code=code, output_type=result)
-    pins = []
-    for name in inputs:
-        pin = unreal.CustomInput()
-        pin.set_editor_property("input_name", name)
-        pins.append(pin)
-    made.set_editor_property("inputs", pins)
-    for name, source in inputs.items():
-        link(source, "", made, name)
-    return made
 
 
 def painted():

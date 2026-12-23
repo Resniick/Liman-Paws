@@ -26,6 +26,7 @@ namespace LimanSnapshot
 		Sun->SetActorRotation(Direction); // Spawning with a rotation would add it to the light's own tilt.
 		Sun->GetLightComponent()->SetIntensity(Strength);
 		Sun->GetLightComponent()->SetCastShadows(Direction.Pitch < 0.f);
+		Cast<UDirectionalLightComponent>(Sun->GetLightComponent())->SetAtmosphereSunLight(true);
 	}
 
 	/** bLevelExposure uses the brightness set in the level; otherwise it is fixed, for levels without any. */

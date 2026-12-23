@@ -28,12 +28,24 @@ Close the editor first, then run these in order. Each can be run again at any ti
 2. `Tools/make_materials.py`: the shared materials
 3. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
 4. `Tools/make_placeholder_cat.py`: the cat's body and `BP_Cat`
+   - The new cat: `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`
 5. `Tools/make_people.py`: the townspeople, the trinket, `BP_Person` and `BP_Trinket`
 6. `Tools/make_world_sounds.py`: a splash, a find and a pet
 7. `Tools/make_harbor_kit.py`: houses, stalls, boats, trees and things to knock over
 8. `Tools/build_harbor.py`: the map `L_Harbor`, the first mission and `BP_LimanGameMode`
 
 The map is built entirely by the last script. Changes made to it by hand are lost when the script runs again.
+
+## Making things in Blender
+
+`Tools/run-blender.ps1 -Script Tools/blender/<file>` runs a script without opening a window. Results go to
+`Saved/Blender`, which is not part of the repository; a script in `Tools/` then brings them into Unreal. Add `look`
+to get pictures as well, and `draft` for a quicker, rougher version. Tried with Blender 5.3.
+
+The cat is shaped from distance fields, painted by formulas from the position on the body, and given about 114,000
+hairs. Unreal has no format that keeps where each hair sits on the coat, so `make_cat.py` writes a plain file and
+`LimanFurLibrary` (editor only) turns it into a groom. Every hair takes its color from the coat's texture, so another
+cat is only another texture.
 
 The game's icon comes from `python Tools/make_icon.py`, which needs only Python.
 
@@ -42,6 +54,9 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanVisual -Render`: the cat, the people and the town, one by one
 - `Tools/run-tests.ps1 -Filter LimanScreen -Game`: the real game window, with everything on screen, on its own save. It presses keys and gamepad buttons
   through the title, the settings and a first meeting, so it also fails if the menus stop working
+
+- `Tools/run-tests.ps1 -Filter LimanScreen.CatClose -Game`: the cat close by, with painted fur and with real hairs, and
+  what the hairs cost the graphics card
 
 ## Making a release
 

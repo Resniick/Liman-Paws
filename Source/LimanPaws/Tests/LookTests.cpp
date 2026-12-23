@@ -6,6 +6,9 @@
 #include "Cat/CatCharacter.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Cat/CatPoseComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/SkyLight.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/HumanPoseComponent.h"
 #include "World/TrinketPickup.h"
@@ -14,17 +17,22 @@
 
 namespace
 {
-	/** A grey floor under light from three sides. */
+	/** A plain floor in the sun of the harbor. */
 	struct FStudio : FTestGame
 	{
 		FStudio()
 			: FTestGame(TEXT("Studio"))
 			, World(*Instance->GetWorld())
 		{
-			SpawnBox(FVector(0.f, 0.f, -50.f), FVector(2000.f, 2000.f, 100.f));
-			LimanSnapshot::AddSun(World, FRotator(-45.f, 150.f, 0.f), 4.f);
-			LimanSnapshot::AddSun(World, FRotator(-25.f, -60.f, 0.f), 1.5f);
-			LimanSnapshot::AddSun(World, FRotator(60.f, 0.f, 0.f), 1.f); // light bouncing up from the ground
+			AStaticMeshActor* Floor = SpawnBox(FVector(0.f, 0.f, -50.f), FVector(4000.f, 4000.f, 100.f));
+			Floor->GetStaticMeshComponent()->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial")));
+			LimanSnapshot::AddSun(World, FRotator(-42.f, 165.f, 0.f), 7.f);
+			World.SpawnActor<ASkyAtmosphere>();
+			USkyLightComponent* Sky = World.SpawnActor<ASkyLight>()->GetLightComponent();
+			Sky->SetMobility(EComponentMobility::Movable);
+			Sky->bRealTimeCapture = true;
+			Sky->SetIntensity(1.3f);
+			Sky->MarkRenderStateDirty();
 		}
 
 		template <typename T>

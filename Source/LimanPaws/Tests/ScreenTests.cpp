@@ -9,7 +9,14 @@
 #include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "Engine/Engine.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "GroomBindingAsset.h"
+#include "GroomComponent.h"
+#include "RHI.h"
+#include "RHIStats.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
@@ -112,12 +119,62 @@ namespace
 		return Step ? Step->GetProgressText().ToString() : FString();
 	}
 
-	/** Takes a picture of the window with everything on it. */
-	void Picture(float Seconds, const FString& Name)
+	/** Takes a picture of the window, with everything on it or only the world behind. */
+	void Picture(float Seconds, const FString& Name, bool bAll = true)
 	{
-		Later(Seconds, [Name] { FScreenshotRequest::RequestScreenshot(FPaths::ProjectDir() / TEXT("Saved/Pictures") / Name, true, false); });
+		Later(Seconds, [Name, bAll] { FScreenshotRequest::RequestScreenshot(FPaths::ProjectDir() / TEXT("Saved/Pictures") / Name, bAll, false); });
 		Later(0.3f, [] {});
 	}
+}
+
+/** The cat on the quay with painted fur and with real hairs, close by, and what the hairs cost the graphics card. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatCloseTest, "LimanScreen.CatClose", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FCatCloseTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	UWorld& World = *PlayedWorld();
+	const FVector Feet = Player()->GetPawn()->GetActorLocation() - FVector(0.f, 0.f, 13.5f) + FVector(0.f, 150.f, 0.f);
+	AActor* Cat = World.SpawnActor<AActor>();
+	USkeletalMeshComponent* Body = NewObject<USkeletalMeshComponent>(Cat);
+	Body->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Cat/SK_Cat")));
+	Cat->SetRootComponent(Body);
+	Body->RegisterComponent();
+	Cat->SetActorLocationAndRotation(Feet, FRotator(0.f, 180.f, 0.f));
+	UGroomComponent* Fur = NewObject<UGroomComponent>(Cat);
+	Fur->SetupAttachment(Body);
+	Fur->SetGroomAsset(LoadObject<UGroomAsset>(nullptr, TEXT("/Game/Cat/GR_Cat")), LoadObject<UGroomBindingAsset>(nullptr, TEXT("/Game/Cat/GB_Cat")));
+	Fur->RegisterComponent();
+	Fur->SetVisibility(false);
+	ACameraActor* Eye = World.SpawnActor<ACameraActor>();
+	Player()->SetViewTarget(Eye);
+	const auto Look = [=](FVector From, FVector At, float Field)
+	{
+		Eye->SetActorLocationAndRotation(Cat->GetActorTransform().TransformPosition(From), (Cat->GetActorTransform().TransformVectorNoScale(At - From)).Rotation());
+		Eye->GetCameraComponent()->SetFieldOfView(Field);
+	};
+	TSharedRef<double> Bare = MakeShared<double>(0.0);
+	TSharedRef<TPair<double, int32>> Sum = MakeShared<TPair<double, int32>>(0.0, 0);
+	const auto Measure = [this, Sum](TFunction<void(double)> Use)
+	{
+		Later(1.f, [Sum] { *Sum = { 0.0, 0 }; });
+		Until(3.f, [Sum] { Sum->Key += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); ++Sum->Value; return false; });
+		Later(0.f, [Sum, Use] { Use(Sum->Key / FMath::Max(Sum->Value, 1)); });
+	};
+	const auto Both = [=](const TCHAR* Name)
+	{
+		Later(0.f, [=] { Look(FVector(120.f, -150.f, 45.f), FVector(-8.f, 0.f, 16.f), 22.f); });
+		Picture(1.5f, FString::Printf(TEXT("Cat%s1.png"), Name), false);
+		Later(0.f, [=] { Look(FVector(110.f, -35.f, 38.f), FVector(17.f, 0.f, 26.f), 13.f); });
+		Picture(1.5f, FString::Printf(TEXT("Cat%s2.png"), Name), false);
+		Later(0.f, [=] { Look(FVector(-190.f, -60.f, 90.f), FVector(0.f, 0.f, 25.f), 80.f); });
+		Picture(1.5f, FString::Printf(TEXT("Cat%s3.png"), Name), false);
+	};
+	Both(TEXT("Painted"));
+	Measure([this, Bare](double Time) { *Bare = Time; });
+	Later(0.f, [=] { Fur->SetVisibility(true); });
+	Both(TEXT("Hairs"));
+	Measure([this, Bare](double Time) { AddInfo(FString::Printf(TEXT("GPU %.2f ms without hairs, %.2f ms with"), *Bare, Time)); });
+	return true;
 }
 
 /** Plays the real game for a minute and photographs the window. Only runs in the game, not in the editor. */

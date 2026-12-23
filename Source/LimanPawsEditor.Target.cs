@@ -7,6 +7,6 @@ public class LimanPawsEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.V8;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_9;
-		ExtraModuleNames.Add("LimanPaws");
+		ExtraModuleNames.AddRange(new string[] { "LimanPaws", "LimanPawsEditor" });
 	}
 }
