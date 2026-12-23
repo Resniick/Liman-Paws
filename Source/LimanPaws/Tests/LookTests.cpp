@@ -141,7 +141,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborLookTest, "LimanVisual.Harbor", LimanTes
 bool FHarborLookTest::RunTest(const FString& Parameters)
 {
 	FTestGame Game(TEXT("HarborLook"));
-	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor")));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
 	Game.Run(1.f);
 	UWorld& World = *Game.Instance->GetWorld();
 	const APlayerCameraManager* Camera = Game.Instance->GetFirstLocalPlayerController()->PlayerCameraManager;

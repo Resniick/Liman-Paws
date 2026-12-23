@@ -14,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputMappingContext.h"
+#include "Core/LimanSettings.h"
 #include "Interaction/InteractionComponent.h"
 #include "World/RecoveryPoint.h"
 
@@ -155,14 +156,16 @@ void ACatCharacter::HandleMove(const FInputActionValue& Value)
 
 void ACatCharacter::HandleLook(const FInputActionValue& Value)
 {
-	const FVector2D Turn = Value.Get<FVector2D>() * MouseTurnSpeed;
-	AddControllerYawInput(Turn.X);
-	AddControllerPitchInput(Turn.Y);
+	Look(Value.Get<FVector2D>() * MouseTurnSpeed * ULimanSettings::Get().GetMouseSensitivity());
 }
 
 void ACatCharacter::HandleLookStick(const FInputActionValue& Value)
 {
-	const FVector2D Turn = Value.Get<FVector2D>() * StickTurnSpeed * GetWorld()->GetDeltaSeconds();
+	Look(Value.Get<FVector2D>() * StickTurnSpeed * GetWorld()->GetDeltaSeconds());
+}
+
+void ACatCharacter::Look(const FVector2D& Turn)
+{
 	AddControllerYawInput(Turn.X);
-	AddControllerPitchInput(Turn.Y);
+	AddControllerPitchInput(ULimanSettings::Get().IsLookInverted() ? -Turn.Y : Turn.Y);
 }

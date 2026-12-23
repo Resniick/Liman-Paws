@@ -41,6 +41,9 @@ public:
 	/** Changes the mood, fading over a few seconds. */
 	void SetMood(FGameplayTag NewMood);
 
+	/** Takes over the volume from the settings. */
+	void UpdateVolume();
+
 	FGameplayTag GetMood() const { return Mood; }
 
 	/** Picks the next track at random, never the same one twice in a row unless it is the only one. */

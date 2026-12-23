@@ -1,0 +1,408 @@
+#include "Tests/CatGame.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Cat/CatControls.h"
+#include "Core/LimanPlayerController.h"
+#include "Core/LimanSaveGame.h"
+#include "Core/LimanSettings.h"
+#include "Core/LimanTags.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Mission/MissionObjective.h"
+#include "Mission/MissionSubsystem.h"
+#include "Scalability.h"
+#include "UI/LimanMenu.h"
+
+namespace
+{
+	/** Keeps settings in a file of its own while a test changes them, and puts everything back. */
+	struct FTestSettings
+	{
+		FTestSettings()
+			: File(FConfigCacheIni::NormalizeConfigIniPath(FPaths::ProjectSavedDir() / TEXT("AutomationTest_Settings.ini")))
+			, Game(GGameUserSettingsIni)
+			, Editor(GEditorSettingsIni)
+		{
+			Forget();
+			GConfig->Add(File, FConfigFile()); // Unreal ignores values for a file it does not know.
+			GGameUserSettingsIni = GEditorSettingsIni = File;
+			ULimanSettings::Get().SetToDefaults();
+		}
+
+		~FTestSettings()
+		{
+			Forget();
+			Scalability::SetQualityLevels(Quality);
+			GGameUserSettingsIni = Game;
+			GEditorSettingsIni = Editor;
+			ULimanSettings::Get().LoadSettings();
+		}
+
+		/** The settings as the next start of the game would find them. */
+		ULimanSettings* Relaunch() const
+		{
+			GConfig->Flush(true, File);
+			Scalability::FQualityLevels Other;
+			Other.SetFromSingleQualityLevel(3);
+			Scalability::SetQualityLevels(Other);
+			GConfig->LoadFile(File);
+			Scalability::LoadState(File); // The engine does this before anything else.
+			ULimanSettings* Next = NewObject<ULimanSettings>();
+			Next->SetToDefaults();
+			Next->LoadSettings();
+			return Next;
+		}
+
+		void Forget() const
+		{
+			GConfig->Remove(File);
+			IFileManager::Get().Delete(*File);
+		}
+
+		const FString File, Game, Editor;
+		const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
+	};
+
+	/** A menu that writes down what it asked the game for. */
+	struct FTestMenu : FLimanMenu
+	{
+		FTestMenu()
+		{
+			Setup({ [this] { return bHasSave; }, [this] { Asked += TEXT("continue "); }, [this] { Asked += TEXT("new "); }, [this] { Asked += TEXT("title "); },
+				[this] { Asked += TEXT("quit "); }, [this] { ++Changes; } }, Controls.Get());
+		}
+
+		/** Moves to a line by its label, only with the buttons a player has. */
+		bool GoTo(const TCHAR* Label)
+		{
+			for (int32 Step = 0; Step < GetLines().Num(); ++Step)
+			{
+				if (LabelHere() == Label)
+				{
+					return true;
+				}
+				Handle(EMenuInput::Down);
+			}
+			return false;
+		}
+
+		bool Pick(const TCHAR* Label)
+		{
+			const bool bFound = GoTo(Label);
+			Handle(EMenuInput::Choose);
+			return bFound;
+		}
+
+		FString Labels() const
+		{
+			return FString::JoinBy(GetLines(), TEXT(", "), [](const FMenuLine& Line) { return Line.Label.ToString(); });
+		}
+
+		FString LabelHere() const { return GetLines().IsValidIndex(GetSelected()) ? GetLines()[GetSelected()].Label.ToString() : FString(); }
+		FString ValueHere() const { return GetLines().IsValidIndex(GetSelected()) && GetLines()[GetSelected()].Value ? GetLines()[GetSelected()].Value().ToString() : FString(); }
+
+		TStrongObjectPtr<UCatControls> Controls{ UCatControls::Create(GetTransientPackage()) };
+		bool bHasSave = false;
+		FString Asked;
+		int32 Changes = 0;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsRestartTest, "LimanPaws.UI.Settings.SurviveARestart", LimanTestFlags)
+bool FSettingsRestartTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	ULimanSettings& Settings = ULimanSettings::Get();
+	Settings.SetMusicVolume(0.3f);
+	Settings.SetEffectsVolume(0.6f);
+	Settings.SetMouseSensitivity(1.7f);
+	Settings.SetLookInverted(true);
+	Settings.SetQuality(1);
+	Settings.SaveSettings();
+
+	const ULimanSettings* Next = Files.Relaunch();
+	TestEqual(TEXT("Music"), Next->GetMusicVolume(), 0.3f, 0.001f);
+	TestEqual(TEXT("Effects"), Next->GetEffectsVolume(), 0.6f, 0.001f);
+	TestEqual(TEXT("Mouse"), Next->GetMouseSensitivity(), 1.7f, 0.001f);
+	TestTrue(TEXT("Inverted"), Next->IsLookInverted());
+	TestEqual(TEXT("Quality"), Next->GetQuality(), 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsLimitsTest, "LimanPaws.UI.Settings.StayWithinLimits", LimanTestFlags)
+bool FSettingsLimitsTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	ULimanSettings& Settings = ULimanSettings::Get();
+	Settings.SetMusicVolume(4.f);
+	Settings.SetEffectsVolume(-1.f);
+	Settings.SetMouseSensitivity(0.f);
+	Settings.SaveSettings();
+	TestEqual(TEXT("Not louder than full"), Settings.GetMusicVolume(), 1.f);
+	TestEqual(TEXT("Not quieter than silent"), Settings.GetEffectsVolume(), 0.f);
+	TestEqual(TEXT("The mouse always turns the camera"), Settings.GetMouseSensitivity(), ULimanSettings::MinSensitivity);
+
+	// Someone edited the file by hand, or it was damaged.
+	const TCHAR* Section = TEXT("/Script/LimanPaws.LimanSettings");
+	GConfig->SetString(Section, TEXT("MusicVolume"), TEXT("900"), Files.File);
+	GConfig->SetString(Section, TEXT("MouseSensitivity"), TEXT("nonsense"), Files.File);
+	const ULimanSettings* Next = Files.Relaunch();
+	TestEqual(TEXT("A wild volume from the file is tamed"), Next->GetMusicVolume(), 1.f);
+	TestTrue(TEXT("and so is a senseless sensitivity"), Next->GetMouseSensitivity() >= ULimanSettings::MinSensitivity && Next->GetMouseSensitivity() <= ULimanSettings::MaxSensitivity);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuTitleTest, "LimanPaws.UI.Menu.TitleOffersContinueOnlyWithASave", LimanTestFlags)
+bool FMenuTitleTest::RunTest(const FString& Parameters)
+{
+	FTestMenu Menu;
+	Menu.Open(EMenuPage::Title);
+	TestEqual(TEXT("The first time"), Menu.Labels(), FString(TEXT("New Game, Settings, Controls, Quit")));
+	TestEqual(TEXT("Starting is one press away"), Menu.GetSelected(), 0);
+	TestTrue(TEXT("New Game"), Menu.Pick(TEXT("New Game")));
+	TestEqual(TEXT("starts at once, as there is nothing to lose"), Menu.Asked, FString(TEXT("new ")));
+
+	Menu.Asked.Reset();
+	Menu.bHasSave = true;
+	Menu.Open(EMenuPage::Title);
+	TestEqual(TEXT("With a save"), Menu.Labels(), FString(TEXT("Continue, New Game, Settings, Controls, Quit")));
+	Menu.Handle(EMenuInput::Choose);
+	Menu.Open(EMenuPage::Title);
+	Menu.Pick(TEXT("Quit"));
+	TestEqual(TEXT("Continue comes first, and Quit quits"), Menu.Asked, FString(TEXT("continue quit ")));
+
+	Menu.Asked.Reset();
+	Menu.Open(EMenuPage::Title);
+	Menu.Handle(EMenuInput::Back);
+	TestTrue(TEXT("Back does nothing on the title"), Menu.GetPage() == EMenuPage::Title && Menu.Asked.IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuReplaceTest, "LimanPaws.UI.Menu.NewGameAsksBeforeReplacingASave", LimanTestFlags)
+bool FMenuReplaceTest::RunTest(const FString& Parameters)
+{
+	FTestMenu Menu;
+	Menu.bHasSave = true;
+	Menu.Open(EMenuPage::Title);
+	Menu.Pick(TEXT("New Game"));
+	TestTrue(TEXT("It asks first"), Menu.GetPage() == EMenuPage::ReplaceSave && Menu.Asked.IsEmpty());
+	Menu.Handle(EMenuInput::Choose);
+	TestTrue(TEXT("Pressing on without reading keeps the save"), Menu.GetPage() == EMenuPage::Title && Menu.Asked.IsEmpty());
+
+	Menu.Pick(TEXT("New Game"));
+	Menu.Pick(TEXT("Start over"));
+	TestEqual(TEXT("Only a clear yes starts over"), Menu.Asked, FString(TEXT("new ")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuSettingsTest, "LimanPaws.UI.Menu.SettingsChangeWithLeftAndRight", LimanTestFlags)
+bool FMenuSettingsTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	FTestMenu Menu;
+	Menu.Open(EMenuPage::Paused);
+	Menu.Pick(TEXT("Settings"));
+	TestTrue(TEXT("Settings open"), Menu.GetPage() == EMenuPage::Settings);
+
+	TestTrue(TEXT("Music"), Menu.GoTo(TEXT("Music volume")));
+	TestEqual(TEXT("starts at"), Menu.ValueHere(), FString(TEXT("80%")));
+	Menu.Handle(EMenuInput::Right);
+	TestEqual(TEXT("Right turns it up"), Menu.ValueHere(), FString(TEXT("90%")));
+	for (int32 Press = 0; Press < 20; ++Press)
+	{
+		Menu.Handle(EMenuInput::Left);
+	}
+	TestEqual(TEXT("Left turns it down, no further than silent"), Menu.ValueHere(), FString(TEXT("0%")));
+	TestTrue(TEXT("The game hears about it at once"), Menu.Changes >= 21);
+
+	TestTrue(TEXT("Graphics"), Menu.GoTo(TEXT("Graphics quality")));
+	ULimanSettings::Get().SetQuality(2);
+	TestEqual(TEXT("is named"), Menu.ValueHere(), FString(TEXT("High")));
+	Menu.Handle(EMenuInput::Left);
+	TestEqual(TEXT("and lowered"), ULimanSettings::Get().GetQuality(), 1);
+
+	TestTrue(TEXT("Mouse"), Menu.GoTo(TEXT("Mouse sensitivity")));
+	Menu.Handle(EMenuInput::Right);
+	TestEqual(TEXT("goes up in tenths"), Menu.ValueHere(), FString(TEXT("1.1")));
+
+	TestTrue(TEXT("Invert"), Menu.GoTo(TEXT("Invert up and down")));
+	Menu.Handle(EMenuInput::Choose);
+	TestEqual(TEXT("is switched by the main button too"), Menu.ValueHere(), FString(TEXT("On")));
+
+	TestEqual(TEXT("It is already on disk, in case the game is closed now"), Files.Relaunch()->GetMusicVolume(), 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuBackTest, "LimanPaws.UI.Menu.BackReturnsToWhereYouWere", LimanTestFlags)
+bool FMenuBackTest::RunTest(const FString& Parameters)
+{
+	FTestMenu Menu;
+	Menu.Open(EMenuPage::Paused);
+	Menu.Pick(TEXT("Controls"));
+	TestTrue(TEXT("Controls open"), Menu.GetPage() == EMenuPage::Controls);
+	Menu.Handle(EMenuInput::Back);
+	TestTrue(TEXT("Back to the pause"), Menu.GetPage() == EMenuPage::Paused);
+	TestEqual(TEXT("on the line it came from"), Menu.LabelHere(), FString(TEXT("Controls")));
+	Menu.Handle(EMenuInput::Back);
+	TestEqual(TEXT("Back from the pause plays on"), Menu.Asked, FString(TEXT("continue ")));
+	Menu.Open(EMenuPage::None);
+	TestFalse(TEXT("Closed"), Menu.IsOpen());
+	Menu.Handle(EMenuInput::Choose);
+	TestEqual(TEXT("A closed menu does nothing"), Menu.Asked, FString(TEXT("continue ")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuKeysTest, "LimanPaws.UI.Menu.GamepadAndKeyboardDoTheSame", LimanTestFlags)
+bool FMenuKeysTest::RunTest(const FString& Parameters)
+{
+	struct FExpected { EMenuInput Input; TArray<FKey> Keys; };
+	const FExpected Expected[] = {
+		{ EMenuInput::Up, { EKeys::Up, EKeys::W, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up } },
+		{ EMenuInput::Down, { EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down } },
+		{ EMenuInput::Left, { EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left } },
+		{ EMenuInput::Right, { EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftStick_Right } },
+		{ EMenuInput::Choose, { EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom } },
+		{ EMenuInput::Back, { EKeys::Escape, EKeys::Gamepad_FaceButton_Right } },
+		{ EMenuInput::None, { EKeys::F5, EKeys::LeftAlt } }
+	};
+	for (const FExpected& Entry : Expected)
+	{
+		for (const FKey& Key : Entry.Keys)
+		{
+			TestTrue(Key.ToString(), FLimanMenu::FromKey(Key) == Entry.Input);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuControlsTest, "LimanPaws.UI.Menu.ControlsPageListsEveryKey", LimanTestFlags)
+bool FMenuControlsTest::RunTest(const FString& Parameters)
+{
+	FTestMenu Menu;
+	Menu.Open(EMenuPage::Paused);
+	Menu.Pick(TEXT("Controls"));
+	FString All;
+	int32 Selectable = 0;
+	for (const FMenuLine& Line : Menu.GetLines())
+	{
+		const FString Value = Line.Value ? Line.Value().ToString() : FString();
+		All += Value + TEXT("\n");
+		Selectable += Line.CanSelect();
+		TestTrue(Line.Label.ToString() + TEXT(" names a key for both devices"), Line.CanSelect() || (Value.Contains(TEXT(" / ")) && !Value.EndsWith(TEXT(" / ")) && !Value.StartsWith(TEXT(" / "))));
+	}
+	for (const TCHAR* Key : { TEXT("Space"), TEXT("Shift"), TEXT("Ctrl"), TEXT("Left click"), TEXT("D-pad down"), TEXT("LB") })
+	{
+		TestTrue(Key, All.Contains(Key));
+	}
+	TestEqual(TEXT("Only Back can be selected"), Selectable, 1);
+	Menu.Handle(EMenuInput::Choose);
+	TestTrue(TEXT("and goes back"), Menu.GetPage() == EMenuPage::Paused);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTitleFlowTest, "LimanPaws.World.Harbor.FromTitleToPlayAndBack", LimanTestFlags)
+bool FTitleFlowTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	const FGameplayTag Mission = FGameplayTag::RequestGameplayTag(TEXT("Mission.HarborCharm"));
+	FTestGame Game(TEXT("Title"));
+	const auto Player = [&Game] { return Cast<ALimanPlayerController>(Game.Instance->GetFirstLocalPlayerController()); };
+	const auto Status = [&Game, Mission] { return Game.Get<UMissionSubsystem>().GetStatus(Mission); };
+	const auto Choose = [&Player](const TCHAR* Label)
+	{
+		FLimanMenu& Menu = Player()->GetMenu();
+		const int32 Line = Menu.GetLines().IndexOfByPredicate([Label](const FMenuLine& Each) { return Each.Label.ToString() == Label; });
+		Menu.Select(Line);
+		Menu.Handle(EMenuInput::Choose);
+		return Line != INDEX_NONE;
+	};
+
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor")));
+	Game.Run(0.5f);
+	UTEST_NOT_NULL("Our own player", Player());
+	UTEST_TRUE("It starts at the title", Player()->GetMenu().GetPage() == EMenuPage::Title);
+	TestTrue(TEXT("with the mouse to click with"), Player()->bShowMouseCursor);
+	TestTrue(TEXT("and nothing started yet"), Status() == EMissionStatus::NotStarted);
+	TestNotEqual(TEXT("The camera shows the harbor, not the cat's back"), Player()->GetViewTarget(), static_cast<AActor*>(Player()->GetPawn()));
+
+	// A first game begins without loading anything.
+	TestTrue(TEXT("New Game"), Choose(TEXT("New Game")));
+	Game.Run(2.f);
+	TestFalse(TEXT("The menu is gone"), Player()->IsMenuOpen());
+	TestFalse(TEXT("and so is the mouse"), Player()->bShowMouseCursor);
+	TestTrue(TEXT("The mission has started"), Status() == EMissionStatus::Active);
+	TestEqual(TEXT("The camera is back at the cat"), Player()->GetViewTarget(), static_cast<AActor*>(Player()->GetPawn()));
+	const FVector Start = Player()->GetPawn()->GetActorLocation();
+	Game.Key(EKeys::W, true);
+	Game.Run(1.f);
+	TestTrue(TEXT("The cat walks"), FVector::Dist2D(Start, Player()->GetPawn()->GetActorLocation()) > 100.f);
+
+	// Pause, with a key still held down.
+	Game.Key(EKeys::Escape, true);
+	Game.Run(0.1f);
+	Game.Key(EKeys::Escape, false);
+	Game.Key(EKeys::W, false);
+	UTEST_TRUE("Escape pauses", Player()->GetMenu().GetPage() == EMenuPage::Paused && Game.Instance->GetWorld()->IsPaused());
+	const FVector Still = Player()->GetPawn()->GetActorLocation();
+	Game.Run(0.5f);
+	TestEqual(TEXT("Nothing moves"), Player()->GetPawn()->GetActorLocation(), Still);
+	Player()->GetMenu().Handle(EMenuInput::Back);
+	Game.Run(0.5f);
+	TestTrue(TEXT("Back plays on"), !Player()->IsMenuOpen() && !Game.Instance->GetWorld()->IsPaused());
+	Game.Key(EKeys::Gamepad_Special_Right, true);
+	Game.Run(0.1f);
+	Game.Key(EKeys::Gamepad_Special_Right, false);
+	TestTrue(TEXT("The gamepad's menu button pauses too"), Player()->GetMenu().GetPage() == EMenuPage::Paused);
+
+	// To the title and back into the same game.
+	Game.Get<UGameEventSubsystem>().Broadcast({ LimanTags::World_Event_Pet, nullptr, nullptr });
+	Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld = 2;
+	TestTrue(TEXT("Quit to title"), Choose(TEXT("Quit to title")));
+	UTEST_TRUE("travels", Game.Travel());
+	Game.Run(0.5f);
+	UTEST_TRUE("The title is back", Player()->GetMenu().GetPage() == EMenuPage::Title);
+	TestTrue(TEXT("Continue"), Choose(TEXT("Continue")));
+	Game.Run(0.5f);
+	TestEqual(TEXT("The pet still counts"), Game.Get<UMissionSubsystem>().GetCurrentObjective(Mission)->GetProgressText().ToString(), FString(TEXT("1 / 10")));
+	TestEqual(TEXT("and so do the trinkets"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 2);
+
+	// Start over.
+	Player()->GetMenu().Open(EMenuPage::Title);
+	Choose(TEXT("New Game"));
+	TestTrue(TEXT("Start over"), Choose(TEXT("Start over")));
+	UTEST_TRUE("travels, so the town is as new", Game.Travel());
+	Game.Run(0.5f);
+	TestFalse(TEXT("straight into the game"), Player()->IsMenuOpen());
+	TestEqual(TEXT("with nothing done yet"), Game.Get<UMissionSubsystem>().GetCurrentObjective(Mission)->GetProgressText().ToString(), FString(TEXT("0 / 10")));
+	TestEqual(TEXT("and nothing carried"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLookSettingsTest, "LimanPaws.UI.Settings.MouseTurnsTheCameraAsChosen", LimanTestFlags)
+bool FLookSettingsTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	FTestGame Game(TEXT("Look"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.3f);
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	const auto Turn = [&]
+	{
+		Player->SetControlRotation(FRotator::ZeroRotator);
+		Game.MoveMouse(FVector2D(10.f, 5.f));
+		Game.Run(0.05f);
+		return Player->GetControlRotation().GetNormalized();
+	};
+	const FRotator Normal = Turn();
+	TestTrue(TEXT("Right turns right and up looks up"), Normal.Yaw > 0.1f && Normal.Pitch > 0.05f);
+	ULimanSettings::Get().SetMouseSensitivity(2.f);
+	const FRotator Fast = Turn();
+	TestEqual(TEXT("Twice as fast sideways"), Fast.Yaw, Normal.Yaw * 2.0, 0.05);
+	ULimanSettings::Get().SetLookInverted(true);
+	const FRotator Inverted = Turn();
+	TestEqual(TEXT("Inverted looks down"), Inverted.Pitch, -Fast.Pitch, 0.05);
+	TestEqual(TEXT("but still turns right"), Inverted.Yaw, Fast.Yaw, 0.05);
+	return true;
+}
+
+#endif

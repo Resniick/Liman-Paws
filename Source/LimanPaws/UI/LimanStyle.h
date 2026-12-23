@@ -27,5 +27,11 @@ namespace LimanStyle
 	/** A single key or gamepad button. */
 	const FSlateBrush* KeyCap();
 
+	/** Behind the selected line of a menu. */
+	const FSlateBrush* Chosen();
+
+	/** A plain round shape to tint. */
+	const FSlateBrush* Pad();
+
 	const struct FProgressBarStyle* Bar();
 }

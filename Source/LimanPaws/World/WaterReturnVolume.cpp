@@ -1,6 +1,7 @@
 #include "World/WaterReturnVolume.h"
 
 #include "Components/BoxComponent.h"
+#include "Core/LimanSettings.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -27,7 +28,7 @@ void AWaterReturnVolume::HandleEntered(UPrimitiveComponent* Component, AActor* O
 	Character->GetCharacterMovement()->Velocity *= 0.25f;
 	if (Splash)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, Splash, Character->GetActorLocation());
+		UGameplayStatics::PlaySoundAtLocation(this, Splash, Character->GetActorLocation(), ULimanSettings::Get().GetEffectsGain());
 	}
 }
 

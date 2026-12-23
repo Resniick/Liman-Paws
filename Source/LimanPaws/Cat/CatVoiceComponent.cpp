@@ -2,6 +2,7 @@
 
 #include "Cat/CatBehaviorComponent.h"
 #include "Components/AudioComponent.h"
+#include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/GameplayStatics.h"
@@ -32,6 +33,7 @@ void UCatVoiceComponent::HandlePurr(FGameplayTag Action, AActor* Target)
 	// Announced every frame while purring, so only start it once.
 	if (PurrPlayer && (!PurrPlayer->IsPlaying() || PurrPlayer->GetPlayState() == EAudioComponentPlayState::FadingOut))
 	{
+		PurrPlayer->SetVolumeMultiplier(ULimanSettings::Get().GetEffectsGain());
 		PurrPlayer->FadeIn(0.3f);
 	}
 }
@@ -49,6 +51,6 @@ void UCatVoiceComponent::Say(USoundBase* Sound) const
 	if (Sound)
 	{
 		// No two meows are quite the same.
-		UGameplayStatics::PlaySound2D(this, Sound, 1.f, FMath::FRandRange(0.94f, 1.08f));
+		UGameplayStatics::PlaySound2D(this, Sound, ULimanSettings::Get().GetEffectsGain(), FMath::FRandRange(0.94f, 1.08f));
 	}
 }

@@ -15,6 +15,18 @@ const FSlateBrush* LimanStyle::KeyCap()
 	return &Brush;
 }
 
+const FSlateBrush* LimanStyle::Chosen()
+{
+	static const FSlateRoundedBoxBrush Brush(Terracotta, 8.f);
+	return &Brush;
+}
+
+const FSlateBrush* LimanStyle::Pad()
+{
+	static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 14.f);
+	return &Brush;
+}
+
 const FProgressBarStyle* LimanStyle::Bar()
 {
 	static const FProgressBarStyle Style = FProgressBarStyle()

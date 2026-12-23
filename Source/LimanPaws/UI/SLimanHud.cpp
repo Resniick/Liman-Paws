@@ -2,6 +2,7 @@
 
 #include "Cat/CatCharacter.h"
 #include "Cat/CatControls.h"
+#include "Core/LimanPlayerController.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/InputDeviceSubsystem.h"
 #include "GameFramework/PlayerController.h"
@@ -35,7 +36,11 @@ namespace
 void SLimanHud::Construct(const FArguments& Arguments)
 {
 	Player = Arguments._Player;
-	SetVisibility(EVisibility::HitTestInvisible);
+	SetVisibility(TAttribute<EVisibility>::CreateLambda([this]
+	{
+		const ALimanPlayerController* Ours = Cast<ALimanPlayerController>(Player.Get());
+		return ShowIf(!Ours || !Ours->IsMenuOpen());
+	}));
 	SetCanTick(true);
 	ChildSlot
 	[

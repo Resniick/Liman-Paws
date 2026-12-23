@@ -270,6 +270,15 @@ def rules():
     water.set_editor_property("splash", unreal.load_asset("/Game/Audio/World/MS_Splash"))
 
 
+def title_view():
+    """Where the camera stands behind the title: low, in front of the resting cat, with the harbor behind it."""
+    view = spawn(unreal.CameraActor, -668, -556, QUAY + 40)
+    view.set_actor_rotation(unreal.Rotator(pitch=4, yaw=-169), False)
+    view.set_editor_property("tags", ["TitleView"])
+    view.camera_component.set_editor_property("field_of_view", 62.0)
+    view.camera_component.set_editor_property("constrain_aspect_ratio", False)
+
+
 def light():
     """A clear morning. Exposure is fixed, so it looks the same on every PC."""
     sun = spawn(unreal.DirectionalLight, 0, 0, 2000, folder="Light")
@@ -307,6 +316,7 @@ waterfront()
 square()
 people()
 rules()
+title_view()
 light()
 world.get_world_settings().set_editor_property("default_game_mode", mode)
 if not unreal.EditorLoadingAndSavingUtils.save_map(world, MAP):

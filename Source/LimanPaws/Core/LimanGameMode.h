@@ -25,7 +25,12 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Sound", meta = (Categories = "World.Event"))
 	TMap<FGameplayTag, TObjectPtr<USoundBase>> EventSounds;
 
+	/** Shows the title, or starts playing at once if the level was opened with the option "Play". */
 	virtual void StartPlay() override;
+
+	/** Starts every mission that can start. Does nothing to those already running. */
+	void StartMissions();
+
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:

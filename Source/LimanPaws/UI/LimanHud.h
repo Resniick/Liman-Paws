@@ -6,9 +6,11 @@
 #include "LimanHud.generated.h"
 
 class SLimanHud;
+class SLimanMenu;
+class SWidget;
 enum class EMissionStatus : uint8;
 
-/** Puts the play screen up while a level runs. What it shows is decided in HudView. */
+/** Puts the play screen and the menu up while a level runs. What they show is decided in HudView and LimanMenu. */
 UCLASS()
 class LIMANPAWS_API ALimanHud : public AHUD
 {
@@ -18,9 +20,13 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
+	/** Takes the keys while the menu is open. Null without a screen. */
+	TSharedPtr<SWidget> GetMenuWidget() const;
+
 private:
 	void HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status);
 
 	TSharedPtr<SLimanHud> Screen;
+	TSharedPtr<SLimanMenu> MenuScreen;
 	FDelegateHandle MissionHandle;
 };

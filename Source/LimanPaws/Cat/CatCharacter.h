@@ -41,6 +41,7 @@ private:
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
 	void HandleLookStick(const FInputActionValue& Value);
+	void Look(const FVector2D& Turn); // degrees
 	void CircleLegs(const AActor& Person);
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")

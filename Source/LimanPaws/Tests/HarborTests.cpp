@@ -188,7 +188,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	FTestGame Game(TEXT("Harbor"));
 	UTEST_TRUE("The map exists", FPackageName::DoesPackageExist(HarborMap));
 	TestEqual(TEXT("The game starts there"), FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap()), FString(HarborMap));
-	UTEST_TRUE("The map opens", Game.OpenMap(HarborMap));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
 
 	// Things to knock over must wait for the cat to do it.
 	TMap<const AActor*, FVector> Loose;
@@ -213,7 +213,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
 	UTEST_NOT_NULL("who is a cat", Cat);
 	UTEST_TRUE("standing on the ground", Cat->GetCatMovement()->IsMovingOnGround());
-	TestEqual(TEXT("The play screen is up"), Game.Screen->GetNumWidgets(), 1);
+	TestEqual(TEXT("The play screen and the menu are up"), Game.Screen->GetNumWidgets(), 2);
 
 	// Who and what is there.
 	const TArray<AHumanCharacter*> People = All<AHumanCharacter>(Game);

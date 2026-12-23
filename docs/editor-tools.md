@@ -38,4 +38,5 @@ The map is built entirely by the last script. Changes made to it by hand are los
 Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 
 - `Tools/run-tests.ps1 -Filter LimanVisual -Render`: the cat, the people and the town, one by one
-- `Tools/run-tests.ps1 -Filter LimanScreen -Game`: the real game window, with everything on screen, on its own save
+- `Tools/run-tests.ps1 -Filter LimanScreen -Game`: the real game window, with everything on screen, on its own save. It presses keys and gamepad buttons
+  through the title, the settings and a first meeting, so it also fails if the menus stop working

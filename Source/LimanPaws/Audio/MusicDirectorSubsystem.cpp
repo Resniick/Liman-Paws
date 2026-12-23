@@ -2,6 +2,7 @@
 
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/AudioComponent.h"
+#include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -20,6 +21,9 @@ namespace LimanMusic
 	constexpr float MoodFade = 3.f;       // seconds
 	constexpr float TrackFadeIn = 2.f;    // seconds
 	constexpr float TensionVolume = 0.5f;
+
+	/** Never quite zero: Unreal stops silent sounds, and then the music would not come back when turned up. */
+	static float GetGain() { return FMath::Max(ULimanSettings::Get().GetMusicGain(), 0.0001f); }
 }
 
 void UMusicDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -71,6 +75,17 @@ void UMusicDirectorSubsystem::SetMood(FGameplayTag NewMood)
 	{
 		Mood = NewMood;
 		ApplyMood(LimanMusic::MoodFade);
+	}
+}
+
+void UMusicDirectorSubsystem::UpdateVolume()
+{
+	for (UAudioComponent* Player : { AmbientPlayer.Get(), CombatPlayer.Get(), TensionPlayer.Get() })
+	{
+		if (Player)
+		{
+			Player->SetVolumeMultiplier(LimanMusic::GetGain());
+		}
 	}
 }
 
@@ -191,6 +206,7 @@ UAudioComponent* UMusicDirectorSubsystem::MakePlayer(USoundBase* Sound) const
 	if (Player)
 	{
 		Player->bIsUISound = true; // Keeps playing while the game is paused.
+		Player->SetVolumeMultiplier(LimanMusic::GetGain());
 	}
 	return Player;
 }

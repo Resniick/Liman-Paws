@@ -5,12 +5,15 @@
 #include "AssetCompilingManager.h"
 #include "Cat/CatCharacter.h"
 #include "Core/GameEventSubsystem.h"
+#include "Core/LimanPlayerController.h"
+#include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "Engine/Engine.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/App.h"
@@ -42,6 +45,16 @@ namespace
 		Player()->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(),
 			Key, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
 	}
+
+	/** Presses a key where a real one arrives: at whatever the window has given the keys to. */
+	void Tap(const FKey& Key)
+	{
+		const FKeyEvent Event(Key, FModifierKeysState(), 0, false, 0, 0);
+		FSlateApplication::Get().ProcessKeyDownEvent(Event);
+		FSlateApplication::Get().ProcessKeyUpEvent(Event);
+	}
+
+	EMenuPage Page() { return CastChecked<ALimanPlayerController>(Player())->GetMenu().GetPage(); }
 
 	/** Puts the cat in front of someone, both looking at each other, seen a little from the side. */
 	void Visit(FName Id, float Distance)
@@ -92,7 +105,7 @@ namespace
 	}
 }
 
-/** Plays the real game for half a minute and photographs the window. Only runs in the game, not in the editor. */
+/** Plays the real game for a minute and photographs the window. Only runs in the game, not in the editor. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenTest, "LimanScreen.Harbor", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
 bool FScreenTest::RunTest(const FString& Parameters)
 {
@@ -101,7 +114,46 @@ bool FScreenTest::RunTest(const FString& Parameters)
 	FAssetCompilingManager::Get().FinishAllCompilation();
 	Later(0.f, [this] { CheckLoose(*this, TEXT("at the start")); });
 	Later(1.f, [this] { CheckLoose(*this, TEXT("after 1 s")); });
+
+	// The menu, by keyboard and gamepad.
+	Picture(12.f, TEXT("Menu1-Title.png")); // Long enough for the cat to lie down.
+	Later(0.f, [this]
+	{
+		TestTrue(TEXT("The title is up"), Page() == EMenuPage::Title);
+		Tap(EKeys::Gamepad_DPad_Down);
+		Tap(EKeys::Gamepad_FaceButton_Bottom);
+		TestTrue(TEXT("The gamepad opens the settings"), Page() == EMenuPage::Settings);
+		Tap(EKeys::Down);
+		Tap(EKeys::Down);
+		TestTrue(TEXT("Drawing follows the screen's speed"), ULimanSettings::Get().IsVSyncEnabled());
+		AddInfo(FString::Printf(TEXT("Graphics quality picked for this PC: %d of 0 to 3"), ULimanSettings::Get().GetQuality()));
+	});
+	Picture(0.3f, TEXT("Menu2-Settings.png"));
+	Later(0.f, [this]
+	{
+		Tap(EKeys::Escape);
+		Tap(EKeys::Down);
+		Tap(EKeys::Enter);
+		TestTrue(TEXT("The keyboard opens the controls"), Page() == EMenuPage::Controls);
+	});
+	Picture(0.3f, TEXT("Menu3-Controls.png"));
+	Later(0.f, [this]
+	{
+		Tap(EKeys::Escape);
+		Tap(EKeys::Up);
+		Tap(EKeys::Up);
+		Tap(EKeys::Enter);
+		TestTrue(TEXT("New Game starts"), Page() == EMenuPage::None);
+	});
 	Picture(3.f, TEXT("Screen1-Start.png"));
+	Later(0.f, [this]
+	{
+		Tap(EKeys::Escape);
+	});
+	Later(0.2f, [this] { TestTrue(TEXT("Escape pauses"), Page() == EMenuPage::Paused && PlayedWorld()->IsPaused()); });
+	Picture(0.3f, TEXT("Menu4-Paused.png"));
+	Later(0.f, [this] { Tap(EKeys::Escape); });
+	Later(0.2f, [this] { TestTrue(TEXT("and again plays on"), Page() == EMenuPage::None && !PlayedWorld()->IsPaused()); });
 
 	const TSharedRef<TPair<double, int32>> Timer = MakeShared<TPair<double, int32>>(0.0, 0);
 	Later(0.f, [Timer] { *Timer = { FPlatformTime::Seconds(), int32(GFrameCounter) }; });

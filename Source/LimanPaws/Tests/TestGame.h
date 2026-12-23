@@ -82,6 +82,24 @@ struct FTestGame
 			Which, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
 	}
 
+	/** Moves the mouse, in pixels. */
+	void MoveMouse(const FVector2D& Pixels) const
+	{
+		for (const TPair<FKey, double>& Axis : { TPair<FKey, double>(EKeys::MouseX, Pixels.X), TPair<FKey, double>(EKeys::MouseY, Pixels.Y) })
+		{
+			Instance->GetFirstLocalPlayerController()->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(),
+				Axis.Key, float(Axis.Value), 1.f / 60.f, 1, FPlatformTime::Cycles64()));
+		}
+	}
+
+	/** Changes level if the game asked for it, as the engine does between frames. */
+	bool Travel() const
+	{
+		UWorld* Before = Instance->GetWorld();
+		GEngine->TickWorldTravel(*Instance->GetWorldContext(), 1.f);
+		return Instance->GetWorld() != Before;
+	}
+
 	/** Runs the level. EachFrame is called before every frame. */
 	void Run(float Seconds, TFunctionRef<void()> EachFrame = [] {}, float FramesPerSecond = 60.f) const
 	{
