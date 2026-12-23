@@ -23,7 +23,7 @@ namespace
 		Spots[2] = PlaceOn(Pose, Toes, FVector(Tip.X, Tip.Y, 0.f));
 	}
 
-	FHumanPoseInput AnyInput(FRandomStream& Random)
+	FHumanPoseInput AnyPerson(FRandomStream& Random)
 	{
 		FHumanPoseInput In;
 		In.Speed = Random.FRandRange(0.f, 150.f);
@@ -71,7 +71,7 @@ bool FHumanPoseWholeTest::RunTest(const FString& Parameters)
 	FString Where;
 	for (int32 Sample = 0; Sample < 1000; ++Sample)
 	{
-		const FHumanPose Pose = HumanPose::Compute(AnyInput(Random));
+		const FHumanPose Pose = HumanPose::Compute(AnyPerson(Random));
 		for (int32 Bone = 1; Bone < HumanBone::Count; ++Bone)
 		{
 			UTEST_FALSE("Every bone is somewhere", Pose.Bones[Bone].ContainsNaN());
