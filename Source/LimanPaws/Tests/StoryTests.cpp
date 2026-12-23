@@ -219,6 +219,7 @@ bool FBreakableTest::RunTest(const FString& Parameters)
 	Glass->SetActorScale3D(FVector(0.05f, 0.05f, 0.12f));
 	Glass->EventTag = FGameplayTag::RequestGameplayTag(TEXT("World.Event.Broken.Glass"));
 	Glass->SetUp();
+	TestTrue(TEXT("It can break"), Glass->GetPossibleEvent() == Glass->EventTag);
 	Game.Run(1.f);
 	TestTrue(TEXT("It stands on the table"), Broken == 0 && FVector::Dist(Glass->GetActorLocation(), Place) < 4.f);
 
@@ -229,6 +230,7 @@ bool FBreakableTest::RunTest(const FString& Parameters)
 	Body->AddImpulse(FVector(220.f, 0.f, 60.f), NAME_None, true);
 	Game.Run(1.5f);
 	TestTrue(TEXT("Off the edge, it breaks, once"), Broken == 1 && Glass->IsBroken() && Glass->IsBodyHidden());
+	TestFalse(TEXT("and cannot break again, so no mission points at it"), Glass->GetPossibleEvent().IsValid());
 	Game.Run(Glass->BackAfter + 10.f, [] {}, 10.f);
 	TestTrue(TEXT("Nobody sets out a new one under the cat's nose"), Glass->IsBroken());
 

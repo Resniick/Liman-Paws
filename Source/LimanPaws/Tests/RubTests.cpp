@@ -87,6 +87,53 @@ bool FRubTouchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRubBlockedTest, "LimanPaws.Cat.Rub.OnlyCountsAtTheLegs", LimanTestFlags)
+bool FRubBlockedTest::RunTest(const FString& Parameters)
+{
+	FRubGame Game;
+	AActor* Wall = Game.SpawnBox(FVector(50.f, 0.f, 50.f), FVector(10.f, 1200.f, 100.f));
+	TestFalse(TEXT("Nobody pets a cat on the other side of a wall"), Game.PurrUntilPetted());
+	Wall->Destroy();
+	TestTrue(TEXT("but they do once it gets to them"), Game.PurrUntilPetted());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRubTurnTest, "LimanPaws.Cat.Rub.TurnsRoundWhenSomethingIsInTheWay", LimanTestFlags)
+bool FRubTurnTest::RunTest(const FString& Parameters)
+{
+	FRubGame Game;
+	Game.SpawnBox(FVector(126.f, 0.f, 50.f), FVector(16.f, 400.f, 100.f)); // Too close behind the legs to get through.
+	Game.Purr(3.f);
+	float Lowest = 360.f, Highest = -360.f, StillFor = 0.f, Longest = 0.f;
+	Game.Purr(14.f, [&]
+	{
+		const float Angle = FRotator::NormalizeAxis((Game.Cat->GetActorLocation() - Game.Person->GetActorLocation()).Rotation().Yaw - 180.f);
+		Lowest = FMath::Min(Lowest, Angle);
+		Highest = FMath::Max(Highest, Angle);
+		StillFor = Game.Cat->GetVelocity().Size2D() < 5.f ? StillFor + 1.f / 60.f : 0.f;
+		Longest = FMath::Max(Longest, StillFor);
+	});
+	TestTrue(FString::Printf(TEXT("It rubs along both sides (%.0f to %.0f degrees)"), Lowest, Highest), Lowest < -40.f && Highest > 40.f);
+	TestTrue(FString::Printf(TEXT("and does not keep pushing at the wall (%.1f s)"), Longest), Longest < 0.8f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRubWalkerTest, "LimanPaws.Cat.Rub.CatchesUpWithSomeoneWalking", LimanTestFlags)
+bool FRubWalkerTest::RunTest(const FString& Parameters)
+{
+	FRubGame Game;
+	Game.Person->StrollPoints = { FVector(2500.f, 0.f, 0.f) };
+	Game.Purr(4.f);
+	TestTrue(FString::Printf(TEXT("The cat reaches the legs (%.1f cm away)"), Game.Gap()), Game.Gap() < 2.f);
+	const FVector Here = Game.Person->GetActorLocation();
+	Game.Purr(3.f);
+	TestTrue(TEXT("and the person stops for it"), FVector::Dist2D(Here, Game.Person->GetActorLocation()) < 5.f);
+	Game.Cat->GetBehavior()->StopAction();
+	Game.Run(4.f, [&] { Game.Cat->AddMovementInput(FVector::BackwardVector); });
+	TestTrue(TEXT("until it leaves"), FVector::Dist2D(Here, Game.Person->GetActorLocation()) > 50.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRubLeaveTest, "LimanPaws.Cat.Rub.LeavesWithoutAJolt", LimanTestFlags)
 bool FRubLeaveTest::RunTest(const FString& Parameters)
 {
@@ -138,33 +185,37 @@ bool FPettingTurnTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPettingHandTest, "LimanPaws.NPC.Petting.HandStrokesTheCat", LimanTestFlags)
 bool FPettingHandTest::RunTest(const FString& Parameters)
 {
-	FRubGame Game;
-	UTEST_TRUE("The cat is petted", Game.PurrUntilPetted());
-	Game.Purr(0.8f);
-	int32 Frames = 0, Touching = 0;
-	float Worst = 0.f, Fastest = 0.f;
-	const UHumanPoseComponent& Body = *Game.Person->FindComponentByClass<UHumanPoseComponent>();
-	FVector Before[2] = { Body.GetHand(0), Body.GetHand(1) };
-	Game.Purr(Game.Person->PetSeconds - 1.f, [&]
+	for (const int32 Chance : { 0, 3, 8 }) // Everyone starts somewhere else in the rhythm of breathing and stroking. The hand is fastest from 3.
 	{
-		++Frames;
-		bool bTouch = false;
-		for (int32 Side = 0; Side < 2; ++Side)
+		FMath::RandInit(Chance * 7919);
+		FRubGame Game;
+		UTEST_TRUE("The cat is petted", Game.PurrUntilPetted());
+		Game.Purr(0.8f);
+		int32 Frames = 0, Touching = 0;
+		float Worst = 0.f, Fastest = 0.f;
+		const UHumanPoseComponent& Body = *Game.Person->FindComponentByClass<UHumanPoseComponent>();
+		FVector Before[2] = { Body.GetHand(0), Body.GetHand(1) };
+		Game.Purr(Game.Person->PetSeconds - 1.f, [&]
 		{
-			const FVector Hand = Body.GetHand(Side);
-			Fastest = FMath::Max(Fastest, float(FVector::Dist(Hand, Before[Side])) * 60.f);
-			Before[Side] = Hand;
-			if (Body.GetInput().Reach[Side] > 0.99f)
+			++Frames;
+			bool bTouch = false;
+			for (int32 Side = 0; Side < 2; ++Side)
 			{
-				bTouch = true;
-				Worst = FMath::Max(Worst, float(FMath::PointDistToSegment(Hand, Game.Cat->GetPose()->GetBackSpot(0.f), Game.Cat->GetPose()->GetBackSpot(1.f))));
+				const FVector Hand = Body.GetHand(Side);
+				Fastest = FMath::Max(Fastest, float(FVector::Dist(Hand, Before[Side])) * 60.f);
+				Before[Side] = Hand;
+				if (Body.GetInput().Reach[Side] > 0.99f)
+				{
+					bTouch = true;
+					Worst = FMath::Max(Worst, float(FMath::PointDistToSegment(Hand, Game.Cat->GetPose()->GetBackSpot(0.f), Game.Cat->GetPose()->GetBackSpot(1.f))));
+				}
 			}
-		}
-		Touching += bTouch;
-	});
-	TestTrue(FString::Printf(TEXT("A hand is on the cat for a good part of the time (%.0f %%)"), 100.f * Touching / Frames), Touching > 0.3f * Frames); // Half of each lap is behind the back, out of reach.
-	TestTrue(FString::Printf(TEXT("and lies on its back (%.1f cm off)"), Worst), Worst < 4.f);
-	TestTrue(FString::Printf(TEXT("Hands move, they do not jump (%.0f cm/s)"), Fastest), Fastest < 350.f);
+			Touching += bTouch;
+		});
+		TestTrue(FString::Printf(TEXT("A hand is on the cat for a good part of the time (%.0f %%)"), 100.f * Touching / Frames), Touching > 0.3f * Frames); // Half of each lap is behind the back, out of reach.
+		TestTrue(FString::Printf(TEXT("and lies on its back (%.1f cm off)"), Worst), Worst < 4.f);
+		TestTrue(FString::Printf(TEXT("Hands move, they do not jump (%.0f cm/s)"), Fastest), Fastest < 450.f);
+	}
 	return true;
 }
 

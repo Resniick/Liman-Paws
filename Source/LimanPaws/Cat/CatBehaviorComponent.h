@@ -65,6 +65,9 @@ public:
 	/** Set by such a place while the cat is there. */
 	bool bComfortable = false;
 
+	/** The cat has reached the person it rubs against. Until then nobody feels it. */
+	bool bAtTarget = false;
+
 	/** Starts an action. Returns false if the cat can't do it right now. Purr and Groom go on until stopped. */
 	bool RequestAction(ECatAction Action);
 

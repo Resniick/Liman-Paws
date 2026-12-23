@@ -26,6 +26,7 @@ namespace
 
 	/** Between the cat's middle and a leg it rubs against, in cm: half its width, and what the pose leans over. */
 	constexpr float RubGap = UCatPoseComponent::Flank + 1.4f;
+	constexpr float TurnRoundAfter = 0.5f; // seconds
 
 	/** Camera turning speed for the gamepad stick, in degrees per second. */
 	constexpr float StickTurnSpeed = 170.f;
@@ -96,11 +97,10 @@ void ACatCharacter::Tick(float DeltaSeconds)
 		{
 			AllowClose(*Who);
 		}
-		RubAgainst(*Who);
+		RubAgainst(*Who, DeltaSeconds);
 		return;
 	}
 
-	GetCatMovement()->bAgainstLegs = false;
 	Pose->SetRubSide(0.f);
 	if (const AActor* Left = CloseTo.Get())
 	{
@@ -119,6 +119,7 @@ void ACatCharacter::Tick(float DeltaSeconds)
 void ACatCharacter::AllowClose(AActor& Who)
 {
 	CloseTo = &Who;
+	BlockedFor = 0.f;
 	GetCapsuleComponent()->IgnoreActorWhenMoving(&Who, true);
 	if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Who.GetRootComponent()))
 	{
@@ -144,13 +145,20 @@ void ACatCharacter::EndClose()
 	CloseTo = nullptr;
 }
 
-void ACatCharacter::RubAgainst(const AActor& Who)
+void ACatCharacter::RubAgainst(const AActor& Who, float DeltaSeconds)
 {
+	BlockedFor = GetVelocity().Size2D() < 5.f ? BlockedFor + DeltaSeconds : 0.f;
+	if (BlockedFor > TurnRoundAfter)
+	{
+		RubDirection = -RubDirection; // Something is in the way. Perhaps it is free on the other side.
+		BlockedFor = 0.f;
+	}
 	FVector Out;
 	const float TooFar = UCatInterestComponent::GapToLegs(Who, GetActorLocation(), Out) - RubGap;
 	const FVector Around = FVector(-Out.Y, Out.X, 0.f) * RubDirection;
 	AddMovementInput((Around - Out * FMath::Clamp(TooFar / 5.f, -1.5f, 3.f)).GetSafeNormal());
-	GetCatMovement()->bAgainstLegs = TooFar < 8.f;
+	GetCatMovement()->LegSpeed = Who.GetVelocity().Size2D();
+	Behavior->bAtTarget = TooFar < 8.f;
 	Pose->SetRubSide(RubDirection * FMath::Clamp(1.f - TooFar / 12.f, 0.f, 1.f));
 }
 

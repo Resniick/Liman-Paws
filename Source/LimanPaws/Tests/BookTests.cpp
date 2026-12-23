@@ -191,6 +191,12 @@ bool FMapPlacesTest::RunTest(const FString& Parameters)
 
 	Game.Start(Game.Pets);
 	TestEqual(TEXT("To be petted, go to whoever pets"), Marked(FMapPlace::EKind::Person), FString(TEXT("Kind")));
+	Kind->GetMoodTrust()->HandleCatEvent({ LimanTags::Cat_Action_Meow_Chirp, Game.Cat, nullptr, Kind->GetActorLocation(), 1.f });
+	Kind->GetMoodTrust()->HandleCatEvent({ LimanTags::Cat_Action_Purr, Game.Cat, Kind, Kind->GetActorLocation(), 100.f });
+	UTEST_TRUE("Someone pets the cat", Kind->IsPetting());
+	TestEqual(TEXT("but not back to someone who just did"), Marked(FMapPlace::EKind::Person), FString());
+	Game.Run(Kind->GetMoodTrust()->SecondsBetweenPets + 1.f, [] {}, 10.f);
+	TestEqual(TEXT("until they feel like it again"), Marked(FMapPlace::EKind::Person), FString(TEXT("Kind")));
 
 	const FGameplayTag BrokenGlass = BookTag(TEXT("World.Event.Broken.Glass"));
 	for (const FVector& At : { FVector(300.f, 300.f, 50.f), FVector(330.f, 320.f, 50.f), FVector(-300.f, 600.f, 50.f) })

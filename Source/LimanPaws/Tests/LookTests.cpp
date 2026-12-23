@@ -207,6 +207,32 @@ bool FPeoplePosesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** Everyone bending down to a cat, step by step, where one piece of clothing could come through another. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBendingLookTest, "LimanVisual.Bending", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FBendingLookTest::RunTest(const FString& Parameters)
+{
+	FStudio Studio;
+	const FIntPoint Size(330, 330);
+	TArray<TArray<FColor>> Pictures;
+	for (const TCHAR* Name : Townspeople)
+	{
+		UHumanPoseComponent* Body = AddPerson(Studio, Name);
+		UTEST_NOT_NULL("A person", Body);
+		for (const float Pet : { 0.f, 0.2f, 0.4f, 0.6f, 0.8f, 1.f })
+		{
+			FHumanPoseInput In;
+			In.Front = Body->Front;
+			In.Pet = Pet;
+			Body->Apply(HumanPose::Compute(In));
+			const float Hips = FMath::Lerp(88.f, 52.f, Pet);
+			Pictures.Add(LimanSnapshot::Take(Studio.World, FVector(330.f, -190.f, Hips), FVector(8.f, 0.f, Hips), Size, 17.f));
+		}
+		Body->GetOwner()->Destroy();
+	}
+	TestTrue(TEXT("Saved/Pictures/Bending.png"), LimanSnapshot::SaveSheet(TEXT("Bending"), Pictures, Size, 6));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFacesLookTest, "LimanVisual.Faces", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
 bool FFacesLookTest::RunTest(const FString& Parameters)
 {

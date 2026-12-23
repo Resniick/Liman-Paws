@@ -52,9 +52,11 @@ bool FHudHintTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Close enough: rub"), Hint() == Controls.Purr);
 
 	Game.Cat->GetBehavior()->RequestAction(ECatAction::Purr);
-	Game.Run(2.f);
+	Game.Run(1.f); // It gets to the legs.
+	const float Before = ReadHud(*Game.Cat).Affection;
+	Game.Run(1.f);
 	TestTrue(TEXT("No nagging while it is going well"), ReadHud(*Game.Cat).Hint.IsEmpty());
-	TestEqual(TEXT("The meter fills"), ReadHud(*Game.Cat).Affection, 0.5f, 0.03f);
+	TestEqual(TEXT("The meter fills, in four seconds"), ReadHud(*Game.Cat).Affection - Before, 0.25f, 0.03f);
 	Game.Cat->GetBehavior()->StopAction();
 
 	Person->GetMoodTrust()->HandleCatEvent({ LimanTags::Cat_Action_Meow_Yowl, Game.Cat, nullptr, Game.Cat->GetActorLocation(), 1.f });

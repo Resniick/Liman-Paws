@@ -47,6 +47,9 @@ public:
 	void AcceptTrinket(AActor* From);
 
 	bool WantsTrinket() const { return bGrumpy && !bWonOver; }
+
+	/** Petted the cat a moment ago, and will not again just yet. */
+	bool HasJustPetted() const { return UntilNextPet > 0.f; }
 	EHumanMood GetMood() const { return Mood; }
 	float GetAffection() const { return Affection; }
 

@@ -118,6 +118,7 @@ void UCatBehaviorComponent::StopAction()
 	AActor* StoppedTarget = Target.Get();
 	Current = ECatAction::None;
 	Target = nullptr;
+	bAtTarget = false;
 	StillFor = 0.f;
 	OnActionStopped.Broadcast(Stopped, StoppedTarget);
 }
@@ -154,7 +155,10 @@ void UCatBehaviorComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 			break;
 		}
 		OnPurr.Broadcast(LimanTags::Cat_Action_Purr, Person);
-		Announce(LimanTags::Cat_Action_Purr, Person, DeltaTime);
+		if (bAtTarget)
+		{
+			Announce(LimanTags::Cat_Action_Purr, Person, DeltaTime);
+		}
 		break;
 	}
 

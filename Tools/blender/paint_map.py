@@ -181,8 +181,13 @@ def paint_cat():
         cat = np.minimum(cat, row(lambda t: (side * (0.14 + 0.06 * t), 0.36 + 0.18 * t), lambda t: 0.10 * (1 - t) + 0.015))
     cat = np.minimum(cat, row(lambda t: (0.34 * np.sin(t * 3.0), -0.42 - 0.16 * t), lambda t: 0.07 - 0.015 * t))
     soft = 0.012
-    fur = mix(color("#fff3dc"), color("#e08a4a"), step(soft, -soft, np.minimum(round_shape(0.13, -0.2, 0.14, 0.17), round_shape(-0.14, 0.3, 0.12, 0.13))))
-    picture = mix(color("#1c3a4e"), fur, step(soft, -soft, cat))
+    # A brown tabby, like the one you play: bands across the back and tail, and lines between the ears.
+    bands = np.abs((y * 6.4 + 5 * x * x + 0.1) % 1 - 0.5) * 2 / 6.4 - 0.062
+    lines = np.where(y > 0.24, np.maximum(np.abs(np.abs(x) % 0.1 - 0.05) - 0.017, 0.3 - y), bands)
+    ridge = np.maximum(np.abs(x) - 0.035, np.abs(y + 0.16) - 0.26)
+    fur = mix(color("#b9946a"), color("#3a2a20"), step(soft, -soft, np.minimum(lines, ridge)))
+    picture = mix(color("#1c3a4e"), color("#fff3dc"), step(0.036 + soft, 0.036 - soft, cat))
+    picture = mix(picture, fur, step(soft, -soft, cat))
     picture = mix(picture, color("#fff3dc"), step(-0.075, -0.05, coin))
     picture = mix(picture, INK, step(-0.022, -0.006, coin))
     paint.save(os.path.join(TO, "MapCat.png"), np.concatenate((picture, step(0.014, -0.006, coin)[..., None]), -1)[::-1])

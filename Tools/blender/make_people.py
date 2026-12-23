@@ -313,10 +313,13 @@ def clothes(name, look, body, head):
         elif kind in ("vest", "apron", "buttons", "strap"):
             part.weights = from_below(part, [p for p in parts if p.kind in ("top", "vest")][-1])
             if kind == "apron":
-                low = step(100, 88, part.known["before"][:, 2])[:, None]
+                low = step(88, 74, part.known["before"][:, 2])[:, None]   # below the shirt
                 part.weights = part.weights * (1 - low) + hanging(part) * low
         else:
             part.weights = from_flesh(part, body)
+            if kind == "top":                                          # Over the hips it goes with what is under it, or thighs come through the hem.
+                low = (step(108, 99, part.points[:, 2]) * (1 - wear.on_arm(part.known["before"])))[:, None]
+                part.weights = part.weights * (1 - low) + from_below(part, [p for p in parts if p.kind in ("legs", "skirt")][-1]) * low
         parts.append(part)
     return parts
 

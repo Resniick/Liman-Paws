@@ -132,8 +132,12 @@ bool FCatPurrTest::RunTest(const FString& Parameters)
 
 	AActor* Person = Game.AddNoticeable(ECatInterest::Person, FVector(100.f, 0.f, 90.f));
 	TestTrue(TEXT("Someone in reach"), Behavior->RequestAction(ECatAction::Purr));
+	Game.Run(0.1f);
+	TestEqual(TEXT("Nobody feels it from a distance"), Purrs, 0);
+	Game.Run(1.5f);
+	Purrs = 0;
 	Game.Run(0.5f);
-	TestEqual(TEXT("Purring is announced every frame"), Purrs, 30);
+	TestEqual(TEXT("At the legs, purring is announced every frame"), Purrs, 30);
 	TestTrue(TEXT("The cat keeps at it"), Behavior->GetCurrentAction() == ECatAction::Purr && Behavior->GetTarget() == Person);
 
 	Person->SetActorLocation(FVector(1000.f, 0.f, 90.f));

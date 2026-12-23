@@ -6,15 +6,21 @@ A cozy game about a stray cat in a sunny harbor town on Turkey's Mediterranean c
 You move and behave like a real cat: stalking, purring, knocking tea glasses off tables. You also, for no good
 reason, own a hang glider.
 
-**Status: 0.1, the first playable version.** One harbor, six people, one mission: get petted ten times. Diving, the
-hang glider, other animals and four more missions come later; see the [roadmap](docs/roadmap.md).
+![A tabby cat on a sunny quay with fishing boats](docs/pictures/quay.jpg)
+
+| ![The town seen from the sea](docs/pictures/town.jpg) | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
+|---|---|---|
+
+**Status: 0.2.** One harbor, six people, and four missions from an old cat who wants a warm house before winter.
+Diving, the hang glider, other animals and larger missions come later; see the [roadmap](docs/roadmap.md).
 
 ## Playing it
 
 You need 64-bit Windows 10 or 11 and a graphics card that supports DirectX 12.
 
-1. Download `LimanPaws-0.1.0-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases).
-2. Right-click it, choose **Extract All**, and open the folder. Playing from inside the zip does not work.
+1. Download `LimanPaws-0.2.0-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases).
+2. Right-click it, choose **Extract All**, and open the folder. Playing from inside the zip does not work. Coming from
+   an earlier version? Use a new folder; your progress comes along.
 3. Start `LimanPaws.exe`.
 
 **Windows may warn you** with a blue box, "Windows protected your PC". It does so for programs from people who have not
@@ -42,7 +48,8 @@ cats, and he knows how to win the vote. A golden mark shows where he is when he 
 How to win someone over: meow once nearby, walk up while they are curious, and hold the rub button. If someone is
 annoyed, grooming nearby calms them again. Two people in the harbor are grumpy and want something shiny first.
 
-If it runs slowly, lower **Graphics quality** in the settings. Your progress is saved by itself, in
+The game measures your PC the first time and picks a graphics quality. If it runs slowly, lower **Graphics quality** in
+the settings. Your progress is saved by itself, in
 `%LOCALAPPDATA%\LimanPaws`. To remove the game, delete its folder and that one.
 
 ## Building it yourself
@@ -57,8 +64,8 @@ git clone https://github.com/Resniick/Liman-Paws.git
 ## How it is made
 
 - Unreal Engine 5.9, using only features built into the engine.
-- Every model, animation, material and sound effect is made for this project, in Unreal or by code in this
-  repository. There are no Marketplace or Fab assets and no third-party plugins.
+- Every model, animation, material and sound effect is made for this project, by code in this repository that runs in
+  Unreal or [Blender](https://www.blender.org). [How to rebuild them](docs/editor-tools.md). There are no Marketplace or Fab assets and no third-party plugins.
 - The three music tracks are AI-generated. See [AUDIO_CREDITS.md](AUDIO_CREDITS.md).
 
 ## License

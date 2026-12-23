@@ -59,7 +59,15 @@ void UPosedMeshComponent::SetPose(TConstArrayView<FName> Names, TConstArrayView<
 			Placed[Index] = Bone.Parent == INDEX_NONE ? Bone.Local : Bone.Local * Placed[Bone.Parent];
 		}
 	}
-	ApplyEditedComponentSpaceTransforms();
+	// The engine has one function for this, but only in the editor.
+	bNeedToFlipSpaceBaseBuffers = true;
+	bHasValidBoneTransform = false;
+	FlipEditableSpaceBases();
+	bHasValidBoneTransform = true;
+	InvalidateCachedBounds();
+	UpdateBounds();
+	MarkRenderTransformDirty();
+	MarkRenderDynamicDataDirty();
 }
 
 void UPosedMeshComponent::Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding)

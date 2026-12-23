@@ -45,7 +45,7 @@ public:
 	/** Stands where it is now, ready to be knocked over. */
 	void SetUp();
 
-	virtual FGameplayTag GetPossibleEvent() const override { return EventTag; }
+	virtual FGameplayTag GetPossibleEvent() const override { return bBroken ? FGameplayTag() : EventTag; }
 
 	virtual void BeginPlay() override;
 

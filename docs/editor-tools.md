@@ -80,6 +80,7 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
   from behind
 - `Tools/run-tests.ps1 -Filter LimanScreen.Rub -Game`: the cat against someone's legs, and being petted
 - `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
+- `Tools/run-tests.ps1 -Filter LimanVisual.Bending -Render`: everyone bending down, to see whether clothes come through each other
 - `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in twelve pictures
 - `Tools/run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo`: how fast the game is on every
   graphics quality, in five places. The log ends with what each part of a picture costs
@@ -96,6 +97,9 @@ How the cat moves is decided by code, not by animation files. `CatSteps` puts ea
 
 `Tools/find-private.ps1` looks through every file, assets included, for this computer's folders and user name. Unreal
 writes them into some imported files.
+
+When C++ has changed, also run `Tools/build.ps1 -Target LimanPaws -Configuration Shipping`. Tests run in the editor, where
+functions exist that the finished game does not have.
 
 ## Making a release
 

@@ -47,7 +47,7 @@ AHumanCharacter::AHumanCharacter()
 
 FGameplayTag AHumanCharacter::GetPossibleEvent() const
 {
-	return MoodTrust->WantsTrinket() ? FGameplayTag() : LimanTags::World_Event_Pet.GetTag();
+	return MoodTrust->WantsTrinket() || MoodTrust->HasJustPetted() ? FGameplayTag() : LimanTags::World_Event_Pet.GetTag();
 }
 
 void AHumanCharacter::BeginPlay()
@@ -67,7 +67,7 @@ void AHumanCharacter::Tick(float DeltaSeconds)
 	// Turns to a cat that comes near, but stands still once it is at the legs. Eyes and hands follow it from there.
 	const AActor* Cat = MoodTrust->GetCat();
 	const bool bAtTheLegs = Cat && FVector::Dist2D(Cat->GetActorLocation(), GetActorLocation()) < LimanPeople::AtTheLegs;
-	if (IsPetting() || Mood == EHumanMood::Curious || (Mood == EHumanMood::Charmed && bAtTheLegs))
+	if (IsPetting() || Mood == EHumanMood::Curious || ((Mood == EHumanMood::Charmed || Mood == EHumanMood::Neutral) && bAtTheLegs))
 	{
 		if (Cat && !IsPetting() && !bAtTheLegs)
 		{

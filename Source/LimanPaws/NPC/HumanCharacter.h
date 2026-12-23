@@ -44,7 +44,7 @@ public:
 	virtual FText GetPrompt() const override;
 	virtual void Interact(AActor* By) override;
 
-	/** Pets a cat, unless too grumpy. */
+	/** Pets a cat, unless too grumpy or just done. */
 	virtual FGameplayTag GetPossibleEvent() const override;
 	virtual FText GetPlaceName() const override { return DisplayName; }
 

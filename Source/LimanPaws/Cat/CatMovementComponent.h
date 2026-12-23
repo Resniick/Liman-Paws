@@ -42,8 +42,8 @@ public:
 	bool bWantsToSprint = false;
 	bool bWantsToStalk = false;
 
-	/** Rubbing against someone right now, not just on the way to them. */
-	bool bAgainstLegs = false;
+	/** How fast the person walks whose legs the cat wants to rub against, in cm/s. */
+	float LegSpeed = 0.f;
 
 	/** Sprinting right now, not just holding the button. */
 	bool IsSprinting() const;

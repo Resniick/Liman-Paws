@@ -44,7 +44,7 @@ private:
 	void Look(const FVector2D& Turn); // degrees
 
 	/** Follows the outline of someone's legs with one side against them. */
-	void RubAgainst(const AActor& Who);
+	void RubAgainst(const AActor& Who, float DeltaSeconds);
 
 	/** A person takes up more room than their legs do. While rubbing, the cat may come closer than that. */
 	void AllowClose(AActor& Who);
@@ -77,4 +77,5 @@ private:
 	/** Whose legs the cat may come close to. Until it has walked away again, also after rubbing. */
 	TWeakObjectPtr<AActor> CloseTo;
 	float RubDirection = 1.f; // 1 keeps them on the right, -1 on the left
+	float BlockedFor = 0.f;   // seconds of rubbing without getting anywhere
 };
