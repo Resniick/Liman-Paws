@@ -58,6 +58,11 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanScreen.CatClose -Game`: the cat close by, with painted fur and with real hairs, and
   what the hairs cost the graphics card
 
+## Before every commit
+
+`Tools/find-private.ps1` looks through every file, assets included, for this computer's folders and user name. Unreal
+writes them into some imported files.
+
 ## Making a release
 
 1. Set `ProjectVersion` in `Config/DefaultGame.ini`.

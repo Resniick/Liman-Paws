@@ -32,7 +32,7 @@ def bring(file, name, options=None, factory=None):
 
 
 def texture(name, normal=False):
-    made = bring(f"{name}.png", name)
+    made = bring(f"{name}.png", name, factory=unreal.TextureFactory())  # Unreal's other importer writes this computer's folders into the file.
     made.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if normal
                              else unreal.TextureCompressionSettings.TC_BC7)
     made.set_editor_property("srgb", not normal)
