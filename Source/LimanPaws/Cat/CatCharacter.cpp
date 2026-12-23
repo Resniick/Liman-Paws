@@ -1,0 +1,158 @@
+#include "Cat/CatCharacter.h"
+
+#include "Camera/CameraComponent.h"
+#include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatControls.h"
+#include "Cat/CatMovementComponent.h"
+#include "Cat/CatPoseComponent.h"
+#include "Cat/CatStaminaComponent.h"
+#include "Cat/CatVoiceComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/LocalPlayer.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputMappingContext.h"
+#include "Interaction/InteractionComponent.h"
+
+namespace
+{
+	constexpr float CapsuleRadius = 12.f;
+	constexpr float CapsuleHalfHeight = 14.f;
+
+	/** How far from the middle of a person the cat circles, in cm. */
+	constexpr float RubDistance = 42.f;
+
+	/** Camera turning speed for the gamepad stick, in degrees per second. */
+	constexpr float StickTurnSpeed = 170.f;
+	constexpr float MouseTurnSpeed = 1.8f;
+}
+
+ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCatMovementComponent>(CharacterMovementComponentName))
+{
+	PrimaryActorTick.bCanEverTick = true;
+	GetCapsuleComponent()->InitCapsuleSize(CapsuleRadius, CapsuleHalfHeight);
+	BaseEyeHeight = 10.f;
+	bUseControllerRotationYaw = false; // The cat turns towards where it walks, not where the camera looks.
+
+	Behavior = CreateDefaultSubobject<UCatBehaviorComponent>(TEXT("Behavior"));
+	Stamina = CreateDefaultSubobject<UCatStaminaComponent>(TEXT("Stamina"));
+	Voice = CreateDefaultSubobject<UCatVoiceComponent>(TEXT("Voice"));
+	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("Interaction"));
+
+	Pose = CreateDefaultSubobject<UCatPoseComponent>(TEXT("Pose"));
+	Pose->SetupAttachment(GetCapsuleComponent());
+	Pose->SetRelativeLocation(FVector(0.f, 0.f, -CapsuleHalfHeight));
+
+	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+	CameraArm->SetupAttachment(GetCapsuleComponent());
+	CameraArm->TargetArmLength = 210.f;
+	CameraArm->SocketOffset = FVector(0.f, 0.f, 35.f);
+	CameraArm->ProbeSize = 8.f;
+	CameraArm->bUsePawnControlRotation = true;
+	CameraArm->bEnableCameraLag = true;
+	CameraArm->CameraLagSpeed = 12.f;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(CameraArm);
+	Camera->SetFieldOfView(80.f);
+}
+
+UCatMovementComponent* ACatCharacter::GetCatMovement() const
+{
+	return CastChecked<UCatMovementComponent>(GetCharacterMovement());
+}
+
+void ACatCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (const AActor* Person = Behavior->GetTarget())
+	{
+		CircleLegs(*Person);
+	}
+}
+
+void ACatCharacter::CircleLegs(const AActor& Person)
+{
+	const FVector From = (GetActorLocation() - Person.GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, -GetActorForwardVector());
+	const FVector Around(-From.Y, From.X, 0.f);
+	const float TooFar = float(FVector::Dist2D(GetActorLocation(), Person.GetActorLocation())) - RubDistance;
+	AddMovementInput((Around - From * FMath::Clamp(TooFar / 15.f, -1.f, 2.f)).GetSafeNormal());
+}
+
+void ACatCharacter::PawnClientRestart()
+{
+	Super::PawnClientRestart();
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	if (UEnhancedInputLocalPlayerSubsystem* Input = Player ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()) : nullptr)
+	{
+		Input->ClearAllMappings();
+		Input->AddMappingContext(Controls->Mapping, 0);
+	}
+}
+
+void ACatCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	if (!Controls)
+	{
+		Controls = UCatControls::Create(this);
+	}
+
+	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
+	Input->BindAction(Controls->Move, ETriggerEvent::Triggered, this, &ACatCharacter::HandleMove);
+	Input->BindAction(Controls->Look, ETriggerEvent::Triggered, this, &ACatCharacter::HandleLook);
+	Input->BindAction(Controls->LookStick, ETriggerEvent::Triggered, this, &ACatCharacter::HandleLookStick);
+	Input->BindAction(Controls->Jump, ETriggerEvent::Started, this, &ACharacter::Jump);
+	Input->BindAction(Controls->Jump, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+
+	Input->BindActionValueLambda(Controls->Sprint, ETriggerEvent::Started, [this](const FInputActionValue&) { GetCatMovement()->bWantsToSprint = true; });
+	Input->BindActionValueLambda(Controls->Sprint, ETriggerEvent::Completed, [this](const FInputActionValue&) { GetCatMovement()->bWantsToSprint = false; });
+	Input->BindActionValueLambda(Controls->Stalk, ETriggerEvent::Started, [this](const FInputActionValue&) { GetCatMovement()->bWantsToStalk ^= true; });
+
+	Input->BindActionValueLambda(Controls->Meow, ETriggerEvent::Started, [this](const FInputActionValue&) { Behavior->RequestAction(ECatAction::Meow); });
+	Input->BindActionValueLambda(Controls->Swipe, ETriggerEvent::Started, [this](const FInputActionValue&) { Behavior->RequestAction(ECatAction::Swipe); });
+	Input->BindActionValueLambda(Controls->Interact, ETriggerEvent::Started, [this](const FInputActionValue&) { Interaction->Interact(); });
+
+	// Held: asked for every frame, so the cat starts as soon as it can.
+	for (const TPair<UInputAction*, ECatAction>& Held : { TPair<UInputAction*, ECatAction>(Controls->Purr, ECatAction::Purr), TPair<UInputAction*, ECatAction>(Controls->Groom, ECatAction::Groom) })
+	{
+		const ECatAction Action = Held.Value;
+		Input->BindActionValueLambda(Held.Key, ETriggerEvent::Triggered, [this, Action](const FInputActionValue&) { Behavior->RequestAction(Action); });
+		Input->BindActionValueLambda(Held.Key, ETriggerEvent::Completed, [this, Action](const FInputActionValue&)
+		{
+			if (Behavior->GetCurrentAction() == Action)
+			{
+				Behavior->StopAction();
+			}
+		});
+	}
+}
+
+void ACatCharacter::HandleMove(const FInputActionValue& Value)
+{
+	if (Behavior->GetTarget())
+	{
+		return; // Busy with someone's legs.
+	}
+	const FVector2D Push = Value.Get<FVector2D>();
+	const FRotator Facing(0.f, GetControlRotation().Yaw, 0.f);
+	AddMovementInput(Facing.Vector(), Push.Y);
+	AddMovementInput(FRotationMatrix(Facing).GetUnitAxis(EAxis::Y), Push.X);
+}
+
+void ACatCharacter::HandleLook(const FInputActionValue& Value)
+{
+	const FVector2D Turn = Value.Get<FVector2D>() * MouseTurnSpeed;
+	AddControllerYawInput(Turn.X);
+	AddControllerPitchInput(Turn.Y);
+}
+
+void ACatCharacter::HandleLookStick(const FInputActionValue& Value)
+{
+	const FVector2D Turn = Value.Get<FVector2D>() * StickTurnSpeed * GetWorld()->GetDeltaSeconds();
+	AddControllerYawInput(Turn.X);
+	AddControllerPitchInput(Turn.Y);
+}

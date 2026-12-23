@@ -1,0 +1,55 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "CatMovementComponent.generated.h"
+
+class UCatBehaviorComponent;
+class UCatStaminaComponent;
+
+/** How a cat walks, runs and jumps. */
+UCLASS()
+class LIMANPAWS_API UCatMovementComponent : public UCharacterMovementComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCatMovementComponent();
+
+	/** Speeds in cm/s. */
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float StalkSpeed = 120.f;
+
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float TrotSpeed = 300.f;
+
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float SprintSpeed = 650.f;
+
+	/** While circling a person's legs. */
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float RubSpeed = 90.f;
+
+	/** How high a standing jump reaches, in cm. */
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float JumpHeight = 120.f;
+
+	/** Set from the controls. */
+	bool bWantsToSprint = false;
+	bool bWantsToStalk = false;
+
+	/** Sprinting right now, not just holding the button. */
+	bool IsSprinting() const;
+	bool IsStalking() const { return bWantsToStalk && !IsSprinting(); }
+
+	virtual float GetMaxSpeed() const override;
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	UPROPERTY()
+	TObjectPtr<UCatStaminaComponent> Stamina;
+
+	UPROPERTY()
+	TObjectPtr<UCatBehaviorComponent> Behavior;
+};

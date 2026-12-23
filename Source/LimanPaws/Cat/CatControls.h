@@ -1,0 +1,32 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/Object.h"
+#include "CatControls.generated.h"
+
+class UInputAction;
+class UInputMappingContext;
+
+/** Every button in the game, for keyboard and mouse and for a gamepad. Built in code so it can be read in one place. */
+UCLASS()
+class LIMANPAWS_API UCatControls : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	static UCatControls* Create(UObject* Outer);
+
+	UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
+
+	UPROPERTY() TObjectPtr<UInputAction> Move;
+	UPROPERTY() TObjectPtr<UInputAction> Look;
+	UPROPERTY() TObjectPtr<UInputAction> LookStick;
+	UPROPERTY() TObjectPtr<UInputAction> Jump;
+	UPROPERTY() TObjectPtr<UInputAction> Sprint;
+	UPROPERTY() TObjectPtr<UInputAction> Stalk;
+	UPROPERTY() TObjectPtr<UInputAction> Meow;
+	UPROPERTY() TObjectPtr<UInputAction> Purr;
+	UPROPERTY() TObjectPtr<UInputAction> Interact;
+	UPROPERTY() TObjectPtr<UInputAction> Groom;
+	UPROPERTY() TObjectPtr<UInputAction> Swipe;
+};

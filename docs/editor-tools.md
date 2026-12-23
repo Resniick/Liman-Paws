@@ -19,3 +19,13 @@ Scripts are the first choice, because they can be reviewed and run again. Unreal
 result. It is experimental and never part of the game people download.
 
 The first run on a computer is slow while Unreal compiles its own shaders. Later runs reuse them.
+
+## Rebuilding assets
+
+Close the editor first, then run these in order. Each can be run again at any time.
+
+1. `Tools/import_music.py`: the three tracks and the tension bed
+2. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
+3. `Tools/make_placeholder_cat.py`: the cat's body and `BP_Cat`
+
+`Tools/run-tests.ps1 -Filter LimanVisual -Render` saves pictures of the results to `Saved/Pictures`.

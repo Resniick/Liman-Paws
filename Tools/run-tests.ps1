@@ -1,6 +1,8 @@
 # Runs the automated tests without opening a window.
 # Exits 1 if any test fails, or if no test ran at all.
-param([string]$Filter = 'LimanPaws', [switch]$ShowInfo)
+# -Render draws for real, for the picture checks: run-tests.ps1 -Filter LimanVisual -Render saves pictures to
+# Saved/Pictures. They are for looking at, so they are not part of the normal run.
+param([string]$Filter = 'LimanPaws', [switch]$ShowInfo, [switch]$Render)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $engine = & (Join-Path $PSScriptRoot 'find-engine.ps1')
@@ -18,7 +20,8 @@ $arguments = @(
     "-ReportExportPath=`"$report`"",
     "-abslog=`"$log`"",
     '-DisablePlugins=AllToolsets,ModelContextProtocol',
-    '-unattended', '-nullrhi', '-nosound', '-nosplash', '-nopause', '-NoLiveCoding'
+    $(if ($Render) { '-RenderOffscreen' } else { '-nullrhi' }),
+    '-unattended', '-nosound', '-nosplash', '-nopause', '-NoLiveCoding'
 )
 $editor = Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $process = Start-Process -FilePath $editor -ArgumentList $arguments -NoNewWindow -PassThru -Wait -RedirectStandardOutput (Join-Path $env:TEMP "liman-tests-$name.txt")

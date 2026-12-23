@@ -1,6 +1,8 @@
 """Helpers for building MetaSounds from a script. Used by the other scripts in this folder."""
 import unreal
 
+import liman_assets
+
 _LITERALS = unreal.MetasoundFrontendLiteralBlueprintAccess
 _OK = unreal.MetaSoundBuilderResult.SUCCEEDED
 
@@ -63,12 +65,9 @@ class Sound:
     def save(self, folder):
         editor = unreal.get_editor_subsystem(unreal.MetaSoundEditorSubsystem)
         path = f"{folder}/{self.name}"
-        if unreal.EditorAssetLibrary.does_asset_exist(path):
-            unreal.EditorAssetLibrary.delete_asset(path)
+        liman_assets.clear_for(path)
         asset = _checked(editor.build_to_asset(self.builder, "Liman Paws", self.name, folder), f"saving {self.name}")
-        if not unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False):
-            raise RuntimeError(f"Could not save {path}")
-        unreal.log(f"made {path}")
+        liman_assets.save(asset, path)
         return asset
 
     def _set(self, handle, value, what):

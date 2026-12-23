@@ -1,0 +1,54 @@
+#include "Cat/CatVoiceComponent.h"
+
+#include "Cat/CatBehaviorComponent.h"
+#include "Components/AudioComponent.h"
+#include "Core/LimanTags.h"
+#include "GameFramework/Actor.h"
+#include "Kismet/GameplayStatics.h"
+
+void UCatVoiceComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UCatBehaviorComponent* Behavior = GetOwner()->FindComponentByClass<UCatBehaviorComponent>())
+	{
+		Behavior->OnMeow.AddDynamic(this, &UCatVoiceComponent::HandleMeow);
+		Behavior->OnHiss.AddDynamic(this, &UCatVoiceComponent::HandleMeow);
+		Behavior->OnPurr.AddDynamic(this, &UCatVoiceComponent::HandlePurr);
+		Behavior->OnActionStopped.AddDynamic(this, &UCatVoiceComponent::HandleStopped);
+	}
+}
+
+void UCatVoiceComponent::HandleMeow(FGameplayTag Action, AActor* Target)
+{
+	Say(Action == LimanTags::Cat_Action_Meow_Hiss ? Hiss : Action == LimanTags::Cat_Action_Meow_Yowl ? Yowl : Chirp);
+}
+
+void UCatVoiceComponent::HandlePurr(FGameplayTag Action, AActor* Target)
+{
+	if (!PurrPlayer && Purr)
+	{
+		PurrPlayer = UGameplayStatics::CreateSound2D(this, Purr, 1.f, 1.f, 0.f, nullptr, false, /*bAutoDestroy*/ false);
+	}
+	// Announced every frame while purring, so only start it once.
+	if (PurrPlayer && (!PurrPlayer->IsPlaying() || PurrPlayer->GetPlayState() == EAudioComponentPlayState::FadingOut))
+	{
+		PurrPlayer->FadeIn(0.3f);
+	}
+}
+
+void UCatVoiceComponent::HandleStopped(FGameplayTag Action, AActor* Target)
+{
+	if (PurrPlayer && Action == LimanTags::Cat_Action_Purr)
+	{
+		PurrPlayer->FadeOut(0.5f, 0.f);
+	}
+}
+
+void UCatVoiceComponent::Say(USoundBase* Sound) const
+{
+	if (Sound)
+	{
+		// No two meows are quite the same.
+		UGameplayStatics::PlaySound2D(this, Sound, 1.f, FMath::FRandRange(0.94f, 1.08f));
+	}
+}

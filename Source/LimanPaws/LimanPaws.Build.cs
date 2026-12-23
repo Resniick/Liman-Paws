@@ -22,7 +22,10 @@ public class LimanPaws : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"AssetRegistry",
-			"EngineSettings"
+			"EngineSettings",
+			"RenderCore",
+			"Slate",
+			"SlateCore"
 		});
 	}
 }
