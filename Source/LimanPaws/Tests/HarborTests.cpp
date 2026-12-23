@@ -165,7 +165,7 @@ bool FWaterTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("having stayed near the surface (lowest %.0f)"), Lowest), Lowest > -160.f && Lowest < -90.f);
 	Game.Run(0.5f);
 	TestTrue(TEXT("It stands on dry land"), Game.Cat->GetCatMovement()->IsMovingOnGround());
-	TestEqual(TEXT("and can walk again"), Game.SpeedAfterRunning(0.5f), 300.f, 5.f);
+	TestEqual(TEXT("and can walk again"), Game.SpeedAfterRunning(0.5f), 100.f, 5.f);
 	TestEqual(TEXT("It keeps what it carried"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 2);
 	return true;
 }
@@ -264,7 +264,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	const FVector Before = Cat->GetActorLocation();
 	Game.Key(EKeys::W, true);
 	Game.Run(1.f);
-	TestEqual(TEXT("W walks at a trot"), float(Cat->GetVelocity().Size2D()), 300.f, 10.f);
+	TestEqual(TEXT("W walks"), float(Cat->GetVelocity().Size2D()), 100.f, 5.f);
 	Game.Key(EKeys::LeftShift, true);
 	Game.Run(0.7f);
 	TestTrue(TEXT("Shift sprints"), Cat->GetVelocity().Size2D() > 500.f);
@@ -290,20 +290,23 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	}
 
 	// The way up to the terrace and out on the pier, with the real cat rather than the grid.
-	const auto WalkFrom = [&](const FVector& From, float Yaw, float Seconds)
+	const auto WalkFrom = [&](const FVector& From, float Yaw, float Sprinting, float Walking)
 	{
 		Cat->TeleportTo(From, FRotator(0.f, Yaw, 0.f));
 		Player->SetControlRotation(FRotator(0.f, Yaw, 0.f));
 		Game.Key(EKeys::W, true);
-		Game.Run(Seconds);
+		Game.Key(EKeys::LeftShift, true);
+		Game.Run(Sprinting);
+		Game.Key(EKeys::LeftShift, false);
+		Game.Run(Walking);
 		Game.Key(EKeys::W, false);
 		Game.Run(0.5f);
 		return Cat->GetActorLocation() - FVector(0.f, 0.f, Cat->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	};
-	const FVector Terrace = WalkFrom(FVector(800.f, 1200.f, 30.f), 0.f, 4.5f);
+	const FVector Terrace = WalkFrom(FVector(800.f, 1200.f, 30.f), 0.f, 0.f, 12.f);
 	TestTrue(FString::Printf(TEXT("The cat walks up the stairs (ended at %s)"), *Terrace.ToString()), Terrace.X > 1850.f && FMath::Abs(Terrace.Z - 300.f) < 5.f);
-	const FVector PierEnd = WalkFrom(FVector(-1300.f, -1100.f, 30.f), 180.f, 10.f);
-	TestTrue(FString::Printf(TEXT("and out on the pier (ended at %s)"), *PierEnd.ToString()), PierEnd.X < -3500.f && FMath::Abs(PierEnd.Z) < 5.f);
+	const FVector PierEnd = WalkFrom(FVector(-1300.f, -1100.f, 30.f), 180.f, 2.5f, 6.f);
+	TestTrue(FString::Printf(TEXT("and runs out on the pier (ended at %s)"), *PierEnd.ToString()), PierEnd.X < -3500.f && FMath::Abs(PierEnd.Z) < 5.f);
 
 	int32 Meows = 0;
 	Game.CountEvents(LimanTags::Cat_Action_Meow, Meows);

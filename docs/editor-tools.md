@@ -27,8 +27,7 @@ Close the editor first, then run these in order. Each can be run again at any ti
 1. `Tools/import_music.py`: the three tracks and the tension bed
 2. `Tools/make_materials.py`: the shared materials
 3. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
-4. `Tools/make_placeholder_cat.py`: the cat's body and `BP_Cat`
-   - The new cat: `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`
+4. `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`: the cat, its fur and `BP_Cat`
 5. `Tools/make_people.py`: the townspeople, the trinket, `BP_Person` and `BP_Trinket`
 6. `Tools/make_world_sounds.py`: a splash, a find and a pet
 7. `Tools/make_harbor_kit.py`: houses, stalls, boats, trees and things to knock over
@@ -57,6 +56,11 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 
 - `Tools/run-tests.ps1 -Filter LimanScreen.CatClose -Game`: the cat close by, with painted fur and with real hairs, and
   what the hairs cost the graphics card
+- `Tools/run-tests.ps1 -Filter LimanScreen.CatMoves -Game`: the cat walking, prowling and sprinting, from the side and
+  from behind
+
+How the cat moves is decided by code, not by animation files. `CatSteps` puts each paw down and keeps it there,
+`CatPose` bends the body to suit, and `UPosedMeshComponent` shows it. The table of gaits is at the top of `CatPose.cpp`.
 
 ## Before every commit
 

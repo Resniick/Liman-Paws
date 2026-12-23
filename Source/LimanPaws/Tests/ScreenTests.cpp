@@ -8,6 +8,7 @@
 #include "Core/LimanPlayerController.h"
 #include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
+#include "Core/PosedMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -174,6 +175,66 @@ bool FCatCloseTest::RunTest(const FString& Parameters)
 	Later(0.f, [=] { Fur->SetVisibility(true); });
 	Both(TEXT("Hairs"));
 	Measure([this, Bare](double Time) { AddInfo(FString::Printf(TEXT("GPU %.2f ms without hairs, %.2f ms with"), *Bare, Time)); });
+	return true;
+}
+
+/** The cat walking, prowling and sprinting with real keys, seen from the side it passes and from behind as the player does. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatMovesTest, "LimanScreen.CatMoves", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FCatMovesTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	const TSharedRef<FTransform> Start = MakeShared<FTransform>();
+	const TSharedRef<ACameraActor*> Eye = MakeShared<ACameraActor*>(nullptr);
+	Later(2.f, [this, Start, Eye]
+	{
+		Tap(EKeys::Enter);
+		TestTrue(TEXT("New Game starts"), Page() == EMenuPage::None);
+		*Start = Player()->GetPawn()->GetActorTransform();
+		*Eye = PlayedWorld()->SpawnActor<ACameraActor>();
+		(*Eye)->GetCameraComponent()->SetFieldOfView(28.f);
+	});
+	const auto Run = [=, this](const TCHAR* Name, FKey Also, float Before, float Between)
+	{
+		for (const bool bSide : { true, false })
+		{
+			Later(0.6f, [=]
+			{
+				APawn* Cat = Player()->GetPawn();
+				Cat->SetActorLocationAndRotation(Start->GetLocation(), Start->GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+				Player()->SetControlRotation(Start->Rotator() + FRotator(-10.f, 0.f, 0.f));
+				(*Eye)->AttachToActor(Cat, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+				(*Eye)->SetActorRelativeLocation(FVector(30.f, 170.f, 14.f));
+				(*Eye)->SetActorRelativeRotation((FVector(-4.f, 0.f, 4.f) - FVector(30.f, 170.f, 14.f)).Rotation());
+				if (bSide) { Player()->SetViewTarget(*Eye); } else { Player()->SetViewTarget(Cat); }
+				if (Also.IsValid()) { Press(Also, true); }
+				Press(EKeys::W, true);
+			});
+			for (int32 Shot = 0; Shot < (bSide ? 4 : 2); ++Shot)
+			{
+				Later(Shot == 0 ? Before : Between, [=] { FScreenshotRequest::RequestScreenshot(FPaths::ProjectDir() / TEXT("Saved/Pictures") / FString::Printf(TEXT("Moves-%s-%s%d.png"), Name, bSide ? TEXT("side") : TEXT("behind"), Shot + 1), false, false); });
+			}
+			Later(0.1f, [=, this]
+			{
+				const APawn* Cat = Player()->GetPawn();
+				const UPosedMeshComponent* Body = Cat->FindComponentByClass<UPosedMeshComponent>();
+				FHitResult Object, Visible;
+				const FVector Paw = Body->GetBoneLocation(TEXT("toes_l"));
+				FCollisionQueryParams Query(NAME_None, false, Cat);
+				PlayedWorld()->LineTraceSingleByObjectType(Object, Paw + FVector(0, 0, 20), Paw - FVector(0, 0, 40), FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+				Query.bTraceComplex = true;
+				PlayedWorld()->LineTraceSingleByChannel(Visible, Paw + FVector(0, 0, 20), Paw - FVector(0, 0, 40), ECC_Visibility, Query);
+				AddInfo(FString::Printf(TEXT("%s: %.0f cm/s. Heights: capsule bottom %.1f, body %.1f, paw %.1f, ground to walk on %.1f, ground as drawn %.1f (%s)"), Name, Cat->GetVelocity().Size2D(),
+					Cat->GetActorLocation().Z - Cat->GetSimpleCollisionHalfHeight(), Body->GetComponentLocation().Z, Paw.Z, Object.ImpactPoint.Z, Visible.ImpactPoint.Z, *GetNameSafe(Visible.GetActor())));
+				Press(EKeys::W, false);
+				if (Also.IsValid()) { Press(Also, false); }
+				if (Also == EKeys::LeftControl) { Press(Also, true); Press(Also, false); } // Prowling stays on until the key is pressed again.
+			});
+		}
+	};
+	Run(TEXT("Walk"), FKey(), 1.5f, 0.12f);
+	Run(TEXT("Prowl"), EKeys::LeftControl, 1.5f, 0.2f);
+	Run(TEXT("Sprint"), EKeys::LeftShift, 0.9f, 0.1f);
 	return true;
 }
 

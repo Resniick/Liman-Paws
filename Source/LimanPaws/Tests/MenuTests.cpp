@@ -335,7 +335,7 @@ bool FTitleFlowTest::RunTest(const FString& Parameters)
 	const FVector Start = Player()->GetPawn()->GetActorLocation();
 	Game.Key(EKeys::W, true);
 	Game.Run(1.f);
-	TestTrue(TEXT("The cat walks"), FVector::Dist2D(Start, Player()->GetPawn()->GetActorLocation()) > 100.f);
+	TestTrue(TEXT("The cat walks"), FVector::Dist2D(Start, Player()->GetPawn()->GetActorLocation()) > 80.f);
 
 	// Pause, with a key still held down.
 	Game.Key(EKeys::Escape, true);

@@ -16,7 +16,7 @@ public:
 
 	/** Per second. */
 	UPROPERTY(EditAnywhere, Category = "Stamina")
-	float SprintCost = 15.f;
+	float SprintCost = 6.f;
 
 	/** Per second. */
 	UPROPERTY(EditAnywhere, Category = "Stamina")

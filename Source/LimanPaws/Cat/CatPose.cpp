@@ -1,131 +1,394 @@
 #include "Cat/CatPose.h"
 
-#include "Core/Limb.h"
+using namespace CatBone;
+
+// All sizes in cm, angles in degrees. Pitch raises the nose, yaw turns right, roll lowers the right side.
 
 namespace
 {
-	// All sizes in cm, angles in degrees. The body pivots at the middle of the spine.
-	constexpr float StandingHeight = 20.f;
-	constexpr float CrouchingHeight = 14.f;
-	constexpr float LoafingHeight = 5.6f;
-	constexpr float TailSegment = 6.f;
+	const FCatBoneRest RestBones[] = {
+#define LIMAN_BONE(Name, Parent, X, Y, Z, EndX, EndY, EndZ) { TEXT(#Name), Parent, FVector(X, Y, Z), FVector(EndX, EndY, EndZ) },
+#include "Cat/CatSkeleton.inl"
+#undef LIMAN_BONE
+	};
 
-	const FVector LegJoint[4] = { { 10.f, -4.2f, -2.f }, { 10.f, 4.2f, -2.f }, { -12.f, -4.2f, -1.f }, { -12.f, 4.2f, -1.f } };
+	/** One leg, from the bone that hangs in the shoulder or hip to the toes. */
+	struct FLeg
+	{
+		int32 Upper, Lower, Foot, Toes;
+		float Bend;   // which way the elbow or knee points: backwards or forwards
+		float Follow; // how much the foot leans with the leg
 
-	/** When each leg starts its step, as a share of the cycle: front left, front right, back left, back right. */
-	constexpr float WalkBeat[4] = { 0.25f, 0.75f, 0.f, 0.5f };
-	constexpr float TrotBeat[4] = { 0.5f, 1.f, 0.f, 0.5f };
-	constexpr float GallopBeat[4] = { 0.5f, 0.6f, 0.f, 0.1f };
+		/** From shoulder or hip to the ball of the foot when stretched. */
+		float Length() const
+		{
+			return FVector::Dist(RestBones[Upper].Joint, RestBones[Lower].Joint) + FVector::Dist(RestBones[Lower].Joint, RestBones[Foot].Joint) + FVector::Dist(RestBones[Foot].Joint, RestBones[Toes].Joint);
+		}
+	};
+	const FLeg Legs[4] = {
+		{ upperarm_l, forearm_l, hand_l, fingers_l, -1.f, 0.9f }, { upperarm_r, forearm_r, hand_r, fingers_r, -1.f, 0.9f },
+		{ thigh_l, shin_l, foot_l, toes_l, 1.f, 1.1f }, { thigh_r, shin_r, foot_r, toes_r, 1.f, 1.1f }
+	};
+
+	struct FGaitRow { float Speed; float Values[12]; };
+	const FGaitRow GaitTable[] = {
+		// Speed   strides down   lands: FL    FR     BL    BR     lift  width front, back  walk trot gallop
+		{ 0.f,   { 0.6f,  0.76f,        0.25f, 0.75f, 0.f,  0.5f,  2.0f, 2.8f, 3.2f,        0.f, 0.f, 0.f } },
+		{ 30.f,  { 1.2f,  0.74f,        0.25f, 0.75f, 0.f,  0.5f,  2.2f, 1.7f, 2.0f,        1.f, 0.f, 0.f } },
+		{ 60.f,  { 1.85f, 0.68f,        0.25f, 0.75f, 0.f,  0.5f,  2.4f, 1.3f, 1.5f,        1.f, 0.f, 0.f } },
+		{ 100.f, { 2.5f,  0.575f,       0.25f, 0.75f, 0.f,  0.5f,  2.6f, 1.1f, 1.3f,        1.f, 0.f, 0.f } },
+		{ 150.f, { 2.9f,  0.47f,        0.3f,  0.8f,  0.f,  0.5f,  2.8f, 1.5f, 1.7f,        0.7f, 0.3f, 0.f } },
+		{ 220.f, { 3.3f,  0.37f,        0.5f,  1.0f,  0.f,  0.5f,  3.2f, 2.1f, 2.3f,        0.f, 1.f, 0.f } },
+		{ 300.f, { 3.6f,  0.3f,         0.5f,  1.0f,  0.f,  0.5f,  3.4f, 2.1f, 2.3f,        0.f, 1.f, 0.f } },
+		{ 420.f, { 3.8f,  0.23f,        0.5f,  1.0f,  0.f,  0.5f,  4.0f, 2.2f, 2.4f,        0.f, 1.f, 0.f } },
+		{ 560.f, { 4.0f,  0.18f,        0.46f, 0.56f, 0.f,  0.1f,  5.0f, 2.2f, 2.8f,        0.f, 0.f, 1.f } },
+		{ 750.f, { 4.2f,  0.142f,       0.46f, 0.55f, 0.f,  0.09f, 5.6f, 2.2f, 2.8f,        0.f, 0.f, 1.f } }
+	};
+
+	/** A wave that is highest at a moment of the cycle. */
+	float Crest(float Stride, float Moment, float PerCycle = 1.f)
+	{
+		return FMath::Cos((Stride - Moment) * PerCycle * UE_TWO_PI);
+	}
 
 	float Wave(float Radians) { return FMath::Sin(Radians); }
+	FQuat Turn(float Pitch, float Yaw = 0.f, float Roll = 0.f) { return FRotator(Pitch, Yaw, Roll).Quaternion(); }
+
+	/** A direction with one end lifted so that a bone starting at Height ends no lower than Floor. */
+	FVector AboveFloor(const FVector& Direction, float Height, float Length, float Floor)
+	{
+		const float Lowest = FMath::Clamp((Floor - Height) / Length, -1.f, 0.98f);
+		if (Direction.Z >= Lowest)
+		{
+			return Direction;
+		}
+		const FVector Flat = FVector(Direction.X, Direction.Y, 0.f).GetSafeNormal(UE_SMALL_NUMBER, FVector::BackwardVector);
+		return Flat * FMath::Sqrt(1.f - Lowest * Lowest) + FVector(0.f, 0.f, Lowest);
+	}
+
+	/** Follows how a skeleton hangs together while bones are placed one by one. */
+	struct FBody
+	{
+		FCatPose Pose;
+
+		void Place(int32 Bone, const FVector& Joint, const FQuat& Turned) { Pose.Bones[Bone] = FTransform(Turned, Joint); }
+
+		/** Where a spot of the modelled cat goes when it moves along with a bone. */
+		FVector Carry(int32 Bone, const FVector& Spot) const { return Pose.Bones[Bone].TransformPosition(Spot - RestBones[Bone].Joint); }
+
+		void Hang(int32 Bone, int32 From, const FQuat& Turned) { Place(Bone, Carry(From, RestBones[Bone].Joint), Turned); }
+		FQuat Turned(int32 Bone) const { return Pose.Bones[Bone].GetRotation(); }
+
+		/** Lowers a paw that is lifted so high that the knee would come up beside the back. */
+		void KeepKneeDown(const FLeg& Leg, FVector& Ball, const FVector& Foot, const FQuat& Toes, float Floor, float Below, float Share)
+		{
+			const auto KneeIsHigh = [&](float Lower)
+			{
+				Reach(Leg, Ball - FVector(0.f, 0.f, Lower), Foot, Toes, Floor);
+				return Pose.Bones[Leg.Lower].GetLocation().Z > Pose.Bones[Leg.Upper].GetLocation().Z - Below;
+			};
+			if (Share <= 0.f || !KneeIsHigh(0.f))
+			{
+				return;
+			}
+			float Little = 0.f, Enough = 9.f;
+			for (int32 Try = 0; Try < 10; ++Try)
+			{
+				const float Half = (Little + Enough) / 2.f;
+				(KneeIsHigh(Half) ? Little : Enough) = Half;
+			}
+			Ball.Z -= Enough * Share;
+		}
+
+		/** Bends a leg so the ball of the foot reaches a spot. Foot is the direction from wrist or heel to the ball. */
+		void Reach(const FLeg& Leg, const FVector& Ball, const FVector& Wanted, const FQuat& Toes, float Floor)
+		{
+			const FVector Joint = Pose.Bones[Leg.Upper].GetLocation();
+			const FVector& R0 = RestBones[Leg.Upper].Joint;
+			const FVector& R1 = RestBones[Leg.Lower].Joint;
+			const FVector& R2 = RestBones[Leg.Foot].Joint;
+			const FVector& R3 = RestBones[Leg.Toes].Joint;
+			const float Upper = FVector::Dist(R0, R1), Lower = FVector::Dist(R1, R2), Last = FVector::Dist(R2, R3);
+			const float Longest = Upper + Lower - 0.03f, Shortest = FMath::Abs(Upper - Lower) + 1.f;
+
+			// A foot that cannot reach otherwise straightens out towards the ball first.
+			const FVector Straight = (Ball - Joint).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
+			FVector Foot = Wanted;
+			for (const float Share : { 0.f, 0.25f, 0.5f, 0.75f, 1.f })
+			{
+				Foot = FMath::Lerp(Wanted, Straight, Share).GetSafeNormal(UE_SMALL_NUMBER, Straight);
+				if (FVector::Dist(Joint, Ball - Foot * Last) <= Longest)
+				{
+					break;
+				}
+			}
+			FVector Ankle = Ball - Foot * Last;
+			Ankle.Z = FMath::Max(Ankle.Z, Floor + 0.9f);
+			const FVector Line = (Ankle - Joint).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
+			const float Length = FMath::Clamp(float(FVector::Dist(Ankle, Joint)), Shortest, Longest);
+			Ankle = Joint + Line * Length;
+			if ((Ball - Ankle).SizeSquared() > UE_KINDA_SMALL_NUMBER)
+			{
+				Foot = (Ball - Ankle).GetSafeNormal();
+			}
+			Foot = AboveFloor(Foot, Ankle.Z, Last, Floor + 0.6f);
+
+			const float Side = FMath::Sign(R0.Y);
+			const float Near = (Upper * Upper - Lower * Lower + Length * Length) / (2.f * Length);
+			const float Out = FMath::Sqrt(FMath::Max(Upper * Upper - Near * Near, 0.f));
+			FVector Middle;
+			for (const float Up : { 0.f, 0.8f, 2.5f, 20.f }) // An elbow that would dig into the ground points up instead.
+			{
+				const FVector Bend = FVector::VectorPlaneProject(FVector(Leg.Bend, 0.12f * Side, Up), Line).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+				Middle = Joint + Line * Near + Bend * Out;
+				if (Middle.Z >= Floor + 0.9f)
+				{
+					break;
+				}
+			}
+			const auto Sideways = [](const FVector& A, const FVector& B, const FVector& C)
+			{
+				const FVector Normal = FVector::CrossProduct(B - A, C - A).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+				return Normal.Y < 0.f ? -Normal : Normal;
+			};
+			const FVector RestSide = Sideways(R0, R1, R2), NewSide = Sideways(Joint, Middle, Ankle);
+			const auto Aim = [&](const FVector& RestAlong, const FVector& Along)
+			{
+				return FRotationMatrix::MakeFromXY(Along, NewSide).ToQuat() * FRotationMatrix::MakeFromXY(RestAlong, RestSide).ToQuat().Inverse();
+			};
+			Place(Leg.Upper, Joint, Aim(R1 - R0, Middle - Joint));
+			Place(Leg.Lower, Middle, Aim(R2 - R1, Ankle - Middle));
+			Place(Leg.Foot, Ankle, Aim(R3 - R2, Foot));
+			Place(Leg.Toes, Ankle + Foot * Last, Toes);
+		}
+	};
 }
 
-float CatPose::StridesPerSecond(float Speed)
+const FCatBoneRest& CatPose::Rest(int32 Bone)
 {
-	static const FVector2f Table[] = { { 0.f, 0.f }, { 30.f, 1.f }, { 120.f, 2.2f }, { 300.f, 3.2f }, { 650.f, 4.f } };
-	for (int32 Index = 1; Index < UE_ARRAY_COUNT(Table); ++Index)
+	return RestBones[Bone];
+}
+
+TConstArrayView<FName> CatPose::Names()
+{
+	static const TArray<FName> All = []
 	{
-		if (Speed <= Table[Index].X)
-		{
-			return FMath::GetMappedRangeValueClamped(
-				FVector2f(Table[Index - 1].X, Table[Index].X), FVector2f(Table[Index - 1].Y, Table[Index].Y), Speed);
-		}
+		TArray<FName> Made;
+		for (const FCatBoneRest& Bone : RestBones) { Made.Add(Bone.Name); }
+		return Made;
+	}();
+	return All;
+}
+
+FVector CatPose::StandingPaw(int32 Paw)
+{
+	const FVector& Ball = RestBones[Legs[Paw].Toes].Joint;
+	return FVector(Ball.X, Ball.Y * 0.85f, 0.f);
+}
+
+FCatPoseInput::FCatPoseInput()
+{
+	for (int32 Paw = 0; Paw < 4; ++Paw)
+	{
+		Paws[Paw] = CatPose::StandingPaw(Paw);
 	}
-	return Table[UE_ARRAY_COUNT(Table) - 1].Y;
+}
+
+FCatGait CatPose::GaitAt(float Speed)
+{
+	int32 Row = 1;
+	while (Row < UE_ARRAY_COUNT(GaitTable) - 1 && Speed > GaitTable[Row].Speed)
+	{
+		++Row;
+	}
+	const FGaitRow& A = GaitTable[Row - 1];
+	const FGaitRow& B = GaitTable[Row];
+	const float Share = FMath::Clamp((Speed - A.Speed) / (B.Speed - A.Speed), 0.f, 1.f);
+	float V[12];
+	for (int32 Index = 0; Index < 12; ++Index)
+	{
+		V[Index] = FMath::Lerp(A.Values[Index], B.Values[Index], Share);
+	}
+	return { V[0], V[1], { V[2], V[3], V[4], V[5] }, V[6], { V[7], V[8] }, V[9], V[10], V[11] };
 }
 
 FCatPose CatPose::Compute(const FCatPoseInput& In)
 {
-	FCatPose Pose;
-	const float Gallop = FMath::SmoothStep(350.f, 600.f, In.Speed);
-	const float Trot = FMath::SmoothStep(130.f, 250.f, In.Speed);
-	const float Moving = FMath::Clamp(In.Speed / 60.f, 0.f, 1.f);
-	const float Cycle = In.Stride * UE_TWO_PI;
+	FBody Body;
+	const FCatGait Gait = GaitAt(In.Speed);
+	const float Ground = 1.f - In.Air;
+	const float Still = FMath::Max(In.Loaf, In.Groom);
+	const float Walk = Gait.Walk * Ground * (1.f - Still), Trot = Gait.Trot * Ground * (1.f - Still), Gallop = Gait.Gallop * Ground * (1.f - Still);
+	const float S = In.Stride;
+	const float Rise = FMath::Clamp(In.VerticalSpeed / 550.f, -1.f, 1.f) * In.Air;
+	const float Bend = FMath::Clamp(In.TurnRate / 300.f, -1.f, 1.f) * 20.f * (1.f - Still);
+	const float Breath = Wave(In.Time * 1.9f);
 
-	// Body: height, bounce, and the flex of the spine.
-	float Height = FMath::Lerp(StandingHeight, CrouchingHeight, In.Crouch);
-	Height = FMath::Lerp(Height, StandingHeight - 3.f, In.Groom);
-	Height = FMath::Lerp(Height, LoafingHeight, In.Loaf);
-	Height += Wave(Cycle * 2.f) * 0.7f * Moving * (1.f - In.Loaf);
-	Height += Wave(In.Time * 1.8f) * 0.2f; // breathing
+	// The middle of the back: height, sway and tilt.
+	float Lift = FMath::Lerp(0.f, -5.2f, In.Crouch);
+	Lift -= In.Squash * 4.f * (1.f - In.Crouch * 0.6f);
+	Lift -= 1.1f * Walk + 1.3f * Trot + 1.7f * Gallop;
+	Lift = FMath::Lerp(Lift, -8.6f, In.Groom);
+	Lift = FMath::Lerp(Lift, -10.2f, In.Loaf);
+	Lift += Walk * 0.35f * Crest(S, 0.05f, 2.f) + Trot * -0.9f * Crest(S, 0.16f, 2.f) + Gallop * 1.5f * Crest(S, 0.345f, 2.f);
+	float Pitch = Walk * 1.3f * Crest(S, 0.05f, 2.f) + Gallop * 5.f * Crest(S, 0.3f) + Rise * 26.f;
+	Pitch = FMath::Lerp(Pitch, 28.f, In.Groom * (1.f - In.Loaf));
+	const float Lean = In.Purr * In.RubSide;
+	const float Sway = -Walk * 0.9f * Crest(S, 0.3f) + Lean * 1.6f;
+	const FQuat Middle = Turn(Pitch, 0.f, Lean * 9.f + FMath::Clamp(In.TurnRate / 300.f, -1.f, 1.f) * 7.f * (Trot + Gallop));
 
-	const float Rise = FMath::Clamp(In.VerticalSpeed / 570.f, -1.f, 1.f);
-	const float BodyPitch = Rise * 22.f * In.Air + 20.f * In.Groom * (1.f - In.Loaf);
-	const float Arch = Gallop * Wave(Cycle) * 16.f * (1.f - In.Air);
-	const float Bend = FMath::Clamp(In.TurnRate / 400.f, -1.f, 1.f) * 16.f;
+	// The spine: arched when the paws gather under the cat, hollow when they stretch out.
+	float Arch = Gallop * (28.f * Crest(S, 0.845f) + 6.f) + In.Squash * 10.f + In.Purr * 5.f * (1.f - Still) - Rise * 10.f - In.Crouch * 4.f;
+	Arch += In.Groom * 24.f * (1.f - In.Loaf) + In.Loaf * 6.f;
+	const float ChestYaw = Bend * 0.6f + Walk * 5.f * Crest(S, 0.25f);
+	const float ChestRoll = Walk * 3.5f * Crest(S, 0.55f);
+	const float HipYaw = -Bend * 0.6f + Walk * 7.f * Crest(S, 0.f);
+	const float HipRoll = Walk * 5.5f * Crest(S, 0.3f) + Trot * 1.5f * Crest(S, 0.16f);
 
-	const FTransform Body(FRotator(BodyPitch, 0.f, 0.f), FVector(0.f, 0.f, Height));
-	const FTransform Front = FTransform(FRotator(-Arch, Bend, 0.f)) * Body;
-	const FTransform Back = FTransform(FRotator(Arch, -Bend, 0.f)) * Body;
-	Pose.Parts[CatPart::Front] = Front;
-	Pose.Parts[CatPart::Back] = Back;
+	const FVector& Pivot = RestBones[spine2].Joint;
+	Body.Place(root, FVector::ZeroVector, FQuat::Identity);
+	Body.Place(spine2, Pivot + FVector(0.f, Sway, Lift), Middle * Turn(-Arch * 0.2f, ChestYaw * 0.35f, ChestRoll * 0.35f));
+	Body.Hang(chest, spine2, Middle * Turn(-Arch * 0.62f + Breath * 0.5f, ChestYaw, ChestRoll));
+	const FQuat Loins = Middle * Turn(Arch * 0.35f, HipYaw * 0.4f, HipRoll * 0.4f);
+	const FVector LoinsAt = Body.Pose.Bones[spine2].GetLocation() - Loins.RotateVector(Pivot - RestBones[spine1].Joint);
+	Body.Place(spine1, LoinsAt, Loins);
+	Body.Place(pelvis, LoinsAt, Middle * Turn(Arch * 0.95f, HipYaw, HipRoll));
 
-	// Head: stays level while the body moves, looks into turns.
-	FRotator Head(-BodyPitch * 0.7f + Arch * 0.8f, Bend, 0.f);
-	Head += FRotator(-5.f, 0.f, 12.f * Wave(In.Time * 2.2f)) * In.Purr;
-	Head += FRotator(-30.f + 8.f * Wave(In.Time * 9.f), 18.f, 0.f) * In.Groom;
-	Pose.Parts[CatPart::Head] = FTransform(Head, FVector(13.f, 0.f, 4.f)) * Front;
+	// Neck and head: carried low while prowling and running, and steady while the body works.
+	float Carry = -9.f * Walk - 12.f * Trot - 30.f * Gallop + 3.f * Breath * 0.3f;
+	Carry = FMath::Lerp(Carry, -40.f, In.Crouch * (1.f - Still));
+	Carry = FMath::Lerp(Carry, -14.f, In.Squash);
+	Carry += -14.f * In.Groom * (1.f - In.Loaf) - 4.f * In.Loaf + 8.f * In.Purr * (1.f - Still);
+	const FQuat Level = FQuat::Slerp(Body.Turned(chest), Turn(0.f, Bend * 0.9f), 0.65f);
+	const FRotator Glance(4.f * Wave(In.Time * 0.37f), 9.f * Wave(In.Time * 0.53f) * Wave(In.Time * 0.21f), 0.f); // looks around a little
+	FQuat Face = Turn(Rise * 8.f, Bend * 1.5f) * (In.Look + Glance * (1.f - FMath::Max3(Gallop, In.Crouch, In.Groom))).Quaternion();
+	Face *= Turn(Walk * 1.6f * Crest(S, 0.1f, 2.f) - 3.f * In.Crouch, 0.f, 0.f);
+	Face *= Turn(-7.f * In.Purr, Lean * 16.f, Lean * 24.f + In.Purr * 5.f * Wave(In.Time * 1.6f));
+	Face = FQuat::Slerp(Face, Turn(-42.f + 7.f * Wave(In.Time * 7.f), 14.f, 12.f), In.Groom * (1.f - In.Loaf));
+	Body.Hang(neck1, chest, Level * Turn(Carry));
+	Body.Hang(neck2, neck1, FQuat::Slerp(Level * Turn(Carry * 0.8f), Face, 0.4f));
+	Body.Hang(head, neck2, Face);
+	Body.Hang(jaw, head, Face * Turn(-6.f * In.Groom * (0.5f + 0.5f * Wave(In.Time * 7.f))));
+	for (const int32 Ear : { ear_l, ear_r })
+	{
+		const float Side = FMath::Sign(RestBones[Ear].Joint.Y);
+		const float Flick = FMath::Pow(FMath::Max(Wave(In.Time * 0.9f + Side * 1.7f), 0.f), 60.f) * Wave(In.Time * 38.f);
+		Body.Hang(Ear, head, Face * Turn(26.f * Gallop + 12.f * In.Crouch + 5.f * In.Purr + 14.f * Flick, 0.f, Side * (10.f * In.Crouch + 8.f * In.Purr)));
+	}
 
 	// Legs.
-	const float OnGround = FMath::Lerp(FMath::Lerp(0.65f, 0.5f, Trot), 0.35f, Gallop); // share of the cycle a paw is down
-	const float Rate = StridesPerSecond(In.Speed);
-	const float Reach = Rate > 0.f ? FMath::Min(In.Speed * OnGround / (2.f * Rate), 9.f + 3.f * Gallop) : 0.f;
-	const float Lift = (3.5f + 3.f * Gallop) * Moving;
-
-	for (int32 Leg = 0; Leg < 4; ++Leg)
+	for (int32 Index = 0; Index < 4; ++Index)
 	{
-		const bool bFront = Leg < 2;
-		const float Side = LegJoint[Leg].Y;
-		const FVector Joint = (bFront ? Front : Back).TransformPosition(LegJoint[Leg]);
+		const FLeg& Leg = Legs[Index];
+		const bool bFront = Index < 2;
+		const float Side = FMath::Sign(RestBones[Leg.Upper].Joint.Y);
+		const float Swing = FMath::Sin(FMath::Pow(In.PawAir[Index], 0.7f) * UE_PI) * (In.PawAir[Index] > 0.f ? 1.f : 0.f);
+		const FVector& RestBall = RestBones[Leg.Toes].Joint;
+		FVector Ball = In.Paws[Index] + FVector(0.f, 0.f, RestBall.Z);
 
-		// Stepping: the paw slides back while down, then swings forward through the air.
-		const float Beat = FMath::Lerp(FMath::Lerp(WalkBeat[Leg], TrotBeat[Leg], Trot), GallopBeat[Leg], Gallop);
-		const float Phase = FMath::Frac(In.Stride + Beat);
-		FVector Paw(LegJoint[Leg].X + (bFront ? 1.f : -1.f), Side, 0.f);
-		if (Phase < OnGround)
+		// Shoulder blades swing with the leg, and stand out above the back when they carry weight.
+		if (bFront)
 		{
-			Paw.X += FMath::Lerp(Reach, -Reach, Phase / OnGround);
+			const int32 Blade = Index == 0 ? scapula_l : scapula_r;
+			const float Forward = FMath::Clamp((float(Ball.X) - 10.4f) / 15.f, -1.2f, 1.2f) * (1.f - In.Loaf) * Ground;
+			const float Poke = (1.f - Swing) * (0.9f * Walk + 0.5f * Trot + 1.0f * In.Crouch) * (1.f - Still);
+			Body.Place(Blade, Body.Carry(chest, RestBones[Blade].Joint + FVector(Forward * 1.1f, 0.f, Poke)), Body.Turned(chest) * Turn(Forward * 15.f));
+			Body.Hang(Leg.Upper, Blade, FQuat::Identity);
+
+			// A cat's shoulder blade hangs in muscle only, so it slides along with a paw that is far away.
+			const FVector Toward = Ball - Body.Pose.Bones[Leg.Upper].GetLocation();
+			const float TooFar = Toward.Size() - Leg.Length() * 0.97f;
+			if (TooFar > 0.f && Ground > 0.f)
+			{
+				const FVector Slide = Toward.GetSafeNormal() * FMath::Min(TooFar, 3.5f) * Ground * (1.f - Still);
+				Body.Pose.Bones[Blade].AddToTranslation(Slide);
+				Body.Pose.Bones[Leg.Upper].AddToTranslation(Slide);
+			}
 		}
 		else
 		{
-			const float Swing = (Phase - OnGround) / (1.f - OnGround);
-			Paw.X += FMath::Lerp(-Reach, Reach, FMath::SmoothStep(0.f, 1.f, Swing));
-			Paw.Z += Wave(Swing * UE_PI) * Lift;
+			Body.Hang(Leg.Upper, pelvis, FQuat::Identity);
 		}
+		const FVector Joint = Body.Pose.Bones[Leg.Upper].GetLocation();
 
-		// In the air: stretched out on the way up, reaching for the ground on the way down.
-		const FVector Stretch = bFront ? FVector(9.f, 0.f, -12.f) : FVector(-10.f, 0.f, -12.f);
-		const FVector Landing = bFront ? FVector(5.f, 0.f, -17.f) : FVector(3.f, 0.f, -14.f);
-		Paw = FMath::Lerp(Paw, Joint + FMath::Lerp(Landing, Stretch, (Rise + 1.f) / 2.f), In.Air);
+		// In the air: stretched on the way up, reaching for the ground on the way down.
+		const float Up = (Rise + 1.f) / 2.f;
+		const FVector Leaping = bFront ? FMath::Lerp(FVector(7.f, 0.f, -15.f), FVector(9.f, 0.f, -9.f), Up) : FMath::Lerp(FVector(5.f, 0.f, -12.f), FVector(-13.f, 0.f, -15.f), Up);
+		Ball = FMath::Lerp(Ball, Joint + Middle.RotateVector(Leaping), In.Air);
 
-		if (Leg == 1) // The front right paw does the fine work.
+		// Sitting: hind paws forward beside the belly. Loafing: everything folded away under the fur.
+		const FVector Sitting = bFront ? FVector(Joint.X + 0.5f, 2.f * Side, RestBall.Z) : FVector(-5.2f, 4.6f * Side, 1.f);
+		Ball = FMath::Lerp(Ball, Sitting, In.Groom * Ground);
+		const FVector Folded = bFront ? FVector(11.f, 2.2f * Side, 1.3f) : FVector(-8.4f, 4.4f * Side, 1.f);
+		const FVector Mouth = Body.Carry(head, FVector(24.2f, 0.8f, 23.2f)) + FVector(0.4f, 0.3f, -1.f + 0.7f * Wave(In.Time * 7.f + 1.f));
+		if (Index == 1) // The right front paw does the fine work.
 		{
-			Paw = FMath::Lerp(Paw, Joint + FVector(10.f, -3.f, 5.f + Wave(In.Time * 9.f) * 1.5f), In.Groom);
-			Paw = FMath::Lerp(Paw, Joint + FVector(17.f, -4.f, 5.f), In.Swipe);
+			Ball = FMath::Lerp(Ball, Mouth, In.Groom * (1.f - In.Loaf));
+			Ball = FMath::Lerp(Ball, Joint + FVector(15.f, -2.f, -1.f), In.Swipe * (1.f - In.Loaf));
 		}
+		Ball = FMath::Lerp(Ball, Folded, In.Loaf);
+		const float Floor = In.Air >= 1.f ? -200.f : FMath::Min(float(In.Paws[Index].Z), 0.f) * (1.f - Still); // lower than the cat on a step down
+		Ball.Z = FMath::Max(Ball.Z, Floor + 0.7);
 
-		// Folded flat along the body: the paw right under its joint, the knee pointing inwards.
-		Paw = FMath::Lerp(Paw, Joint + FVector(0.5f, 0.f, -3.f), In.Loaf);
-		const FVector Pole = bFront ? FVector::BackwardVector : FVector::ForwardVector;
+		// The foot leans with the leg: heel up behind the cat, toes up in front. It folds while it swings.
+		const FVector RestFoot = RestBall - RestBones[Leg.Foot].Joint;
+		const FVector RestLine = RestBall - RestBones[Leg.Upper].Joint, Line = Ball - Joint;
+		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Line.X, -Line.Z) - FMath::Atan2(RestLine.X, -RestLine.Z));
+		float Fold = -Swing * (bFront ? 75.f : 24.f) * FMath::Max(Walk * 0.75f + Trot + Gallop, 0.6f);
+		Fold -= bFront ? 45.f * Up * In.Air + (Index == 1 ? 50.f * In.Groom - 70.f * In.Swipe : 0.f) : 0.f;
+		FVector Foot = Turn(FMath::Clamp(Angle, -80.f, 80.f) * Leg.Follow + Fold).RotateVector(RestFoot).GetSafeNormal();
+		const FVector Flat = bFront ? FVector(-0.96f, 0.f, -0.1f) : FVector(1.f, 0.f, -0.04f);
+		Foot = FMath::Lerp(Foot, Flat, bFront ? In.Loaf : FMath::Max(In.Loaf, In.Groom * Ground)).GetSafeNormal(UE_SMALL_NUMBER, Flat);
+		const FQuat Toes = Turn((Fold * 0.8f) * FMath::Max(Swing, In.Air) - 20.f * Swing + (Index == 1 ? 35.f * In.Swipe : 0.f));
+		if (!bFront)
+		{
+			Body.KeepKneeDown(Leg, Ball, Foot, Toes, Floor, 3.f, FMath::Min(Swing * 10.f, 1.f) * Ground * (1.f - Still) * (1.f - In.Crouch));
+			Ball.Z = FMath::Max(Ball.Z, Floor + 0.7);
+		}
+		Body.Reach(Leg, Ball, Foot, Toes, Floor);
+	}
+
+	// Tail: up with a hook when out for a walk, streaming behind in a gallop, low when prowling, wrapped round when resting.
+	struct FTail { float Base, Curl, Hook, Wrap; };
+	const auto Blend = [](FTail& Tail, const FTail& To, float Share)
+	{
+		Tail = { FMath::Lerp(Tail.Base, To.Base, Share), FMath::Lerp(Tail.Curl, To.Curl, Share), FMath::Lerp(Tail.Hook, To.Hook, Share), FMath::Lerp(Tail.Wrap, To.Wrap, Share) };
+	};
+	FTail Tail = { 18.f, -7.f, 13.f, 0.f };
+	Blend(Tail, { 58.f, 5.f, 24.f, 0.f }, Walk);
+	Blend(Tail, { 38.f, 3.f, 10.f, 0.f }, Trot);
+	Blend(Tail, { 6.f, 3.f, 5.f, 0.f }, Gallop);
+	Blend(Tail, { -22.f, 2.f, 9.f, 0.f }, In.Crouch);
+	Blend(Tail, { 20.f - 30.f * Rise, 2.f, 6.f, 0.f }, In.Air);
+	Blend(Tail, { 80.f, 2.f, 20.f, 0.f }, In.Purr * (1.f - Still));
+	Blend(Tail, { -32.f, 4.f, 2.f, 25.f }, Still);
+	const FQuat Seat = FQuat::Slerp(FQuat::Identity, Body.Turned(pelvis), 0.45f * (1.f - Still));
+	float Height = Tail.Base, Sideways = Tail.Wrap * 0.6f - Bend * 0.4f;
+	FVector Before = Body.Turned(pelvis).RotateVector(RestBones[tail1].End - RestBones[tail1].Joint).GetSafeNormal();
+	FQuat Twist = Body.Turned(pelvis);
+	for (int32 Segment = 0; Segment < 8; ++Segment)
+	{
+		const int32 Bone = tail1 + Segment;
+		const float Tip = Segment / 7.f;
+		if (Segment > 0)
+		{
+			Height += Segment < 5 ? Tail.Curl : Tail.Hook;
+			Height += Gallop * 9.f * Wave(S * UE_TWO_PI - Segment * 0.7f);
+			Sideways += Tail.Wrap - Bend * 0.12f;
+		}
+		const float Lazy = Wave(In.Time * 1.5f - Segment * 0.55f) * (3.f + 14.f * Tip) * (1.f - 0.8f * Gallop) * (1.f - 0.85f * Still);
+		const float Twitch = In.Crouch * Tip * Tip * 22.f * Wave(In.Time * 6.f) + In.Purr * (1.f - Still) * 3.f * Wave(In.Time * 34.f + Segment);
+		const float Hips = Walk * -6.f * Crest(S, 0.1f + Segment * 0.05f);
+		const float A = FMath::DegreesToRadians(Height), B = FMath::DegreesToRadians(Sideways + Lazy + Twitch + Hips);
+		FVector Along = Seat.RotateVector(FVector(-FMath::Cos(A) * FMath::Cos(B), FMath::Cos(A) * FMath::Sin(B) + FMath::Sin(A) * FMath::Sin(B) * 0.6f, FMath::Sin(A))).GetSafeNormal();
+		const FVector At = Segment == 0 ? Body.Carry(pelvis, RestBones[tail1].Joint) : Body.Carry(Bone - 1, RestBones[Bone].Joint);
 		if (In.Air < 1.f)
 		{
-			Paw.Z = FMath::Max(Paw.Z, 0.f);
+			Along = AboveFloor(Along, At.Z, 3.4f, 1.5f);
 		}
-		SolveLimb(Joint, Paw, Pole, LegLength, Pose.Parts[CatPart::UpperLeg0 + Leg], Pose.Parts[CatPart::LowerLeg0 + Leg]);
+		Twist = FQuat::FindBetweenNormals(Before, Along) * Twist;
+		Before = Along;
+		Body.Place(Bone, At, Twist);
 	}
-
-	// Tail: up when content, low when stalking, streaming behind when running, wrapped round when loafing.
-	float Raise = FMath::Lerp(40.f, 8.f, FMath::Max(Gallop, In.Crouch));
-	Raise = FMath::Lerp(Raise, 78.f, In.Purr);
-	Raise = FMath::Lerp(Raise, -8.f, FMath::Max(In.Loaf, In.Groom));
-	FTransform Previous = FTransform(FRotator(-Raise, 40.f * In.Loaf, 0.f), FVector(-18.f, 0.f, FMath::Lerp(4.f, -1.f, In.Loaf))) * Back;
-	Pose.Parts[CatPart::Tail0] = Previous;
-	for (int32 Segment = 1; Segment < 5; ++Segment)
-	{
-		const float Sway = Wave(In.Time * 1.7f - Segment * 0.7f) * FMath::Lerp(7.f, 3.f, In.Crouch) + Bend * 0.5f + 34.f * In.Loaf;
-		const float Curl = FMath::Lerp(FMath::Lerp(8.f, -6.f, In.Purr), -2.f, In.Loaf);
-		Previous = FTransform(FRotator(Curl, Sway, 0.f), FVector(-TailSegment, 0.f, 0.f)) * Previous;
-		Pose.Parts[CatPart::Tail0 + Segment] = Previous;
-	}
-	return Pose;
+	return Body.Pose;
 }

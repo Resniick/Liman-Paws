@@ -64,6 +64,7 @@ bool FHudHintTest::RunTest(const FString& Parameters)
 	Game.Get<ULimanSaveSubsystem>().StartNewGame();
 	TestTrue(TEXT("Grumpy and nothing to give: advice"), !Hint() && !ReadHud(*Game.Cat).Hint.IsEmpty());
 	Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld = 1;
+	Game.Cat->SetActorLocationAndRotation(FVector(20.f, 0.f, 14.f), FRotator::ZeroRotator); // Rubbing led it round the legs.
 	Game.Run(0.2f);
 	TestTrue(TEXT("Grumpy with a trinket at hand: give it"), Hint() == Controls.Interact);
 	TestEqual(TEXT("The trinket is counted"), ReadHud(*Game.Cat).Trinkets, 1);
@@ -93,7 +94,7 @@ bool FHudMissionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Rested"), View.Stamina, 1.f);
 	Game.Cat->GetCatMovement()->bWantsToSprint = true;
 	Game.SpeedAfterRunning(2.f);
-	TestEqual(TEXT("After two seconds of sprinting"), ReadHud(*Game.Cat).Stamina, 0.7f, 0.05f);
+	TestEqual(TEXT("After two seconds of sprinting"), ReadHud(*Game.Cat).Stamina, 0.88f, 0.03f);
 	return true;
 }
 

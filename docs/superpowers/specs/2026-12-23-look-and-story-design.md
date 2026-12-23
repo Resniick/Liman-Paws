@@ -42,7 +42,7 @@ A new game opens with a few lines of story and one thing to do: talk to Kaptan. 
 | | Speed | Gait |
 |---|---|---|
 | Stalk | 60 cm/s | Low, one paw at a time, head still |
-| Walk (default) | 130 cm/s | Four-beat. Hind paws land in the front paws' prints, almost on one line. Hips and shoulder blades roll, tail up |
+| Walk (default) | 100 cm/s | Four-beat. Hind paws land in the front paws' prints, almost on one line. Hips and shoulder blades roll, tail up |
 | Trot | in between, while speeding up | Diagonal pairs |
 | Sprint (hold Shift or RT) | 750 cm/s | Gallop: the spine folds and stretches, all paws leave the ground, tail streams behind |
 

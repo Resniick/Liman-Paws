@@ -6,7 +6,7 @@
 #include "Cat/CatCharacter.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatMovementComponent.h"
-#include "Cat/CatPose.h"
+#include "Cat/CatPoseComponent.h"
 #include "Cat/CatStaminaComponent.h"
 #include "Core/LimanTags.h"
 #include "Framework/Application/SlateApplication.h"
@@ -19,12 +19,24 @@ bool FCatSpeedTest::RunTest(const FString& Parameters)
 {
 	FCatGame Game;
 	UCatMovementComponent* Movement = Game.Cat->GetCatMovement();
-	TestEqual(TEXT("Trot"), Game.SpeedAfterRunning(1.f), 300.f, 5.f);
+	TestEqual(TEXT("A slow walk, unless told otherwise"), Game.SpeedAfterRunning(1.f), 100.f, 5.f);
 	Movement->bWantsToSprint = true;
-	TestEqual(TEXT("Sprint"), Game.SpeedAfterRunning(1.f), 650.f, 5.f);
+	TestEqual(TEXT("Sprint"), Game.SpeedAfterRunning(1.f), 750.f, 5.f);
 	Movement->bWantsToSprint = false;
 	Movement->bWantsToStalk = true;
-	TestEqual(TEXT("Stalk"), Game.SpeedAfterRunning(1.f), 120.f, 5.f);
+	TestEqual(TEXT("Stalk"), Game.SpeedAfterRunning(1.f), 60.f, 5.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatGroundTest, "LimanPaws.Cat.Movement.StandsOnTheGround", LimanTestFlags)
+bool FCatGroundTest::RunTest(const FString& Parameters)
+{
+	FCatGame Game;
+	Game.Run(1.f);
+	FHitResult Ground;
+	const FVector At = Game.Cat->GetActorLocation();
+	UTEST_TRUE("There is ground", Game.Instance->GetWorld()->LineTraceSingleByObjectType(Ground, At, At - FVector(0.f, 0.f, 50.f), FCollisionObjectQueryParams(ECC_WorldStatic)));
+	TestEqual(TEXT("The body stands on the ground, not in the air above it"), float(Game.Cat->FindComponentByClass<UCatPoseComponent>()->GetComponentLocation().Z), float(Ground.ImpactPoint.Z), 0.15f);
 	return true;
 }
 
@@ -45,8 +57,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatStaminaTest, "LimanPaws.Cat.Stamina.RunsOut
 bool FCatStaminaTest::RunTest(const FString& Parameters)
 {
 	UCatStaminaComponent* Stamina = NewObject<UCatStaminaComponent>();
-	Stamina->Advance(2.f, true, false);
-	TestEqual(TEXT("Two seconds of sprinting cost 30"), Stamina->Get(), 70.f);
+	Stamina->Advance(5.f, true, false);
+	TestEqual(TEXT("Five seconds of sprinting cost 30"), Stamina->Get(), 70.f);
 	Stamina->Advance(1.f, false, false);
 	TestEqual(TEXT("A second of trotting restores 10"), Stamina->Get(), 80.f);
 	Stamina->Advance(0.5f, false, true);
@@ -54,7 +66,7 @@ bool FCatStaminaTest::RunTest(const FString& Parameters)
 	Stamina->Advance(5.f, false, true);
 	TestEqual(TEXT("It never goes over the maximum"), Stamina->Get(), 100.f);
 
-	Stamina->Advance(10.f, true, false);
+	Stamina->Advance(20.f, true, false);
 	TestEqual(TEXT("It never goes below zero"), Stamina->Get(), 0.f);
 	TestFalse(TEXT("An exhausted cat cannot sprint"), Stamina->CanSprint());
 	Stamina->Advance(1.f, false, false);
@@ -69,7 +81,7 @@ bool FCatExhaustedTest::RunTest(const FString& Parameters)
 {
 	FCatGame Game;
 	Game.Cat->GetCatMovement()->bWantsToSprint = true;
-	Game.Cat->GetStamina()->Advance(6.f, true, false); // 10 left, less than a second of sprinting
+	Game.Cat->GetStamina()->Advance(16.f, true, false); // 4 left, less than a second of sprinting
 	TestEqual(TEXT("Still holding the button, but trotting"), Game.SpeedAfterRunning(1.5f), 300.f, 5.f);
 	return true;
 }
@@ -196,50 +208,6 @@ bool FCatSwipeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("What is in front moves away"), Glass->GetActorLocation().X > GlassStart.X + 10.f);
 	TestTrue(TEXT("What is behind stays put"), FVector::Dist(Behind->GetActorLocation(), BehindStart) < 2.f);
 	TestEqual(TEXT("One swipe was announced"), Swipes, 1);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatPoseTest, "LimanPaws.Cat.Pose.StaysInOnePieceAndAboveGround", LimanTestFlags)
-bool FCatPoseTest::RunTest(const FString& Parameters)
-{
-	FRandomStream Random(7);
-	float LargestGap = 0.f, LowestPaw = 0.f;
-	bool bValid = true;
-	for (int32 Sample = 0; Sample < 2000; ++Sample)
-	{
-		FCatPoseInput Input;
-		Input.Speed = Random.FRandRange(0.f, 700.f);
-		Input.TurnRate = Random.FRandRange(-600.f, 600.f);
-		Input.Stride = Random.FRand();
-		Input.Time = Random.FRandRange(0.f, 1000.f);
-		Input.Crouch = Random.FRand();
-		Input.Loaf = Random.FRand();
-		Input.Groom = Random.FRand();
-		Input.Purr = Random.FRand();
-		Input.Swipe = Random.FRand();
-		const FCatPose Pose = CatPose::Compute(Input);
-		for (const FTransform& Part : Pose.Parts)
-		{
-			bValid &= Part.IsValid();
-		}
-		for (int32 Leg = 0; Leg < 4; ++Leg)
-		{
-			const FVector Knee = Pose.Parts[CatPart::UpperLeg0 + Leg].TransformPosition(FVector(0.f, 0.f, -CatPose::LegLength));
-			const FTransform& Lower = Pose.Parts[CatPart::LowerLeg0 + Leg];
-			LargestGap = FMath::Max(LargestGap, float(FVector::Dist(Knee, Lower.GetLocation())));
-			LowestPaw = FMath::Min(LowestPaw, float(Lower.TransformPosition(FVector(0.f, 0.f, -CatPose::LegLength)).Z));
-		}
-	}
-	TestTrue(TEXT("Every part has a valid place"), bValid);
-	TestTrue(FString::Printf(TEXT("Legs never come apart at the knee (largest gap %.2f cm)"), LargestGap), LargestGap < 0.1f);
-	TestTrue(FString::Printf(TEXT("Paws never sink into the ground (lowest %.2f cm)"), LowestPaw), LowestPaw > -1.f);
-
-	const FCatPose Standing = CatPose::Compute(FCatPoseInput());
-	for (int32 Leg = 0; Leg < 4; ++Leg)
-	{
-		TestEqual(TEXT("A standing cat has every paw on the ground"),
-			float(Standing.Parts[CatPart::LowerLeg0 + Leg].TransformPosition(FVector(0.f, 0.f, -CatPose::LegLength)).Z), 0.f, 0.5f);
-	}
 	return true;
 }
 

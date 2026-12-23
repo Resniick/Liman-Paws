@@ -2,29 +2,41 @@
 
 #include "CoreMinimal.h"
 
-/** The placeholder cat's rigid parts. Legs are front left, front right, back left, back right. */
-namespace CatPart
+/** The cat's bones, in the order of CatSkeleton.inl. */
+namespace CatBone
 {
 	enum Type : int32
 	{
-		Front,
-		Back,
-		Head,
-		UpperLeg0, UpperLeg1, UpperLeg2, UpperLeg3,
-		LowerLeg0, LowerLeg1, LowerLeg2, LowerLeg3,
-		Tail0, Tail1, Tail2, Tail3, Tail4,
+#define LIMAN_BONE(Name, ...) Name,
+#include "Cat/CatSkeleton.inl"
+#undef LIMAN_BONE
 		Count
 	};
 }
 
+/** A bone of the cat as it was modelled: standing, with the ground at zero. X is forward, Y is right, in cm. */
+struct FCatBoneRest
+{
+	FName Name;
+	int32 Parent;
+	FVector Joint;
+	FVector End;
+};
+
 /** What the body is doing. Values between 0 and 1 are blended by UCatPoseComponent, so poses never snap. */
 struct FCatPoseInput
 {
+	FCatPoseInput();
+
 	float Speed = 0.f;         // cm/s along the ground
 	float TurnRate = 0.f;      // degrees/s, right is positive
 	float VerticalSpeed = 0.f; // cm/s
-	float Stride = 0.f;        // 0 to 1 through one full step cycle
-	float Time = 0.f;          // seconds, for breathing and the tail
+	float Stride = 0.f;        // 0 to 1 through one full step cycle; the left hind paw lands at 0
+	float Time = 0.f;          // seconds, for breathing, ears and the tail
+
+	/** Where each paw is, relative to the ground under the cat, and how far it is through a step (0 is on the ground). */
+	FVector Paws[4];
+	float PawAir[4] = {};
 
 	float Air = 0.f;
 	float Crouch = 0.f;
@@ -32,21 +44,37 @@ struct FCatPoseInput
 	float Groom = 0.f;
 	float Purr = 0.f;
 	float Swipe = 0.f;
+	float Squash = 0.f;        // landing after a jump
+	float RubSide = 0.f;       // -1 to 1: leaning against someone to the left or right
+	FRotator Look = FRotator::ZeroRotator; // where the head points, relative to the body
 };
 
-/** Where each part goes, relative to the ground under the cat. X is forward. */
+/** Where each bone's joint is, and how far the bone is turned from how it was modelled. */
 struct FCatPose
 {
-	FTransform Parts[CatPart::Count];
+	FTransform Bones[CatBone::Count];
+};
+
+/** How a cat steps at a speed. Paws are front left, front right, back left, back right. */
+struct FCatGait
+{
+	float Strides;   // full step cycles per second
+	float Down;      // share of the cycle a paw is on the ground
+	float Lands[4];  // when in the cycle each paw lands
+	float Lift;      // cm
+	float Width[2];  // sideways distance from the middle to a front and a hind paw, in cm
+	float Walk, Trot, Gallop; // how much of each, together 1; all 0 when standing still
 };
 
 namespace CatPose
 {
-	/** Length of each half of a leg, in cm. */
-	constexpr float LegLength = 10.f;
+	const FCatBoneRest& Rest(int32 Bone);
+	TConstArrayView<FName> Names();
 
-	/** Full step cycles per second at a speed. */
-	float StridesPerSecond(float Speed);
+	FCatGait GaitAt(float Speed);
+
+	/** Where a paw is on a cat that stands still. */
+	FVector StandingPaw(int32 Paw);
 
 	FCatPose Compute(const FCatPoseInput& Input);
 }

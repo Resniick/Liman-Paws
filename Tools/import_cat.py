@@ -151,6 +151,11 @@ binding = unreal.LimanFurLibrary.bind_fur(fur, mesh, f"{FOLDER}/GB_Cat")
 if not binding:
     raise RuntimeError("The fur could not be tied to the cat")
 liman_assets.save(binding, f"{FOLDER}/GB_Cat")
-box = mesh.get_bounds()
-unreal.log(f"cat: middle {box.origin}, half size {box.box_extent}")
+
+# The Blueprint only says what the cat looks and sounds like. How it behaves is in C++.
+liman_assets.blueprint(f"{FOLDER}/BP_Cat", unreal.CatCharacter, {
+    unreal.CatPoseComponent: {"mesh": mesh, "fur": fur, "fur_binding": binding},
+    unreal.CatVoiceComponent: {
+        sound.lower(): unreal.load_asset(f"{FOLDER}/Voice/MS_Cat{sound}") for sound in ("Chirp", "Yowl", "Hiss", "Purr")},
+})
 unreal.log("import_cat done")

@@ -37,7 +37,7 @@ float UCatMovementComponent::GetMaxSpeed() const
 	{
 		return RubSpeed;
 	}
-	return IsSprinting() ? SprintSpeed : bWantsToStalk ? StalkSpeed : TrotSpeed;
+	return IsSprinting() ? SprintSpeed : bWantsToSprint ? TrotSpeed : bWantsToStalk ? StalkSpeed : WalkSpeed;
 }
 
 void UCatMovementComponent::BeginPlay()

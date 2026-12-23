@@ -6,6 +6,7 @@
 #include "Cat/CatCharacter.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Cat/CatPoseComponent.h"
+#include "Cat/CatSteps.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/SkyLight.h"
@@ -58,35 +59,54 @@ bool FCatLookTest::RunTest(const FString& Parameters)
 	UTEST_NOT_NULL("BP_Cat", Cat);
 	UCatPoseComponent* Body = Cat->FindComponentByClass<UCatPoseComponent>();
 
-	const auto Moving = [](float Speed, float Stride) { FCatPoseInput In; In.Speed = Speed; In.Stride = Stride; return In; };
+	// Eight moments of each gait, then everything else a cat does.
+	const auto Moving = [](float Speed, float Stride)
+	{
+		FCatSteps Steps;
+		FTransform Ground = FTransform::Identity;
+		Steps.Stand(Ground);
+		for (int32 Frame = 0; Frame < 600 && (Frame < 240 || FMath::Abs(Steps.Stride - Stride) > 0.02f); ++Frame)
+		{
+			Ground.AddToTranslation(FVector(Speed / 240.f, 0.f, 0.f));
+			Steps.Advance(1.f / 240.f, Ground, FVector(Speed, 0.f, 0.f), 0.f, [](const FVector&) { return 0.f; });
+		}
+		FCatPoseInput In;
+		In.Speed = Speed;
+		In.Time = Stride;
+		Steps.Tell(In, Ground);
+		return In;
+	};
 	TArray<FCatPoseInput> Poses;
+	for (const float Speed : { 100.f, 300.f, 750.f })
+	{
+		for (int32 Moment = 0; Moment < 8; ++Moment)
+		{
+			Poses.Add(Moving(Speed, Moment / 8.f + 0.03f));
+		}
+	}
 	Poses.Add(FCatPoseInput());
-	Poses.Add(Moving(300.f, 0.1f));
-	Poses.Add(Moving(300.f, 0.6f));
-	Poses.Add(Moving(650.f, 0.25f));
-	Poses.Add(Moving(650.f, 0.75f));
-	Poses.Add(Moving(100.f, 0.2f));
+	Poses.Add(Moving(60.f, 0.2f));
 	Poses.Last().Crouch = 1.f;
 	Poses.AddDefaulted_GetRef().Loaf = 1.f;
 	Poses.AddDefaulted_GetRef().Groom = 1.f;
 	Poses.AddDefaulted_GetRef().Purr = 1.f;
 	Poses.AddDefaulted_GetRef().Swipe = 1.f;
-	Poses.Add(Moving(300.f, 0.f));
-	Poses.Last().Air = 1.f;
-	Poses.Last().VerticalSpeed = 500.f;
-	Poses.Add(Moving(300.f, 0.f));
-	Poses.Last().Air = 1.f;
-	Poses.Last().VerticalSpeed = -500.f;
+	for (const float VerticalSpeed : { 500.f, -500.f })
+	{
+		FCatPoseInput& Jump = Poses.AddDefaulted_GetRef();
+		Jump.Air = 1.f;
+		Jump.VerticalSpeed = VerticalSpeed;
+	}
 
-	const FIntPoint Size(480, 360);
-	const auto Photograph = [&](float Side) { return LimanSnapshot::Take(World, FVector(75.f, 120.f * Side, 45.f), FVector(-2.f, 0.f, 15.f), Size, 32.f); };
+	const FIntPoint Size(360, 230);
+	const auto Photograph = [&](float Side) { return LimanSnapshot::Take(World, FVector(25.f, 200.f * Side, 30.f), FVector(-6.f, 0.f, 16.f), Size, 24.f); };
 	TArray<TArray<FColor>> Pictures;
 	for (const FCatPoseInput& Pose : Poses)
 	{
 		Body->Apply(CatPose::Compute(Pose));
 		Pictures.Add(Photograph(Pose.Groom + Pose.Swipe > 0.f ? 1.f : -1.f)); // from the side of the busy paw
 	}
-	TestTrue(TEXT("Saved/Pictures/CatPoses.png"), LimanSnapshot::SaveSheet(TEXT("CatPoses"), Pictures, Size, 4));
+	TestTrue(TEXT("Saved/Pictures/CatPoses.png"), LimanSnapshot::SaveSheet(TEXT("CatPoses"), Pictures, Size, 8));
 	return true;
 }
 

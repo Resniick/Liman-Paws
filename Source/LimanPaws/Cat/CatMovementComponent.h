@@ -18,17 +18,21 @@ public:
 
 	/** Speeds in cm/s. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	float StalkSpeed = 120.f;
+	float StalkSpeed = 60.f;
 
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float WalkSpeed = 100.f;
+
+	/** As fast as a tired cat goes while the sprint button is held. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	float TrotSpeed = 300.f;
 
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	float SprintSpeed = 650.f;
+	float SprintSpeed = 750.f;
 
 	/** While circling a person's legs. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	float RubSpeed = 90.f;
+	float RubSpeed = 60.f;
 
 	/** How high a standing jump reaches, in cm. */
 	UPROPERTY(EditAnywhere, Category = "Cat")

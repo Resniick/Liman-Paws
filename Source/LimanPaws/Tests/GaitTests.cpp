@@ -1,0 +1,333 @@
+#include "Tests/TestGame.h"
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+
+#include "Cat/CatPose.h"
+#include "Cat/CatSteps.h"
+
+namespace
+{
+	const int32 PawBone[4] = { CatBone::fingers_l, CatBone::fingers_r, CatBone::toes_l, CatBone::toes_r };
+
+	/** A cat moving over flat ground without a game around it. */
+	struct FTreadmill
+	{
+		static constexpr float Step = 1.f / 60.f;
+		FCatSteps Steps;
+		FTransform Body = FTransform::Identity;
+
+		FTreadmill() { Steps.Stand(Body); }
+
+		void Advance(float Speed, float TurnRate = 0.f)
+		{
+			Body.SetRotation(FRotator(0.f, Body.Rotator().Yaw + TurnRate * Step, 0.f).Quaternion());
+			const FVector Velocity = Body.GetRotation().GetForwardVector() * Speed;
+			Body.AddToTranslation(Velocity * Step);
+			Steps.Advance(Step, Body, Velocity, TurnRate, [](const FVector&) { return 0.f; });
+		}
+
+		void Run(float Seconds, float Speed, TFunctionRef<void()> Each, float TurnRate = 0.f)
+		{
+			for (float Time = 0.f; Time < Seconds; Time += Step)
+			{
+				Advance(Speed, TurnRate);
+				Each();
+			}
+		}
+
+		FCatPoseInput Input(float Speed, float TurnRate = 0.f) const
+		{
+			FCatPoseInput In;
+			In.Speed = Speed;
+			In.TurnRate = TurnRate;
+			Steps.Tell(In, Body);
+			return In;
+		}
+
+		int32 PawsDown() const
+		{
+			int32 Down = 0;
+			for (const FCatPaw& Paw : Steps.Paws) { Down += Paw.bDown; }
+			return Down;
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitSlideTest, "LimanPaws.Cat.Gait.PawsDoNotSlide", LimanTestFlags)
+bool FGaitSlideTest::RunTest(const FString& Parameters)
+{
+	struct FRun { float Speed, TurnRate; };
+	for (const FRun& Run : { FRun{ 30.f, 0.f }, FRun{ 60.f, 0.f }, FRun{ 100.f, 0.f }, FRun{ 100.f, 90.f }, FRun{ 200.f, 0.f }, FRun{ 300.f, 0.f }, FRun{ 500.f, 0.f }, FRun{ 750.f, 0.f } })
+	{
+		FTreadmill Mill;
+		Mill.Run(2.f, Run.Speed, [] {}, Run.TurnRate);
+		FVector Landed[4];
+		bool bWasDown[4] = {};
+		float Worst = 0.f;
+		int32 WorstPaw = 0;
+		Mill.Run(3.f, Run.Speed, [&]
+		{
+			const FCatPose Pose = CatPose::Compute(Mill.Input(Run.Speed, Run.TurnRate));
+			for (int32 Paw = 0; Paw < 4; ++Paw)
+			{
+				// What is drawn, not what was planned: the leg must reach the spot.
+				const FVector Drawn = Mill.Body.TransformPosition(Pose.Bones[PawBone[Paw]].GetLocation());
+				const bool bDown = Mill.Steps.Paws[Paw].bDown;
+				if (bDown && !bWasDown[Paw])
+				{
+					Landed[Paw] = Drawn;
+				}
+				else if (bDown && FVector::Dist2D(Drawn, Landed[Paw]) > Worst)
+				{
+					Worst = FVector::Dist2D(Drawn, Landed[Paw]);
+					WorstPaw = Paw;
+				}
+				bWasDown[Paw] = bDown;
+			}
+		}, Run.TurnRate);
+		TestTrue(FString::Printf(TEXT("At %.0f cm/s, turning %.0f degrees/s, a paw on the ground stays there (paw %d moved %.2f cm)"), Run.Speed, Run.TurnRate, WorstPaw, Worst), Worst < 1.f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitBeatTest, "LimanPaws.Cat.Gait.WalkIsFourBeats", LimanTestFlags)
+bool FGaitBeatTest::RunTest(const FString& Parameters)
+{
+	FTreadmill Mill;
+	Mill.Run(2.f, 100.f, [] {});
+	TArray<TPair<int32, float>> Landings;
+	bool bWasDown[4] = { true, true, true, true };
+	float Time = 0.f;
+	int32 Fewest = 4;
+	Mill.Run(2.f, 100.f, [&]
+	{
+		Time += FTreadmill::Step;
+		Fewest = FMath::Min(Fewest, Mill.PawsDown());
+		for (int32 Paw = 0; Paw < 4; ++Paw)
+		{
+			if (Mill.Steps.Paws[Paw].bDown && !bWasDown[Paw]) { Landings.Emplace(Paw, Time); }
+			bWasDown[Paw] = Mill.Steps.Paws[Paw].bDown;
+		}
+	});
+	UTEST_TRUE("Several strides were taken", Landings.Num() >= 12);
+	const float Beat = (Landings.Last().Value - Landings[0].Value) / (Landings.Num() - 1);
+	// Hind left, front left, hind right, front right.
+	const int32 Next[4] = { 3, 2, 0, 1 };
+	for (int32 Index = 1; Index < Landings.Num(); ++Index)
+	{
+		TestEqual(TEXT("The paw that lands after the other"), Landings[Index].Key, Next[Landings[Index - 1].Key]);
+		TestEqual(TEXT("Seconds between two paws landing"), Landings[Index].Value - Landings[Index - 1].Value, Beat, 0.035f);
+	}
+	TestTrue(FString::Printf(TEXT("A walking cat always stands on two paws or more (fewest: %d)"), Fewest), Fewest >= 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitPrintTest, "LimanPaws.Cat.Gait.HindPawsLandInFrontPrints", LimanTestFlags)
+bool FGaitPrintTest::RunTest(const FString& Parameters)
+{
+	FTreadmill Mill;
+	Mill.Run(3.f, 60.f, [] {});
+	FVector Print[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	bool bWasDown[4] = { true, true, true, true };
+	int32 Checked = 0;
+	Mill.Run(4.f, 60.f, [&]
+	{
+		for (int32 Paw = 0; Paw < 4; ++Paw)
+		{
+			const FCatPaw& Now = Mill.Steps.Paws[Paw];
+			if (Now.bDown && !bWasDown[Paw])
+			{
+				if (Paw < 2)
+				{
+					Print[Paw] = Now.Place;
+				}
+				else if (!Print[Paw - 2].IsZero())
+				{
+					++Checked;
+					TestTrue(FString::Printf(TEXT("The hind paw lands in the print of the front paw (%.1f cm off)"), FVector::Dist2D(Now.Place, Print[Paw - 2])), FVector::Dist2D(Now.Place, Print[Paw - 2]) < 3.f);
+				}
+			}
+			bWasDown[Paw] = Now.bDown;
+		}
+	});
+	return TestTrue(TEXT("Hind paws landed"), Checked >= 6);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitGallopTest, "LimanPaws.Cat.Gait.GallopLeavesTheGround", LimanTestFlags)
+bool FGaitGallopTest::RunTest(const FString& Parameters)
+{
+	const auto ShareInTheAir = [](float Speed)
+	{
+		FTreadmill Mill;
+		Mill.Run(2.f, Speed, [] {});
+		int32 Frames = 0, Flying = 0;
+		Mill.Run(3.f, Speed, [&] { ++Frames; Flying += Mill.PawsDown() == 0; });
+		return float(Flying) / Frames;
+	};
+	const float Gallop = ShareInTheAir(750.f);
+	TestTrue(FString::Printf(TEXT("A galloping cat flies much of the time (%.2f)"), Gallop), Gallop > 0.3f && Gallop < 0.65f);
+	TestEqual(TEXT("A walking cat never does"), ShareInTheAir(100.f), 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitStopTest, "LimanPaws.Cat.Gait.StopsOnFourPaws", LimanTestFlags)
+bool FGaitStopTest::RunTest(const FString& Parameters)
+{
+	for (const float Speed : { 60.f, 100.f, 300.f, 750.f })
+	{
+		FTreadmill Mill;
+		Mill.Run(1.37f, Speed, [] {});
+		Mill.Run(1.2f, 0.f, [] {});
+		TestEqual(TEXT("Paws on the ground after stopping"), Mill.PawsDown(), 4);
+		FVector Before[4];
+		for (int32 Paw = 0; Paw < 4; ++Paw) { Before[Paw] = Mill.Steps.Paws[Paw].Place; }
+		Mill.Run(1.f, 0.f, [] {});
+		for (int32 Paw = 0; Paw < 4; ++Paw)
+		{
+			TestEqual(TEXT("A cat that stands still does not shuffle"), Mill.Steps.Paws[Paw].Place, Before[Paw]);
+		}
+	}
+	return true;
+}
+
+namespace
+{
+	/** Where the paws are after two seconds of running, at a frame rate. */
+	FCatSteps After(float Speed, float FramesPerSecond)
+	{
+		FCatSteps Steps;
+		FTransform Body = FTransform::Identity;
+		Steps.Stand(Body);
+		for (int32 Frame = 0; Frame < FMath::RoundToInt(2.f * FramesPerSecond); ++Frame)
+		{
+			Body.AddToTranslation(FVector(Speed / FramesPerSecond, 0.f, 0.f));
+			Steps.Advance(1.f / FramesPerSecond, Body, FVector(Speed, 0.f, 0.f), 0.f, [](const FVector&) { return 0.f; });
+		}
+		return Steps;
+	}
+
+	/** Any mix of states, also ones that should never meet. */
+	FCatPoseInput AnyInput(FRandomStream& Random)
+	{
+		FTreadmill Mill;
+		const float Speed = Random.FRandRange(0.f, 750.f);
+		const float TurnRate = Random.FRandRange(-600.f, 600.f);
+		Mill.Run(Random.FRandRange(0.2f, 0.8f), Speed, [] {}, TurnRate);
+		FCatPoseInput In = Mill.Input(Speed, TurnRate);
+		In.Time = Random.FRandRange(0.f, 1000.f);
+		In.VerticalSpeed = Random.FRandRange(-600.f, 600.f);
+		for (float* Value : { &In.Air, &In.Crouch, &In.Loaf, &In.Groom, &In.Purr, &In.Swipe, &In.Squash })
+		{
+			*Value = Random.FRand() < 0.5f ? 0.f : Random.FRand();
+		}
+		In.RubSide = Random.FRandRange(-1.f, 1.f);
+		return In;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitBonesTest, "LimanPaws.Cat.Gait.BonesKeepTheirLength", LimanTestFlags)
+bool FGaitBonesTest::RunTest(const FString& Parameters)
+{
+	using namespace CatBone;
+	const int32 Chain[][2] = {
+		{ spine1, spine2 }, { spine2, chest }, { chest, neck1 }, { neck1, neck2 }, { neck2, head }, { head, jaw }, { head, ear_l }, { head, ear_r },
+		{ upperarm_l, forearm_l }, { forearm_l, hand_l }, { hand_l, fingers_l }, { upperarm_r, forearm_r }, { forearm_r, hand_r }, { hand_r, fingers_r },
+		{ pelvis, thigh_l }, { thigh_l, shin_l }, { shin_l, foot_l }, { foot_l, toes_l }, { pelvis, thigh_r }, { thigh_r, shin_r }, { shin_r, foot_r }, { foot_r, toes_r },
+		{ pelvis, tail1 }, { tail1, tail2 }, { tail2, tail3 }, { tail3, tail4 }, { tail4, tail5 }, { tail5, tail6 }, { tail6, tail7 }, { tail7, tail8 }
+	};
+	FRandomStream Random(7);
+	float Worst = 0.f;
+	int32 WorstBone = 0;
+	bool bValid = true;
+	for (int32 Sample = 0; Sample < 1500; ++Sample)
+	{
+		const FCatPose Pose = CatPose::Compute(AnyInput(Random));
+		for (const FTransform& Bone : Pose.Bones) { bValid &= Bone.IsValid(); }
+		for (const auto& Pair : Chain)
+		{
+			const float Rest = FVector::Dist(CatPose::Rest(Pair[0]).Joint, CatPose::Rest(Pair[1]).Joint);
+			const float Error = FMath::Abs(float(FVector::Dist(Pose.Bones[Pair[0]].GetLocation(), Pose.Bones[Pair[1]].GetLocation())) - Rest);
+			if (Error > Worst) { Worst = Error; WorstBone = Pair[1]; }
+		}
+	}
+	TestTrue(TEXT("Every bone has a valid place"), bValid);
+	return TestTrue(FString::Printf(TEXT("Bones neither stretch nor come apart (worst: %.3f cm at %s)"), Worst, *CatPose::Rest(WorstBone).Name.ToString()), Worst < 0.05f);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitFrameRateTest, "LimanPaws.Cat.Gait.StepsAlikeOnASlowPc", LimanTestFlags)
+bool FGaitFrameRateTest::RunTest(const FString& Parameters)
+{
+	for (const float Speed : { 100.f, 750.f })
+	{
+		const FCatSteps Smooth = After(Speed, 60.f), Slow = After(Speed, 10.f);
+		for (int32 Paw = 0; Paw < 4; ++Paw)
+		{
+			TestEqual(FString::Printf(TEXT("Paw %d at %.0f cm/s"), Paw, Speed), Slow.Paws[Paw].Place, Smooth.Paws[Paw].Place, 2.f);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitTeleportTest, "LimanPaws.Cat.Gait.PawsComeAlongWhenTheCatIsMoved", LimanTestFlags)
+bool FGaitTeleportTest::RunTest(const FString& Parameters)
+{
+	FTreadmill Mill;
+	Mill.Run(1.f, 100.f, [] {});
+	Mill.Body.AddToTranslation(FVector(5000.f, 0.f, 0.f));
+	Mill.Advance(0.f);
+	for (int32 Paw = 0; Paw < 4; ++Paw)
+	{
+		TestEqual(TEXT("A paw"), Mill.Steps.Paws[Paw].Place, Mill.Body.TransformPosition(CatPose::StandingPaw(Paw)), 0.1f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitKneeTest, "LimanPaws.Cat.Gait.KneesStayUnderTheBack", LimanTestFlags)
+bool FGaitKneeTest::RunTest(const FString& Parameters)
+{
+	for (const float Speed : { 60.f, 100.f, 200.f, 300.f, 500.f, 750.f })
+	{
+		FTreadmill Mill;
+		Mill.Run(2.f, Speed, [] {});
+		float Highest = -100.f;
+		Mill.Run(2.f, Speed, [&]
+		{
+			const FCatPose Pose = CatPose::Compute(Mill.Input(Speed));
+			for (const int32 Side : { 0, 1 })
+			{
+				const int32 Knee = Side ? CatBone::shin_r : CatBone::shin_l, Hip = Side ? CatBone::thigh_r : CatBone::thigh_l;
+				Highest = FMath::Max(Highest, float(Pose.Bones[Knee].GetLocation().Z - Pose.Bones[Hip].GetLocation().Z));
+			}
+		});
+		TestTrue(FString::Printf(TEXT("At %.0f cm/s a folded knee stays well below the hip (%.1f cm)"), Speed, Highest), Highest < -2.f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitGroundTest, "LimanPaws.Cat.Gait.StaysAboveTheGround", LimanTestFlags)
+bool FGaitGroundTest::RunTest(const FString& Parameters)
+{
+	FRandomStream Random(11);
+	float Lowest = 100.f;
+	int32 LowestBone = 0;
+	for (int32 Sample = 0; Sample < 1500; ++Sample)
+	{
+		FCatPoseInput In = AnyInput(Random);
+		In.Air = 0.f; // In the air there is no ground to respect.
+		const FCatPose Pose = CatPose::Compute(In);
+		for (int32 Bone = 1; Bone < CatBone::Count; ++Bone)
+		{
+			if (Pose.Bones[Bone].GetLocation().Z < Lowest) { Lowest = Pose.Bones[Bone].GetLocation().Z; LowestBone = Bone; }
+		}
+	}
+	TestTrue(FString::Printf(TEXT("Nothing sinks into the ground (lowest: %.2f cm, %s)"), Lowest, *CatPose::Rest(LowestBone).Name.ToString()), Lowest > 0.3f);
+
+	const FCatPose Standing = CatPose::Compute(FCatPoseInput());
+	for (const int32 Bone : PawBone)
+	{
+		TestEqual(TEXT("A standing cat has every paw on the ground"), float(Standing.Bones[Bone].GetLocation().Z), float(CatPose::Rest(Bone).Joint.Z), 0.1f);
+	}
+	return true;
+}
+
+#endif

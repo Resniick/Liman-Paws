@@ -2,8 +2,14 @@
 
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatMovementComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Core/LimanSettings.h"
+#include "Core/PosedMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GroomAsset.h"
+#include "GroomBindingAsset.h"
+#include "GroomComponent.h"
 
 namespace
 {
@@ -25,31 +31,56 @@ void UCatPoseComponent::BeginPlay()
 	{
 		Behavior->OnSwipe.AddDynamic(this, &UCatPoseComponent::HandleSwipe);
 	}
+	Feet = GetRelativeLocation();
 	LastYaw = GetOwner()->GetActorRotation().Yaw;
+	LastHeight = GetOwner()->GetActorLocation().Z;
 	Apply(CatPose::Compute(Input));
 }
 
 void UCatPoseComponent::Apply(const FCatPose& Pose)
 {
-	if (Parts.IsEmpty())
+	if (!Body)
 	{
-		for (int32 Part = 0; Part < CatPart::Count; ++Part)
+		Body = NewObject<UPosedMeshComponent>(GetOwner());
+		Body->SetSkeletalMesh(Mesh);
+		Body->SetupAttachment(this);
+		Body->RegisterComponent();
+		if (Fur)
 		{
-			UStaticMesh* Mesh = Part == CatPart::Front ? FrontMesh : Part == CatPart::Back ? BackMesh : Part == CatPart::Head ? HeadMesh
-				: Part < CatPart::LowerLeg0 ? UpperLegMesh : Part < CatPart::Tail0 ? LowerLegMesh : TailMesh;
-			UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(GetOwner());
-			Component->SetStaticMesh(Mesh);
-			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Component->SetGenerateOverlapEvents(false);
-			Component->SetupAttachment(this);
-			Component->RegisterComponent();
-			Parts.Add(Component);
+			Hairs = NewObject<UGroomComponent>(GetOwner());
+			Hairs->SetGroomAsset(Fur, FurBinding);
+			Hairs->SetupAttachment(Body);
+			Hairs->RegisterComponent();
 		}
 	}
-	for (int32 Part = 0; Part < CatPart::Count; ++Part)
+	Body->SetPose(CatPose::Names(), Pose.Bones);
+}
+
+void UCatPoseComponent::FollowGround(float DeltaTime)
+{
+	float Slope = 0.f, Gap = 0.f;
+	const bool bWalking = Movement->IsMovingOnGround();
+	if (bWalking && Movement->CurrentFloor.IsWalkableFloor())
 	{
-		Parts[Part]->SetRelativeTransform(Pose.Parts[Part]);
+		const FVector& Up = Movement->CurrentFloor.HitResult.ImpactNormal;
+		Gap = Movement->CurrentFloor.GetDistanceToFloor(); // Unreal keeps a walking capsule a little above the ground.
+		Slope = -FMath::RadiansToDegrees(FMath::Asin(FVector::DotProduct(GetOwner()->GetActorForwardVector(), Up)));
 	}
+	const float Height = GetOwner()->GetActorLocation().Z;
+	LastHeight = bWalking ? FMath::Clamp(FMath::FInterpTo(LastHeight, Height, DeltaTime, 14.f), Height - 9.f, Height + 9.f) : Height;
+	SetRelativeLocationAndRotation(Feet + FVector(0.f, 0.f, LastHeight - Height - Gap), FRotator(FMath::FInterpTo(GetRelativeRotation().Pitch, Slope, DeltaTime, 10.f), 0.f, 0.f));
+}
+
+float UCatPoseComponent::GroundUnder(const FVector& Place) const
+{
+	const FTransform& Here = GetComponentTransform();
+	FVector Flat = Here.InverseTransformPosition(Place);
+	Flat.Z = 0.f;
+	const FVector Expected = Here.TransformPosition(Flat);
+	FHitResult Hit;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(CatPaw), false, GetOwner());
+	const bool bFound = GetWorld()->LineTraceSingleByObjectType(Hit, Expected + FVector(0.f, 0.f, 13.f), Expected - FVector(0.f, 0.f, 13.f), FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+	return bFound && !Hit.bStartPenetrating ? Hit.ImpactPoint.Z : Expected.Z;
 }
 
 void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -62,11 +93,20 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 
 	const auto Blend = [DeltaTime](float& Value, bool bOn, float Speed) { Value = FMath::FInterpTo(Value, bOn ? 1.f : 0.f, DeltaTime, Speed); };
 	const ECatAction Action = Behavior ? Behavior->GetCurrentAction() : ECatAction::None;
-	Blend(Input.Air, Movement->IsFalling(), 14.f);
-	Blend(Input.Crouch, Movement->IsStalking(), 8.f);
-	Blend(Input.Loaf, Action == ECatAction::Loaf, 3.f);
-	Blend(Input.Groom, Action == ECatAction::Groom, 6.f);
-	Blend(Input.Purr, Action == ECatAction::Purr, 6.f);
+	const bool bFalling = Movement->IsFalling();
+	if (Input.Air > 0.5f && !bFalling)
+	{
+		Input.Squash = FMath::Clamp(-Input.VerticalSpeed / 600.f, 0.f, 1.f);
+	}
+	else
+	{
+		Blend(Input.Squash, false, 9.f);
+	}
+	Blend(Input.Air, bFalling, bFalling ? 12.f : 22.f);
+	Blend(Input.Crouch, Movement->IsStalking(), 6.f);
+	Blend(Input.Loaf, Action == ECatAction::Loaf, 2.5f);
+	Blend(Input.Groom, Action == ECatAction::Groom, 4.f);
+	Blend(Input.Purr, Action == ECatAction::Purr, 4.f);
 	SwipeLeft = FMath::Max(SwipeLeft - DeltaTime, 0.f);
 	Input.Swipe = FMath::Sin(SwipeLeft / SwipeSeconds * UE_PI);
 
@@ -74,19 +114,24 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Input.TurnRate = FMath::FInterpTo(Input.TurnRate, FRotator::NormalizeAxis(Yaw - LastYaw) / DeltaTime, DeltaTime, 8.f);
 	LastYaw = Yaw;
 	Input.Speed = FMath::FInterpTo(Input.Speed, float(Movement->Velocity.Size2D()), DeltaTime, 12.f);
-	Input.VerticalSpeed = Movement->Velocity.Z;
-	Input.Stride = FMath::Frac(Input.Stride + CatPose::StridesPerSecond(Input.Speed) * DeltaTime);
+	Input.VerticalSpeed = bFalling ? Movement->Velocity.Z : 0.f;
 	Input.Time += DeltaTime;
 
-	// Lean with the ground.
-	float Slope = 0.f;
-	if (Movement->IsMovingOnGround() && Movement->CurrentFloor.IsWalkableFloor())
+	FollowGround(DeltaTime);
+	const FTransform& Ground = GetComponentTransform();
+	if (bFalling)
 	{
-		const FVector& Up = Movement->CurrentFloor.HitResult.ImpactNormal;
-		Slope = -FMath::RadiansToDegrees(FMath::Asin(FVector::DotProduct(GetOwner()->GetActorForwardVector(), Up)));
+		Steps.Stand(Ground);
 	}
-	SetRelativeRotation(FRotator(FMath::FInterpTo(GetRelativeRotation().Pitch, Slope, DeltaTime, 10.f), 0.f, 0.f));
-
+	else
+	{
+		Steps.Advance(DeltaTime, Ground, Movement->Velocity, Input.TurnRate, [this](const FVector& Place) { return GroundUnder(Place); });
+	}
+	Steps.Tell(Input, Ground);
+	if (Hairs)
+	{
+		Hairs->SetVisibility(ULimanSettings::Get().GetQuality() > 0); // Does nothing when it is already so.
+	}
 	Apply(CatPose::Compute(Input));
 }
 
