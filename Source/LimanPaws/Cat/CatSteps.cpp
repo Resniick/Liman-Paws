@@ -7,7 +7,7 @@ namespace
 
 	constexpr float UnderTheJoint[2] = { 0.6f, 2.f }; // cm: legs swing around the shoulder and hip, a little ahead of where a standing paw is
 	constexpr float LongestStep = 1.f / 60.f; // seconds: a sprinting cat has its paws down for less than one slow frame
-	constexpr float TooFar = 60.f;            // cm the cat can only have come by being moved there
+	constexpr float MovedByForce = 60.f;            // cm the cat can only have come by being moved there
 
 	/** From one point to another with a given pace at both ends. */
 	FVector Swing(const FVector& From, const FVector& To, const FVector& Pace, float T)
@@ -30,7 +30,7 @@ void FCatSteps::Stand(const FTransform& Body)
 void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, TFunctionRef<float(const FVector&)> GroundAt)
 {
 	const FTransform From = Last;
-	if (!bStanding || FVector::Dist(From.GetLocation(), Body.GetLocation()) > Velocity.Size() * DeltaTime * 1.5f + TooFar)
+	if (!bStanding || FVector::Dist(From.GetLocation(), Body.GetLocation()) > Velocity.Size() * DeltaTime * 1.5f + MovedByForce)
 	{
 		Stand(Body);
 		return;

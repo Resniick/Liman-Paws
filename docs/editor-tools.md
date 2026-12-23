@@ -58,6 +58,7 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
   what the hairs cost the graphics card
 - `Tools/run-tests.ps1 -Filter LimanScreen.CatMoves -Game`: the cat walking, prowling and sprinting, from the side and
   from behind
+- `Tools/run-tests.ps1 -Filter LimanScreen.Rub -Game`: the cat against someone's legs, and being petted
 
 How the cat moves is decided by code, not by animation files. `CatSteps` puts each paw down and keeps it there,
 `CatPose` bends the body to suit, and `UPosedMeshComponent` shows it. The table of gaits is at the top of `CatPose.cpp`.

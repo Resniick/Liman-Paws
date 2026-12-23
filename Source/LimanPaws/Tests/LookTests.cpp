@@ -119,6 +119,7 @@ bool FPeopleLookTest::RunTest(const FString& Parameters)
 	{
 		FHumanPoseInput In;
 		In.Speed = Speed; In.Stride = Stride; In.Look = Look; In.Pet = Pet; In.Huff = Huff;
+		In.Reach[1] = 1.f;
 		return In;
 	};
 	const FLook Looks[] = {

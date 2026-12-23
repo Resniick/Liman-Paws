@@ -238,6 +238,43 @@ bool FCatMovesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** The cat rubbing against someone's legs and being petted, seen from close by and as the player sees it. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRubScreenTest, "LimanScreen.Rub", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FRubScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(2.f, [] { Tap(EKeys::Enter); });
+	Later(0.5f, [] { Visit(TEXT("Elif"), 85.f); });
+	Later(0.5f, [] { Press(EKeys::E, true); });
+	Later(0.2f, []
+	{
+		Press(EKeys::E, false);
+		Press(EKeys::F, true);
+		ACameraActor* Eye = PlayedWorld()->SpawnActor<ACameraActor>();
+		const FVector Legs = Player()->GetPawn()->GetActorLocation() + FVector(85.f, 0.f, 0.f);
+		Eye->SetActorLocationAndRotation(Legs + FVector(-210.f, -200.f, 70.f), FVector(210.f, 200.f, -50.f).Rotation());
+		Eye->GetCameraComponent()->SetFieldOfView(38.f);
+		Player()->SetViewTarget(Eye);
+	});
+	for (int32 Shot = 1; Shot <= 6; ++Shot)
+	{
+		Picture(Shot == 1 ? 1.6f : 0.5f, FString::Printf(TEXT("Rub%d.png"), Shot), false);
+	}
+	Until(10.f, [] { return Pets() == TEXT("1 / 10"); });
+	for (int32 Shot = 1; Shot <= 5; ++Shot)
+	{
+		Picture(0.6f, FString::Printf(TEXT("Pet%d.png"), Shot), false);
+	}
+	Later(0.f, [this]
+	{
+		TestEqual(TEXT("The cat was petted"), Pets(), FString(TEXT("1 / 10")));
+		Player()->SetViewTarget(Player()->GetPawn());
+	});
+	Picture(0.3f, TEXT("Pet6.png"));
+	return true;
+}
+
 /** Plays the real game for a minute and photographs the window. Only runs in the game, not in the editor. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenTest, "LimanScreen.Harbor", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
 bool FScreenTest::RunTest(const FString& Parameters)

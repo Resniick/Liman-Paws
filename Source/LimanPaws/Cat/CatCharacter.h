@@ -42,7 +42,13 @@ private:
 	void HandleLook(const FInputActionValue& Value);
 	void HandleLookStick(const FInputActionValue& Value);
 	void Look(const FVector2D& Turn); // degrees
-	void CircleLegs(const AActor& Person);
+
+	/** Follows the outline of someone's legs with one side against them. */
+	void RubAgainst(const AActor& Who);
+
+	/** A person takes up more room than their legs do. While rubbing, the cat may come closer than that. */
+	void AllowClose(AActor& Who);
+	void EndClose();
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatBehaviorComponent> Behavior;
@@ -67,4 +73,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCatControls> Controls;
+
+	/** Whose legs the cat may come close to. Until it has walked away again, also after rubbing. */
+	TWeakObjectPtr<AActor> CloseTo;
+	float RubDirection = 1.f; // 1 keeps them on the right, -1 on the left
 };

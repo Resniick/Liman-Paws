@@ -47,15 +47,28 @@ public:
 
 	void Apply(const FHumanPose& Pose);
 
+	const FHumanPoseInput& GetInput() const { return Input; }
+
+	/** The palm of the left (0) or right (1) hand, in the world. */
+	FVector GetHand(int32 Side) const;
+
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
+	/** Decides which hand is on the cat and where. */
+	void FollowCat(float DeltaTime);
+
+	/** Tells the cat where the legs are. */
+	void ShowLegs() const;
+
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 
 	UPROPERTY()
 	TObjectPtr<AHumanCharacter> Person;
 
+	int32 Hand = INDEX_NONE; // on the cat
+	FHumanPose Shown;
 	FHumanPoseInput Input;
 };

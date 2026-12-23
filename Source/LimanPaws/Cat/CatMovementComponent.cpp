@@ -35,7 +35,7 @@ float UCatMovementComponent::GetMaxSpeed() const
 {
 	if (Behavior && Behavior->GetCurrentAction() == ECatAction::Purr)
 	{
-		return RubSpeed;
+		return bAgainstLegs ? RubSpeed : WalkSpeed;
 	}
 	return IsSprinting() ? SprintSpeed : bWantsToSprint ? TrotSpeed : bWantsToStalk ? StalkSpeed : WalkSpeed;
 }

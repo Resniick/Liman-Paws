@@ -38,6 +38,25 @@ float UCatInterestComponent::GroundDistance(const FVector& A, const FVector& B)
 	return FMath::Abs(A.Z - B.Z) > LimanInterest::MaxHeightDifference ? TNumericLimits<float>::Max() : float(FVector::Dist2D(A, B));
 }
 
+float UCatInterestComponent::GapToLegs(const AActor& Who, const FVector& From, FVector& Out)
+{
+	const UCatInterestComponent* Interest = Who.FindComponentByClass<UCatInterestComponent>();
+	const bool bLegs = Interest && !Interest->Legs.IsEmpty();
+	const float Radius = bLegs ? Interest->LegRadius : Who.GetSimpleCollisionRadius();
+	const FVector Flat(1.f, 1.f, 0.f), Here = From * Flat;
+	FVector Nearest = (bLegs ? Interest->Legs[0] : Who.GetActorLocation()) * Flat;
+	for (int32 Leg = 1; bLegs && Leg < Interest->Legs.Num(); ++Leg)
+	{
+		const FVector Between = FMath::ClosestPointOnSegment(Here, Interest->Legs[Leg - 1] * Flat, Interest->Legs[Leg] * Flat);
+		if (Leg == 1 || FVector::DistSquared(Here, Between) < FVector::DistSquared(Here, Nearest))
+		{
+			Nearest = Between;
+		}
+	}
+	Out = (Here - Nearest).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	return float(FVector::Dist(Here, Nearest)) - Radius;
+}
+
 void UCatInterestComponent::OnRegister()
 {
 	Super::OnRegister();

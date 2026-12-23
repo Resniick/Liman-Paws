@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatControls.h"
+#include "Cat/CatInterestComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
 #include "Cat/CatStaminaComponent.h"
@@ -23,8 +24,8 @@ namespace
 	constexpr float CapsuleRadius = 12.f;
 	constexpr float CapsuleHalfHeight = 14.f;
 
-	/** How far from the middle of a person the cat circles, in cm. */
-	constexpr float RubDistance = 42.f;
+	/** Between the cat's middle and a leg it rubs against, in cm: half its width, and what the pose leans over. */
+	constexpr float RubGap = UCatPoseComponent::Flank + 1.4f;
 
 	/** Camera turning speed for the gamepad stick, in degrees per second. */
 	constexpr float StickTurnSpeed = 170.f;
@@ -84,18 +85,73 @@ UCatMovementComponent* ACatCharacter::GetCatMovement() const
 void ACatCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (const AActor* Person = Behavior->GetTarget())
+	AActor* Who = Behavior->GetTarget();
+	if (CloseTo.IsStale() || (Who && Who != CloseTo))
 	{
-		CircleLegs(*Person);
+		EndClose();
+	}
+	if (Who)
+	{
+		if (!CloseTo.IsValid())
+		{
+			AllowClose(*Who);
+		}
+		RubAgainst(*Who);
+		return;
+	}
+
+	GetCatMovement()->bAgainstLegs = false;
+	Pose->SetRubSide(0.f);
+	if (const AActor* Left = CloseTo.Get())
+	{
+		FVector Out;
+		if (UCatInterestComponent::GapToLegs(*Left, GetActorLocation(), Out) < UCatPoseComponent::Flank)
+		{
+			AddMovementInput(Out * 2.f); // Around the legs, not through them.
+		}
+		if (FVector::Dist2D(GetActorLocation(), Left->GetActorLocation()) > Left->GetSimpleCollisionRadius() + CapsuleRadius + 1.f)
+		{
+			EndClose();
+		}
 	}
 }
 
-void ACatCharacter::CircleLegs(const AActor& Person)
+void ACatCharacter::AllowClose(AActor& Who)
 {
-	const FVector From = (GetActorLocation() - Person.GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, -GetActorForwardVector());
-	const FVector Around(-From.Y, From.X, 0.f);
-	const float TooFar = float(FVector::Dist2D(GetActorLocation(), Person.GetActorLocation())) - RubDistance;
-	AddMovementInput((Around - From * FMath::Clamp(TooFar / 15.f, -1.f, 2.f)).GetSafeNormal());
+	CloseTo = &Who;
+	GetCapsuleComponent()->IgnoreActorWhenMoving(&Who, true);
+	if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Who.GetRootComponent()))
+	{
+		Body->IgnoreActorWhenMoving(this, true);
+	}
+
+	// Go round the way the cat is already heading.
+	FVector Out;
+	UCatInterestComponent::GapToLegs(Who, GetActorLocation(), Out);
+	RubDirection = FVector::CrossProduct(Out, GetActorForwardVector()).Z < 0.f ? -1.f : 1.f;
+}
+
+void ACatCharacter::EndClose()
+{
+	GetCapsuleComponent()->ClearMoveIgnoreActors();
+	if (AActor* Who = CloseTo.Get())
+	{
+		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Who->GetRootComponent()))
+		{
+			Body->IgnoreActorWhenMoving(this, false);
+		}
+	}
+	CloseTo = nullptr;
+}
+
+void ACatCharacter::RubAgainst(const AActor& Who)
+{
+	FVector Out;
+	const float TooFar = UCatInterestComponent::GapToLegs(Who, GetActorLocation(), Out) - RubGap;
+	const FVector Around = FVector(-Out.Y, Out.X, 0.f) * RubDirection;
+	AddMovementInput((Around - Out * FMath::Clamp(TooFar / 5.f, -1.5f, 3.f)).GetSafeNormal());
+	GetCatMovement()->bAgainstLegs = TooFar < 8.f;
+	Pose->SetRubSide(RubDirection * FMath::Clamp(1.f - TooFar / 12.f, 0.f, 1.f));
 }
 
 void ACatCharacter::PawnClientRestart()

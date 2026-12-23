@@ -34,7 +34,7 @@ public:
 
 	/** How long petting takes. */
 	UPROPERTY(EditAnywhere, Category = "People")
-	float PetSeconds = 4.f;
+	float PetSeconds = 6.f;
 
 	UMoodTrustComponent* GetMoodTrust() const { return MoodTrust; }
 	bool IsPetting() const { return PetLeft > 0.f; }

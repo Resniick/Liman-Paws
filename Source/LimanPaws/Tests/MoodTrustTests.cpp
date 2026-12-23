@@ -94,7 +94,7 @@ bool FMoodPetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Four seconds give a pet"), Pets, 1);
 	TestTrue(TEXT("The person is charmed"), Person->GetMoodTrust()->GetMood() == EHumanMood::Charmed);
 	TestTrue(TEXT("and crouches down"), Person->IsPetting());
-	Game.Rub(Person, 5.f);
+	Game.Rub(Person, 7.f);
 	TestEqual(TEXT("More rubbing does not give another"), Pets, 1);
 	TestFalse(TEXT("They stand up again"), Person->IsPetting());
 	return true;
@@ -310,6 +310,7 @@ bool FHumanPoseTest::RunTest(const FString& Parameters)
 	const auto End = [](const FTransform& Part, float Length) { return Part.TransformPosition(FVector(0.f, 0.f, -Length)); };
 	FHumanPoseInput Petting;
 	Petting.Pet = 1.f;
+	Petting.Reach[1] = 1.f;
 	const FVector Hand = End(HumanPose::Compute(Petting).Parts[HumanPart::LowerArm1], HumanPose::ArmHalf);
 	TestTrue(FString::Printf(TEXT("A petting hand is on the cat's back: %s"), *Hand.ToCompactString()), Hand.Z > 22.f && Hand.Z < 36.f && Hand.X > 35.f && Hand.X < 60.f);
 

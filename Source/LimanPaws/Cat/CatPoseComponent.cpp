@@ -54,6 +54,14 @@ void UCatPoseComponent::Apply(const FCatPose& Pose)
 		}
 	}
 	Body->SetPose(CatPose::Names(), Pose.Bones);
+	Shown = Pose;
+}
+
+FVector UCatPoseComponent::GetBackSpot(float Along) const
+{
+	constexpr float Skin = 5.f; // cm from the spine to the fur on top
+	const FVector Shoulders = Shown.Bones[CatBone::neck1].GetLocation(), Rump = Shown.Bones[CatBone::pelvis].GetLocation();
+	return GetComponentTransform().TransformPosition(FMath::Lerp(Shoulders, Rump, Along) + FVector(0.f, 0.f, Skin));
 }
 
 void UCatPoseComponent::FollowGround(float DeltaTime)
@@ -107,6 +115,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Blend(Input.Loaf, Action == ECatAction::Loaf, 2.5f);
 	Blend(Input.Groom, Action == ECatAction::Groom, 4.f);
 	Blend(Input.Purr, Action == ECatAction::Purr, 4.f);
+	Input.RubSide = FMath::FInterpTo(Input.RubSide, RubSide, DeltaTime, 6.f);
 	SwipeLeft = FMath::Max(SwipeLeft - DeltaTime, 0.f);
 	Input.Swipe = FMath::Sin(SwipeLeft / SwipeSeconds * UE_PI);
 

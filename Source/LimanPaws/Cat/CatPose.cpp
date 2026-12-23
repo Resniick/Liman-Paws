@@ -374,7 +374,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		{
 			Height += Segment < 5 ? Tail.Curl : Tail.Hook;
 			Height += Gallop * 9.f * Wave(S * UE_TWO_PI - Segment * 0.7f);
-			Sideways += Tail.Wrap - Bend * 0.12f;
+			Sideways += Tail.Wrap - Bend * 0.12f + Lean * 9.f * Tip; // the tip curls round the leg
 		}
 		const float Lazy = Wave(In.Time * 1.5f - Segment * 0.55f) * (3.f + 14.f * Tip) * (1.f - 0.8f * Gallop) * (1.f - 0.85f * Still);
 		const float Twitch = In.Crouch * Tip * Tip * 22.f * Wave(In.Time * 6.f) + In.Purr * (1.f - Still) * 3.f * Wave(In.Time * 34.f + Segment);

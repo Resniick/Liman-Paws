@@ -18,6 +18,7 @@ namespace LimanPeople
 	constexpr float HalfHeight = 90.f; // cm
 	constexpr float TurnSpeed = 220.f; // degrees/s
 
+	constexpr float AtTheLegs = 75.f;  // cm
 	constexpr float Arrived = 20.f;    // cm from a point
 	constexpr float GiveUpAfter = 1.5f; // seconds without getting closer
 }
@@ -57,9 +58,12 @@ void AHumanCharacter::Tick(float DeltaSeconds)
 	const EHumanMood Mood = MoodTrust->GetMood();
 	PetLeft = Mood == EHumanMood::Annoyed ? 0.f : FMath::Max(PetLeft - DeltaSeconds, 0.f);
 
-	if (IsPetting() || Mood == EHumanMood::Curious)
+	// Turns to a cat that comes near, but stands still once it is at the legs. Eyes and hands follow it from there.
+	const AActor* Cat = MoodTrust->GetCat();
+	const bool bAtTheLegs = Cat && FVector::Dist2D(Cat->GetActorLocation(), GetActorLocation()) < LimanPeople::AtTheLegs;
+	if (IsPetting() || Mood == EHumanMood::Curious || (Mood == EHumanMood::Charmed && bAtTheLegs))
 	{
-		if (const AActor* Cat = MoodTrust->GetCat())
+		if (Cat && !IsPetting() && !bAtTheLegs)
 		{
 			const FRotator ToCat(0.f, (Cat->GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0.f);
 			SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), ToCat, DeltaSeconds, LimanPeople::TurnSpeed));

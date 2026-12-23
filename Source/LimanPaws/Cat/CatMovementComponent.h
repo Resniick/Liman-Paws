@@ -32,7 +32,7 @@ public:
 
 	/** While circling a person's legs. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	float RubSpeed = 60.f;
+	float RubSpeed = 40.f;
 
 	/** How high a standing jump reaches, in cm. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
@@ -41,6 +41,9 @@ public:
 	/** Set from the controls. */
 	bool bWantsToSprint = false;
 	bool bWantsToStalk = false;
+
+	/** Rubbing against someone right now, not just on the way to them. */
+	bool bAgainstLegs = false;
 
 	/** Sprinting right now, not just holding the button. */
 	bool IsSprinting() const;
