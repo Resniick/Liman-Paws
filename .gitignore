@@ -1,0 +1,27 @@
+# Unreal output, rebuilt on demand
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Builds/
+
+# IDE files, generated from the .uproject
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.VC.db
+*.opensdf
+*.sdf
+.vsconfig
+
+# Personal to one machine
+.mcp.json
+.claude/settings.local.json
+.superpowers/
+*.log
+Thumbs.db
+desktop.ini
+__pycache__/

@@ -1,0 +1,31 @@
+# Audio credits
+
+## Music
+
+| Track | File | Use |
+|---|---|---|
+| Harbor at Daybreak | _not added yet_ | Exploring, harbor, gentle missions |
+| Morning in Antalya | _not added yet_ | Exploring, harbor, gentle missions |
+| Cobblestone Paws | _not added yet_ | Exploring, harbor, gentle missions |
+
+These three tracks are **AI-generated**. They were made on 23 December 2026 with Google's Lyria music
+model through the Gemini app. Each one carries Google's inaudible SynthID watermark and an embedded C2PA
+record stating that it was created by Google Generative AI.
+
+They are **not** covered by this repository's MIT license, and no license to reuse them is offered here.
+
+### Combat track
+
+There isn't one yet. `SourceAudio/Music/Combat/` is a placeholder. Without a combat track the game quietens
+and muffles the ambient music and adds a synthesized tension layer.
+
+## Sound effects
+
+Cat voices, purring and other effects are synthesized inside Unreal Engine with MetaSounds for this project.
+They contain no recorded or third-party samples and are covered by the MIT license.
+
+## Adding a track
+
+1. Put the source file in `SourceAudio/Music/Ambient/` or `SourceAudio/Music/Combat/`.
+2. Add a row above with where it came from and what it may be used for.
+3. Do not add audio whose origin or terms are unknown.
