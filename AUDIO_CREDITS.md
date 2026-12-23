@@ -4,9 +4,9 @@
 
 | Track | File | Use |
 |---|---|---|
-| Harbor at Daybreak | _not added yet_ | Exploring, harbor, gentle missions |
-| Morning in Antalya | _not added yet_ | Exploring, harbor, gentle missions |
-| Cobblestone Paws | _not added yet_ | Exploring, harbor, gentle missions |
+| Harbor at Daybreak | `SourceAudio/Music/Ambient/harbor_at_daybreak.mp3` | Exploring, harbor, gentle missions |
+| Morning in Antalya | `SourceAudio/Music/Ambient/morning_in_antalya.mp3` | Exploring, harbor, gentle missions |
+| Cobblestone Paws | `SourceAudio/Music/Ambient/cobblestone_paws.mp3` | Exploring, harbor, gentle missions |
 
 These three tracks are **AI-generated**. They were made on 23 December 2026 with Google's Lyria music
 model through the Gemini app. Each one carries Google's inaudible SynthID watermark and an embedded C2PA
