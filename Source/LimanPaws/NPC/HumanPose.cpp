@@ -203,8 +203,8 @@ namespace
 			// Upper lids follow the eyes. Brows and the corners of the mouth slide.
 			const float Open = FMath::Clamp(Look.Pitch * 0.6f, -14.f, 8.f) + 5.f * FMath::Min(In.Brows, 0.f) - 4.f * FMath::Max(In.Smile, 0.f);
 			Body.Place(Side.Lid, Ball, Head * Bent(FMath::Lerp(Open, -45.f, In.Blink)));
-			const float Cross = FMath::Max(-In.Brows, 0.f);
-			Body.Place(Side.Brow, Body.Carry(HumanBone::head, HumanRest[Side.Brow].Joint + FVector(0.f, -0.35f * Side.Out * Cross, In.Brows * (In.Brows > 0.f ? 0.6f : 0.45f))), Head * Bent(0.f, 0.f, -9.f * Side.Out * Cross));
+			const float Cross = FMath::Max(-In.Brows, 0.f), Kind = FMath::Max(In.Brows, 0.f);
+			Body.Place(Side.Brow, Body.Carry(HumanBone::head, HumanRest[Side.Brow].Joint + FVector(0.f, -0.35f * Side.Out * Cross, In.Brows * (In.Brows > 0.f ? 0.6f : 0.45f))), Head * Bent(0.f, 0.f, (12.f * FMath::Min(Kind, 0.6f) - 9.f * Cross) * Side.Out));
 			const float Glad = FMath::Max(In.Smile, 0.f), Cold = FMath::Max(-In.Smile, 0.f);
 			Body.Place(Side.Mouth, Body.Carry(HumanBone::head, HumanRest[Side.Mouth].Joint + FVector(-0.3f * Glad, 0.42f * Side.Out * Glad, 0.55f * Glad - 0.4f * Cold)), Head);
 		}

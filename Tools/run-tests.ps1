@@ -3,7 +3,8 @@
 # -Render draws for real, for the picture checks: run-tests.ps1 -Filter LimanVisual -Render saves pictures to
 # Saved/Pictures. They are for looking at, so they are not part of the normal run.
 # -Game plays the real game instead of the editor, with its own save, for run-tests.ps1 -Filter LimanScreen -Game.
-param([string]$Filter = 'LimanPaws', [switch]$ShowInfo, [switch]$Render, [switch]$Game)
+# -Size is how large the game is drawn then.
+param([string]$Filter = 'LimanPaws', [switch]$ShowInfo, [switch]$Render, [switch]$Game, [string]$Size = '1280x720')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $engine = & (Join-Path $PSScriptRoot 'find-engine.ps1')
@@ -13,8 +14,9 @@ $report = Join-Path $root "Saved\TestReport\$name"
 $log = Join-Path $root "Saved\Logs\Tests-$name.log"
 if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report -Recurse -Force }
 
+$wide, $high = $Size -split 'x'
 # In the editor, start on an empty map: a map that is already open cannot be played by a test.
-$start = if ($Game) { "-game -windowed -ResX=1280 -ResY=720 -UserDir=`"$root/Saved/GameTest/`"" } else { '/Engine/Maps/Entry -NoLiveCoding' }
+$start = if ($Game) { "-game -windowed -ResX=$wide -ResY=$high -ForceRes -UserDir=`"$root/Saved/GameTest/`"" } else { '/Engine/Maps/Entry -NoLiveCoding' }
 
 if ($Game) {
     # A new game every time, in a folder only this test uses.

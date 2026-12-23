@@ -188,6 +188,14 @@ bool FHumanFaceTest::RunTest(const FString& Parameters)
 	In.Brows = -1.f;
 	TestTrue(TEXT("Annoyed, they sink"), Up(HumanPose::Compute(In), HumanBone::mouth_r, HumanPose::Rest(HumanBone::mouth_r).Joint) < -0.2f);
 	TestTrue(TEXT("and so do the brows"), Up(HumanPose::Compute(In), HumanBone::brow_r, HumanPose::Rest(HumanBone::brow_r).Joint) < -0.2f);
+	const auto Kindness = [&] // how much more the inner end of the brow is lifted than the outer one
+	{
+		const FVector Middle = HumanPose::Rest(HumanBone::brow_r).Joint;
+		return Up(HumanPose::Compute(In), HumanBone::brow_r, Middle - FVector(0.f, 2.f, 0.f)) - Up(HumanPose::Compute(In), HumanBone::brow_r, Middle + FVector(0.f, 2.f, 0.f));
+	};
+	TestTrue(TEXT("Annoyed, the brows slant down to the nose"), Kindness() < -0.3f);
+	In.Brows = 0.4f;
+	TestTrue(TEXT("Petting a cat, they slant the other way"), Kindness() > 0.15f);
 	return true;
 }
 

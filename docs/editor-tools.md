@@ -6,7 +6,7 @@ script without opening a window. A script must log `<file name> done` as its las
 | Asset | From a script | How |
 |---|---|---|
 | Material | Works | `MaterialEditingLibrary` |
-| Static mesh | Works | `DynamicMesh` and Geometry Script, then `create_new_static_mesh_asset_from_mesh` |
+| Static mesh | Works | From Blender by FBX, with Nanite; or `DynamicMesh` and Geometry Script |
 | MetaSound | Works | `MetaSoundBuilderSubsystem`, then `MetaSoundEditorSubsystem.build_to_asset` |
 | Music import (MP3) | Works | `AssetImportTask`; no conversion to WAV needed |
 | Input action | Works | `AssetTools.create_asset` |
@@ -25,15 +25,18 @@ The first run on a computer is slow while Unreal compiles its own shaders. Later
 Close the editor first, then run these in order. Each can be run again at any time.
 
 1. `Tools/import_music.py`: the three tracks and the tension bed
-2. `Tools/make_materials.py`: the shared materials
+2. `Tools/make_materials.py`: the material of the trinket
 3. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
 4. `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`: the cat, its fur and `BP_Cat`
 5. `Tools/run-blender.ps1` with `Tools/blender/make_people.py` and `Tools/blender/make_fabrics.py`, then
    `Tools/import_people.py`: the six townspeople, their hair and a Blueprint for each
 6. `Tools/make_trinket.py`: the trinket and `BP_Trinket`
 7. `Tools/make_world_sounds.py`: a splash, a find and a pet
-8. `Tools/make_harbor_kit.py`: houses, stalls, boats, trees and things to knock over
-9. `Tools/build_harbor.py`: the map `L_Harbor`, the first mission and `BP_LimanGameMode`
+8. `Tools/run-blender.ps1` with `Tools/blender/make_textures.py`, `make_leaves.py` and `make_town.py`, then
+   `Tools/import_town.py`: stone, plaster, wood, tiles and water, and the 47 pieces the town is put together from
+9. `Tools/make_missions.py`: the missions
+10. `Tools/make_map.py`: the picture of the map (see below)
+11. `Tools/build_harbor.py`: the map `L_Harbor` and `BP_LimanGameMode`
 
 The map is built entirely by the last script. Changes made to it by hand are lost when the script runs again.
 
@@ -53,6 +56,16 @@ Their clothes are cut from the shape of the body, a little too large, and fall i
 That takes a minute or two, so the result is kept until the script is run with `dress`. `make_people.py` also writes
 `HumanSkeleton.inl`, which is how the game knows where the joints are.
 
+The town is made of repeating surfaces and of pieces. `liman_tile.py` lays stones, planks and tiles so that a picture
+fits onto itself, and `make_textures.py` paints them. `liman_build.py` is for shapes: boxes with worn edges, turned
+things, ropes, cloth, walls with openings. `town_houses.py` and `town_things.py` use it, and `town_surfaces.py` lists
+which surface each part has, for Blender and Unreal alike. `make_town.py HouseBay look` makes one piece and takes a
+picture. To import only some, set `LIMAN_ONLY`, for example to `materials` or `Boat Stall`.
+
+When the town has changed, the map in the book is painted again: `Tools/run-tests.ps1 -Filter LimanVisual.Map -Render`
+takes a photo from above, `Tools/run-blender.ps1 -Script Tools/blender/paint_map.py` paints it, `Tools/make_map.py`
+brings it in.
+
 The game's icon comes from `python Tools/make_icon.py`, which needs only Python.
 
 Two ways to look at the results. Both save pictures to `Saved/Pictures`:
@@ -67,6 +80,14 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
   from behind
 - `Tools/run-tests.ps1 -Filter LimanScreen.Rub -Game`: the cat against someone's legs, and being petted
 - `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
+- `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in twelve pictures
+- `Tools/run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo`: how fast the game is on every
+  graphics quality, in five places. The log ends with what each part of a picture costs
+
+How fast the game has to be: 60 pictures a second on the quality it picks. `Config/DefaultScalability.ini` says how
+strong a PC each quality needs. When a PC cannot keep up, the world is drawn smaller and sharpened up to the size of the
+screen (`r.DynamicRes` in `Config/DefaultEngine.ini`). When the look gets much heavier, raise `Look` in
+`LimanSettings.h`, so that everyone's PC is measured again.
 
 How the cat moves is decided by code, not by animation files. `CatSteps` puts each paw down and keeps it there,
 `CatPose` bends the body to suit, and `UPosedMeshComponent` shows it. The table of gaits is at the top of `CatPose.cpp`.

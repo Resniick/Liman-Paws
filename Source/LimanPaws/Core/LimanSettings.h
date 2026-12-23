@@ -35,6 +35,9 @@ public:
 	float GetMusicGain() const { return FMath::Square(MusicVolume); }
 	float GetEffectsGain() const { return FMath::Square(EffectsVolume); }
 
+	/** Whether the graphics quality was measured or chosen for how the game looks now. */
+	bool IsQualityPicked() const { return LookPicked == Look; }
+
 	/** Measures this PC and picks the graphics quality, the first time the game is started on it. Takes a second. */
 	void PickQualityOnFirstLaunch();
 
@@ -48,5 +51,10 @@ private:
 	UPROPERTY(Config) float EffectsVolume = DefaultVolume;
 	UPROPERTY(Config) float MouseSensitivity = 1.f;
 	UPROPERTY(Config) bool bInvertY = false;
-	UPROPERTY(Config) bool bQualityPicked = false;
+
+	/** Raise this when the game gets much heavier or lighter to draw, and every PC is measured again. 0.1 had none. */
+	static constexpr int32 Look = 2;
+
+	/** The look that the quality was picked for. */
+	UPROPERTY(Config) int32 LookPicked = 0;
 };

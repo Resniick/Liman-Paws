@@ -1,4 +1,4 @@
-"""Builds the materials the painted meshes use. Run this before the scripts that make meshes.
+"""Builds the material of pieces painted with vertex colors. Run this before make_trinket.py.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/make_materials.py
 """
@@ -8,8 +8,9 @@ import sys
 import unreal
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from liman_material import OUT, finish, link, new_material, node, output, shader
-from liman_mesh import COBBLES, PAINTED, WATER
+from liman_material import OUT, finish, link, new_material, node, output
+from liman_mesh import PAINTED
+
 
 def paint_color(m):
     """The color the mesh was painted. Where the paint's alpha is 0, it is dyed with a color chosen per object."""
@@ -34,56 +35,5 @@ def painted():
     finish(m, PAINTED)
 
 
-def cobbles():
-    """Paving stones about 28 cm wide, laid by the position in the world so neighbouring pieces line up."""
-    m = new_material(COBBLES)
-    where = node(m, unreal.MaterialExpressionWorldPosition, -900, 700)
-    stones = node(m, unreal.MaterialExpressionNoise, -650, 700, scale=0.036, quality=1, levels=1, turbulence=False,
-                  noise_function=unreal.NoiseFunction.NOISEFUNCTION_VORONOI_ALU, output_min=0.0, output_max=1.0)
-    patches = node(m, unreal.MaterialExpressionNoise, -650, 950, scale=0.004, quality=1, levels=2, turbulence=False,
-                   noise_function=unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_ALU, output_min=0.0, output_max=1.0)
-    link(where, "", stones, "World Position")
-    link(where, "", patches, "World Position")
-    # The noise is 0 in the middle of a stone and grows towards its edge.
-    shade = shader(m, -350, 700, "return (1.0 - 0.5 * smoothstep(0.42, 0.75, Stone)) * lerp(0.82, 1.08, Patch);",
-                   unreal.CustomMaterialOutputType.CMOT_FLOAT1, {"Stone": stones, "Patch": patches})
-    color = node(m, unreal.MaterialExpressionMultiply, -100, 300)
-    link(paint_color(m), "", color, "A")
-    link(shade, "", color, "B")
-    output(color, "", OUT.MP_BASE_COLOR)
-    output(node(m, unreal.MaterialExpressionConstant, -300, 500, r=0.9), "", OUT.MP_ROUGHNESS)
-    finish(m, COBBLES)
-
-
-def water():
-    """Turquoise by the quay, deep blue further out, with small waves that calm down in the distance."""
-    m = new_material(WATER)
-    where = node(m, unreal.MaterialExpressionWorldPosition, -900, 0)
-    time = node(m, unreal.MaterialExpressionTime, -900, 200)
-    depth = node(m, unreal.MaterialExpressionPixelDepth, -900, 350)
-    waves = shader(m, -500, 100, """
-        const float2 way[4] = { float2(0.8, 0.6), float2(-0.5, 0.87), float2(0.95, -0.3), float2(-0.2, -0.98) };
-        const float size[4] = { 0.021, 0.034, 0.057, 0.09 };
-        const float speed[4] = { 1.1, 1.5, 2.1, 2.7 };
-        float2 tilt = 0;
-        for (int i = 0; i < 4; i++)
-        {
-            tilt += way[i] * cos(dot(Where.xy, way[i]) * size[i] + Seconds * speed[i]) * 0.045;
-        }
-        tilt *= saturate(1.0 - Distance / 14000.0) * 0.9 + 0.1;
-        return normalize(float3(tilt, 1));""", unreal.CustomMaterialOutputType.CMOT_FLOAT3,
-                   {"Where": where, "Seconds": time, "Distance": depth})
-    color = shader(m, -500, -150, """
-        float out_at_sea = pow(saturate((-1500.0 - Where.x) / 7000.0), 0.6);
-        return lerp(float3(0.03, 0.42, 0.38), float3(0.006, 0.085, 0.17), out_at_sea);""",
-                   unreal.CustomMaterialOutputType.CMOT_FLOAT3, {"Where": where})
-    output(color, "", OUT.MP_BASE_COLOR)
-    output(waves, "", OUT.MP_NORMAL)
-    output(node(m, unreal.MaterialExpressionConstant, -300, 350, r=0.12), "", OUT.MP_ROUGHNESS)
-    finish(m, WATER)
-
-
 painted()
-cobbles()
-water()
 unreal.log("make_materials done")

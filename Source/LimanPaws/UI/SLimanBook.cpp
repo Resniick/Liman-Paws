@@ -287,13 +287,13 @@ TSharedRef<SWidget> SLimanBook::MakeMap(const FBookView& View, const ALimanGameM
 	const TSharedRef<SConstraintCanvas> Marks = SNew(SConstraintCanvas);
 	const auto Put = [&Marks](const FVector2D& At, const TSharedRef<SWidget>& What, float Below = 0.f)
 	{
-		Marks->AddSlot().AutoSize(true).Alignment(FVector2D(0.5f, Below > 0.f ? 0.f : 0.5f)).Offset(FMargin(float(At.X) * MapSize, float(At.Y) * MapSize + Below, 0.f, 0.f)) [ What ];
+		Marks->AddSlot().AutoSize(true).Alignment(FVector2D(0.5f, Below > 0.f ? 0.f : Below < 0.f ? 1.f : 0.5f)).Offset(FMargin(float(At.X) * MapSize, float(At.Y) * MapSize + Below, 0.f, 0.f)) [ What ];
 	};
 	for (const FLimanMapName& Name : Mode.MapNames)
 	{
 		Put(Mode.GetMapArea().Place(FVector(Name.Place, 0.f)), WriteOnMap(Name.Name, 13, false, LimanStyle::FadedInk));
 	}
-	TArray<TPair<const FMapPlace*, float>> Names; // and how far below its place each is written
+	TArray<TPair<const FMapPlace*, float>> Names; // and how far below its place each is written, or above
 	for (const FMapPlace& Place : View.Places)
 	{
 		float Below = 0.f;
@@ -326,9 +326,12 @@ TSharedRef<SWidget> SLimanBook::MakeMap(const FBookView& View, const ALimanGameM
 			Names.Emplace(&Place, Below);
 		}
 	}
-	for (const TPair<const FMapPlace*, float>& Name : Names) // Over every mark, also when the cat sits beside someone.
+	const FMapPlace* Me = View.Places.FindByPredicate([](const FMapPlace& Place) { return Place.Kind == FMapPlace::EKind::Cat; });
+	for (const TPair<const FMapPlace*, float>& Name : Names)
 	{
-		Put(Name.Key->At, WriteOnMap(Name.Key->Name, 13, true, LimanStyle::Ink), Name.Value);
+		const FVector2D Off = Me ? (Me->At - Name.Key->At) * MapSize : FVector2D(MapSize, MapSize);
+		const bool bCovered = FMath::Abs(Off.X) < 50.f && Off.Y > -10.f && Off.Y < 60.f; // The cat sits where the name would be.
+		Put(Name.Key->At, WriteOnMap(Name.Key->Name, 13, true, LimanStyle::Ink), bCovered ? -Name.Value : Name.Value);
 	}
 	return SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth()

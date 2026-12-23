@@ -44,6 +44,12 @@ def skin_material(skin, shape):
     profile_path = f"{FOLDER}/SSP_Skin"
     liman_assets.clear_for(profile_path)
     profile = unreal.AssetToolsHelpers.get_asset_tools().create_asset("SSP_Skin", FOLDER, unreal.SubsurfaceProfile, unreal.SubsurfaceProfileFactory())
+    light = profile.get_editor_property("settings")
+    # Unreal's own values spread red light for centimeters, and take a hat for thin skin that light shines through: faces glow red in its shade.
+    for name, value in dict(enable_burley=True, enable_mean_free_path=True, surface_albedo=unreal.LinearColor(0.80, 0.52, 0.42), mean_free_path_color=unreal.LinearColor(1.0, 0.45, 0.32),
+                            mean_free_path_distance=0.6, extinction_scale=8.0, transmission_tint_color=unreal.LinearColor(0.2, 0.17, 0.15)).items():
+        light.set_editor_property(name, value)
+    profile.set_editor_property("settings", light)
     liman_assets.save(profile, profile_path)
     path = f"{FOLDER}/M_PersonSkin"
     m = new_material(path)

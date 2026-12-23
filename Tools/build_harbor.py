@@ -8,14 +8,18 @@ The map is 120 x 120 m. X points inland, Y along the shore, Z up, in cm:
   terrace    1800 to 6000       z = 300, with the square, the tea garden and more houses
 Changes made to the map by hand are lost when this runs again. Change this file instead.
 """
+import math
 import os
+import random
 import sys
 
 import unreal
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import liman_assets
-from liman_mesh import COBBLES, WATER, rgb
+from liman_mesh import rgb
+
+SLABS, SETTS, SEA_FLOOR, SEA_WATER = (f"/Game/Materials/{name}" for name in ("MI_Ground", "MI_GroundSetts", "M_SeaFloor", "M_Sea"))
 
 MAP = "/Game/Maps/L_Harbor"
 SEA, QUAY, TERRACE = -90, 0, 300
@@ -77,7 +81,7 @@ def place_mesh(asset, x, y, z, turn=None):
 def piece(mesh):
     asset = unreal.load_asset(f"/Game/Town/SM_{mesh}")
     if not asset:
-        raise RuntimeError(f"There is no SM_{mesh}. Run make_harbor_kit.py first")
+        raise RuntimeError(f"There is no SM_{mesh}. Run import_town.py first")
     return asset
 
 
@@ -93,11 +97,10 @@ def put(mesh, x, y, z, yaw=0.0, dye=None, scale=(1, 1, 1), pitch=0.0, roll=0.0, 
     return actor
 
 
-def ground(x0, x1, y0, y1, top, thick, dye, material=COBBLES):
+def ground(x0, x1, y0, y1, top, thick, dye, material=SLABS):
     actor = put("Block", (x0 + x1) / 2, (y0 + y1) / 2, top, dye=dye,
                 scale=((x1 - x0) / 100, (y1 - y0) / 100, thick / 100), folder="Ground")
-    if material:
-        actor.static_mesh_component.set_material(0, unreal.load_asset(material))
+    actor.static_mesh_component.set_material(0, unreal.load_asset(material))
     return actor
 
 
@@ -124,14 +127,16 @@ def invisible_wall(x, y, size_x, size_y):
 
 
 def land():
-    ground(-1500, 1800, -EDGE, EDGE, QUAY, 500, "#b9a684")
-    ground(1800, EDGE, -EDGE, EDGE, TERRACE, 800, "#c2ab84")
-    ground(-1560, -1440, -EDGE, EDGE, QUAY + 1, 500, "#a5967f")  # The quay's edge, in darker stone.
-    ground(-20000, -1500, -20000, 20000, -520, 100, "#7f8f7a", None)
-    stairs = put("Stairs", 960, 1200, QUAY, dye="#cdbb9b")
-    stairs.static_mesh_component.set_material(0, unreal.load_asset(COBBLES))
-    stairs = put("Stairs", 960, -4100, QUAY, dye="#cdbb9b")
-    stairs.static_mesh_component.set_material(0, unreal.load_asset(COBBLES))
+    ground(-1500, 60, -EDGE, EDGE, QUAY, 500, "#fff3e0")
+    ground(60, 1800, -EDGE, EDGE, QUAY, 500, "#fff0dc", SETTS)
+    ground(1800, EDGE, -EDGE, EDGE, TERRACE, 800, "#fff4e4", SETTS)
+    ground(-20000, -1500, -20000, 20000, -470, 100, "#ffffff", SEA_FLOOR)
+    for i in range(30):
+        put("QuayEdge", -1500, -EDGE + 200 + i * 400, QUAY, folder="Ground")
+    for y in (1200, -4100):
+        put("Stairs", 960, y, QUAY)
+    for y, yaw in ((-5650, 0), (-5080, 180), (4950, 180), (5550, 0)):
+        put("Rocks", -1610, y, SEA + 12, yaw=yaw, folder="Waterfront")
     # A low wall along the terrace, open where the stairs arrive.
     y = -EDGE + 200
     while y < EDGE:
@@ -146,13 +151,16 @@ def land():
     sea = place_mesh(unreal.load_asset("/Engine/BasicShapes/Plane"), -1500 - 200000, 0, SEA)
     sea.set_actor_scale3d(unreal.Vector(4000, 8000, 1))
     sea.set_folder_path("Ground")
-    sea.static_mesh_component.set_material(0, unreal.load_asset(WATER))
+    sea.static_mesh_component.set_material(0, unreal.load_asset(SEA_WATER))
     sea.static_mesh_component.set_collision_profile_name("NoCollision")
     sea.static_mesh_component.set_editor_property("cast_shadow", False)
 
     invisible_wall(2250, -EDGE - 50, 7600, 100)
     invisible_wall(2250, EDGE + 50, 7600, 100)
     invisible_wall(EDGE + 50, 0, 100, 2 * EDGE)
+
+
+WALLS, LANE = [], []                                                  # where houses stand: x, and from which y to which; those with shops on the lane
 
 
 def houses():
@@ -164,6 +172,8 @@ def houses():
             continue
         kind, width, color = piece
         put(f"House{kind}", 100, y + width / 2, QUAY, dye=color)
+        WALLS.append((100, y + 90, y + width - 90))
+        LANE.append((width, y + width / 2))
         y += width + 40
     row = [("Small", 800, "#cf7f5c"), ("Bay", 1000, "#dfe4dd"), None, ("Tall", 900, "#e9cf9a"), ("Flat", 1100, "#e7dcc6"), ("Bay", 1000, "#d99a72")]
     y = 520
@@ -173,6 +183,8 @@ def houses():
             continue
         kind, width, color = piece
         put(f"House{kind}", 100, y + width / 2, QUAY, dye=color)
+        WALLS.append((100, y + 90, y + width - 90))
+        LANE.append((width, y + width / 2))
         y += width + 40
     back = [("Tall", 900, "#e3c08b"), ("Flat", 1100, "#e8dec9"), ("Bay", 1000, "#cd8560"), ("Small", 800, "#dce3df"),
             ("Tall", 900, "#ecd9ae"), ("Bay", 1000, "#d6a274"), ("Flat", 1100, "#e9e0cd"), ("Small", 800, "#d28d66"),
@@ -180,12 +192,48 @@ def houses():
     y = -5700
     for kind, width, color in back:
         put(f"House{kind}", 5350, y + width / 2, TERRACE, dye=color)
+        WALLS.append((5350, y + 90, y + width - 90))
         y += width + 30
     put("HouseFlat", 2900, -5350, TERRACE, yaw=-90, dye="#e2d3b4")
     put("HouseBay", 2700, 5350, TERRACE, yaw=90, dye="#d8a87c")
     put("HouseSmall", 3900, 5350, TERRACE, yaw=90, dye="#e8e1cf")
+    plants()
     for i in range(6):
         put("Cypress", 3900 + i * 190, -5750, TERRACE, yaw=i * 50, scale=(1, 1, 0.9 + i % 3 * 0.12))
+
+
+def plants():
+    """What grows along the walls: up them, in troughs, and between the stones."""
+    for kind, x, y, z, yaw, size in (("Bougainvillea", -303, -5390, QUAY, 0, 1.0), ("Vine", -303, -2060, QUAY, 0, 0.95), ("Bougainvillea", -303, 1240, QUAY, 0, 1.05), ("Bougainvillea", 4947, -2700, TERRACE, 0, 1.1),
+                                     ("Vine", 4947, 640, TERRACE, 0, 1.0), ("Bougainvillea", 4947, 3440, TERRACE, 0, 0.95), ("Vine", 503, -2950, QUAY, 180, 0.9), ("Bougainvillea", 503, 3540, QUAY, 180, 1.0),
+                                     ("Vine", 1797, -900, QUAY, 0, 0.55), ("Bougainvillea", 1797, 2420, QUAY, 0, 0.55), ("Vine", 1797, 4420, QUAY, 0, 0.58)):
+        put(kind, x, y, z, yaw=yaw, scale=(size, size, size), folder="Plants")
+    for x, y, z in ((-335, -4620, QUAY), (-335, -1830, QUAY), (-335, 2470, QUAY), (-335, 4540, QUAY), (4915, -4180, TERRACE), (4915, -1290, TERRACE), (4915, 1690, TERRACE)):
+        put("Planter", x, y, z, folder="Plants")
+    dice = random.Random(4)
+    for x, z, yaw, low, high in ((-309, QUAY, 0, -5850, 5400), (509, QUAY, 180, -5850, 5400), (1793, QUAY, 0, -3500, 5800), (4941, TERRACE, 0, -5650, 5500), (1862, TERRACE, 0, -5800, 5800)):
+        y = low
+        while y < high:
+            stairs, wall = min(abs(y - 1200), abs(y + 4100)) < 450, any(low - 60 < y < high + 60 for at, low, high in WALLS if at == (100 if x < 1000 else 5350))
+            if not stairs if x in (1793, 1862) else wall:
+                size = dice.uniform(0.7, 1.25)
+                put("Weeds", x, y, z, yaw=yaw, scale=(size, size, size * dice.uniform(0.7, 1.1)), folder="Plants")
+            y += dice.uniform(190, 620)
+    for x, y, yaw in ((2700, -350, 0), (3350, 480, 70), (3900, -420, 130), (3100, -760, 200)):
+        put("FallenLeaves", x, y, TERRACE, yaw=yaw, folder="Plants")
+
+
+def shop_lights():
+    """A warm bulb in every shop on the lane."""
+    for width, y in LANE:
+        count = width // 270
+        for i in range(count):
+            if i != count // 2:
+                bulb = spawn(unreal.PointLight, 440, y + (i - (count - 1) / 2) * width / count, QUAY + 205, folder="Light").get_component_by_class(unreal.PointLightComponent)
+                for name, value in dict(intensity_units=unreal.LightUnits.CANDELAS, attenuation_radius=420.0, source_radius=6.0, cast_shadows=False, light_color=unreal.Color(r=255, g=196, b=122, a=255)).items():
+                    bulb.set_editor_property(name, value)
+                bulb.set_mobility(unreal.ComponentMobility.MOVABLE)
+                bulb.set_intensity(5.0)
 
 
 def bazaar():
@@ -195,8 +243,16 @@ def bazaar():
         put("Crate", 1560, y + 175, QUAY, yaw=i * 23, folder="Bazaar")
         if i % 2:
             put("Barrel", 1450, y + 210, QUAY, folder="Bazaar")
-    for i, dye in enumerate(("#8f2b2b", "#24506b", "#8a5a1f", "#5d2a4f", "#2f6b57")):
-        put("Rug", 1794, -2500 + i * 175, 60, dye=dye, folder="Bazaar")
+        if i % 3 != 1:
+            put("Sacks", 1345, y - 178, QUAY, yaw=i * 40, folder="Bazaar")
+    # A boat out of the water for the winter, half painted, where the quay opens to the bazaar.
+    put("BoatStand", 640, -900, QUAY, yaw=64, folder="Boatyard")
+    put("Boat", 640, -900, QUAY + 23, yaw=64, dye="#2f6d8c", folder="Boatyard")
+    for kind, x, y, yaw in (("NetPile", 330, -1430, 35), ("FishCrate", 210, -1385, 10), ("FishCrate", 214, -1330, 96), ("Barrel", 250, -1500, 0), ("RopeCoil", 420, -640, 0), ("Planter", 640, 330, 90), ("Lamp", 560, 140, 0)):
+        put(kind, x, y, QUAY, yaw=yaw, folder="Boatyard")
+    put("FishCrate", 212, -1362, QUAY + 21, yaw=17, folder="Boatyard")
+    for i in range(5):
+        put("Rug" + ("", "2", "3", "4", "")[i], 1794, -2500 + i * 175, 60, folder="Bazaar")
     for y in (-3000, -1700, 0, 2500):
         put("Garland", 860, y, 420, yaw=90, folder="Bazaar")
     for i, y in enumerate((-3480, -3400, 1980, 2060)):
@@ -214,6 +270,13 @@ def waterfront():
         put("Lamp", -1250, y, QUAY, folder="Waterfront")
     for x, y, yaw, dye in ((-2000, -4300, 82, "#2f6d8c"), (-2050, -2400, 96, "#c4483a"), (-2400, -480, 4, "#4c8f6a"), (-3600, -1720, -3, "#e0b04a"), (-2000, 2700, 88, "#c4483a")):
         put("Boat", x, y, SEA - 38, yaw=yaw, dye=dye, folder="Waterfront")
+    for x, y, yaw in ((-1330, -4520, 20), (-1310, -2820, 200), (-1320, 3050, 75), (-4820, -760, 120)):
+        put("NetPile", x, y, QUAY, yaw=yaw, folder="Waterfront")
+    for x, y, yaw in ((-1345, -4390, 80), (-1300, 2920, 15), (-1335, 1050, 95)):
+        put("FishCrate", x, y, QUAY, yaw=yaw, folder="Waterfront")
+        put("FishCrate", x + 4, y + 3, QUAY + 21, yaw=yaw + 7, folder="Waterfront")
+    for x, y, yaw in ((-1360, -3560, 0), (-1350, 1660, 60), (-4780, -1330, 30), (-1375, 4060, 100)):
+        put("RopeCoil", x, y, QUAY, yaw=yaw, folder="Waterfront")
     # Things left on the pier. The small stack is the way up to a trinket.
     put("Crate", -4960, -1640, QUAY, yaw=8, folder="Pier")
     put("Crate", -4895, -1648, QUAY, yaw=-5, folder="Pier")
@@ -227,7 +290,7 @@ def waterfront():
 
 def square():
     put("PlaneTree", 3350, -150, TERRACE, folder="Square")
-    trunk = put("Block", 3350, -150, TERRACE + 300, scale=(0.8, 0.8, 3), folder="Edges")  # The tree itself is only for looks.
+    trunk = put("Block", 3350, -150, TERRACE + 400, scale=(0.75, 0.75, 4), folder="Edges")  # Only the seat around the tree is solid by itself.
     trunk.set_actor_hidden_in_game(True)
     put("Fountain", 3100, 1700, TERRACE, folder="Square")
     for x, y, yaw in ((2900, 500, 90), (3800, 500, 90), (3350, -900, -90)):
@@ -240,6 +303,11 @@ def square():
             put("Stool", x + dx, y + dy, TERRACE, yaw=dx + dy, folder="Tea garden")
         for dx, dy in ((20, 5), (-18, -14), (-8, 22)):
             breakable("TeaGlass", "Glass", x + dx, y + dy, TERRACE + 71, yaw=dx * 7)
+    for x, y, yaw in ((2650, -1980, 78), (3350, -2420, 96)):          # bulbs over the tables
+        put("Lights", x, y, TERRACE + 330, yaw=yaw, folder="Tea garden")
+        for side in (-1, 1):
+            a = math.radians(yaw)
+            put("Lamp", x - side * 400 * math.sin(a), y + side * 400 * math.cos(a), TERRACE, folder="Tea garden")
     put("IceCreamCart", 2450, 2900, TERRACE, folder="Square")
     for i in range(5):
         breakable("FlowerPot", "Pot", 1830, 2000 + i * 260, TERRACE + 64)
@@ -331,19 +399,21 @@ def title_view():
 
 
 def light():
-    """A clear morning. Exposure is fixed, so it looks the same on every PC."""
+    """Late afternoon, with the sun over the sea. Exposure is fixed, so it looks the same on every PC."""
     sun = spawn(unreal.DirectionalLight, 0, 0, 2000, folder="Light")
-    sun.set_actor_rotation(unreal.Rotator(pitch=-42, yaw=35), False)
+    sun.set_actor_rotation(unreal.Rotator(pitch=-28, yaw=44), False)
     rays = sun.get_component_by_class(unreal.DirectionalLightComponent)
     rays.set_mobility(unreal.ComponentMobility.MOVABLE)
-    rays.set_intensity(7.0)
-    rays.set_light_color(unreal.LinearColor(1.0, 0.9, 0.76))
+    rays.set_intensity(8.5)
+    rays.set_light_color(unreal.LinearColor(1.0, 0.86, 0.68))
     rays.set_editor_property("atmosphere_sun_light", True)
-    spawn(unreal.SkyAtmosphere, 0, 0, 0, folder="Light")
+    air = spawn(unreal.SkyAtmosphere, 0, 0, 0, folder="Light").get_component_by_class(unreal.SkyAtmosphereComponent)
+    air.set_editor_property("sky_luminance_factor", unreal.LinearColor(1.5, 1.55, 1.65))
     sky = spawn(unreal.SkyLight, 0, 0, 1500, folder="Light").get_component_by_class(unreal.SkyLightComponent)
     sky.set_mobility(unreal.ComponentMobility.MOVABLE)
     sky.set_editor_property("real_time_capture", True)
-    sky.set_intensity(1.3)
+    sky.set_intensity(1.9)
+    spawn(unreal.VolumetricCloud, 0, 0, 0, folder="Light")
     fog = spawn(unreal.ExponentialHeightFog, 0, 0, 0, folder="Light").get_component_by_class(unreal.ExponentialHeightFogComponent)
     fog.set_editor_property("fog_density", 0.006)
     fog.set_editor_property("fog_height_falloff", 0.1)
@@ -351,7 +421,7 @@ def light():
     look.set_editor_property("unbound", True)
     settings = look.get_editor_property("settings")
     for name, value in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL), ("auto_exposure_apply_physical_camera_exposure", False),
-                        ("auto_exposure_bias", 0.25), ("vignette_intensity", 0.2), ("motion_blur_amount", 0.0)):
+                        ("auto_exposure_bias", 0.25), ("indirect_lighting_intensity", 1.5), ("local_exposure_shadow_contrast_scale", 0.72), ("local_exposure_highlight_contrast_scale", 0.85), ("vignette_intensity", 0.2), ("motion_blur_amount", 0.0)):
         settings.set_editor_property(f"override_{name}", True)
         settings.set_editor_property(name, value)
     look.set_editor_property("settings", settings)
@@ -362,6 +432,7 @@ mode = game_mode()
 world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
 land()
 houses()
+shop_lights()
 bazaar()
 waterfront()
 square()

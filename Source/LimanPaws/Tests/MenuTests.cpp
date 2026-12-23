@@ -131,6 +131,32 @@ bool FSettingsRestartTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsPickedTest, "LimanPaws.UI.Settings.AChosenQualityIsKept", LimanTestFlags)
+bool FSettingsPickedTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	ULimanSettings& Settings = ULimanSettings::Get();
+	TestFalse(TEXT("Nothing is picked before the first start"), Settings.IsQualityPicked());
+	Settings.SetQuality(3);
+	TestTrue(TEXT("A choice in the menu counts"), Settings.IsQualityPicked());
+	Settings.SaveSettings();
+	TestTrue(TEXT("and is kept"), Files.Relaunch()->IsQualityPicked());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsOldLookTest, "LimanPaws.UI.Settings.QualityFromAnOlderLookIsPickedAgain", LimanTestFlags)
+bool FSettingsOldLookTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	// Version 0.1 was much lighter to draw, so what it picked is too high now. This is how it wrote its file.
+	Files.Forget();
+	FFileHelper::SaveStringToFile(TEXT(";METADATA=(Diff=true, UseCommands=true)\r\n[/Script/LimanPaws.LimanSettings]\r\nMusicVolume=0.400000\r\nbQualityPicked=True\r\n\r\n[ScalabilityGroups]\r\nsg.ShadowQuality=3\r\n"), *Files.File);
+	const ULimanSettings* Old = Files.Relaunch();
+	TestEqual(TEXT("Settings from 0.1 are read"), Old->GetMusicVolume(), 0.4f, 0.001f);
+	TestFalse(TEXT("but its quality is measured again"), Old->IsQualityPicked());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsLimitsTest, "LimanPaws.UI.Settings.StayWithinLimits", LimanTestFlags)
 bool FSettingsLimitsTest::RunTest(const FString& Parameters)
 {

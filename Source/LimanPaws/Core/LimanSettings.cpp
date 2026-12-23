@@ -32,17 +32,17 @@ void ULimanSettings::SetQuality(int32 Value)
 {
 	SetOverallScalabilityLevel(FMath::Clamp(Value, 0, 3));
 	Scalability::SetQualityLevels(ScalabilityQuality);
+	LookPicked = Look;
 }
 
 void ULimanSettings::PickQualityOnFirstLaunch()
 {
-	if (bQualityPicked || !FApp::CanEverRender())
+	if (IsQualityPicked() || !FApp::CanEverRender())
 	{
 		return;
 	}
 	RunHardwareBenchmark();
 	SetQuality(GetQuality()); // The weakest part decides, so everything has one level that the menu can show.
-	bQualityPicked = true;
 	SaveSettings();
 }
 
@@ -53,6 +53,7 @@ void ULimanSettings::SetToDefaults()
 	MusicVolume = EffectsVolume = DefaultVolume;
 	MouseSensitivity = 1.f;
 	bInvertY = false;
+	LookPicked = 0;
 }
 
 void ULimanSettings::LoadSettings(bool bForceReload)

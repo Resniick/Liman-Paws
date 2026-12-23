@@ -118,7 +118,7 @@ def paint_harbor():
     row = np.floor(y / cell_y)
     shifted = x + (row % 2) * cell_x / 2
     column = np.floor(shifted / cell_x)
-    pick = paint._corner(column.astype(np.int64), row.astype(np.int64), np.zeros_like(row, np.int64), 21)
+    pick = noise(np.stack((column, row, np.zeros_like(row)), -1), 1, 21)
     u, v = shifted - column * cell_x - 60 - 50 * pick, y - row * cell_y - 40 - 30 * ((pick * 7) % 1)
     bow = -7 * np.abs(np.sin(np.clip(u, -26, 26) / 26 * np.pi))
     ripple = np.maximum(ripple, 0.55 * step(2.6, 1.0, np.abs(v - bow)) * (np.abs(u) < 26) * (pick > 0.35) * (away > 75))

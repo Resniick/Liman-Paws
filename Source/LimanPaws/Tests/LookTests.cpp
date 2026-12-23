@@ -264,6 +264,10 @@ bool FHarborLookTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMapLookTest, "LimanVisual.Map", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
 bool FMapLookTest::RunTest(const FString& Parameters)
 {
+	// Seen from this high, Nanite would leave out details of 15 cm, and the tiles sink into the roofs.
+	IConsoleVariable* Nanite = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite"));
+	Nanite->Set(0, ECVF_SetByCode);
+	ON_SCOPE_EXIT { Nanite->Set(1, ECVF_SetByCode); };
 	FTestGame Game(TEXT("MapLook"));
 	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
 	Game.Run(1.f);

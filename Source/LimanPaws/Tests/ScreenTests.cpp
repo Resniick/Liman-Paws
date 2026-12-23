@@ -11,6 +11,7 @@
 #include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "Core/PosedMeshComponent.h"
+#include "DynamicResolutionState.h"
 #include "Engine/Engine.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -328,6 +329,99 @@ bool FPeopleScreenTest::RunTest(const FString& Parameters)
 		Picture(1.5f, FString::Printf(TEXT("%s1.png"), Name), false);
 		Later(0.f, [Stand] { Stand(FVector(75.f, -34.f, 158.f), FVector(3.f, 0.f, 158.f), 36.f); });
 		Picture(1.5f, FString::Printf(TEXT("%s2.png"), Name), false);
+	}
+	return true;
+}
+
+/** How fast the game is in five places, for every graphics quality. Run it as large as a real screen: run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpeedScreenTest, "LimanScreen.Speed", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FSpeedScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, [] { SkipStory(); });
+	const int32 Picked = ULimanSettings::Get().GetQuality();
+	Later(0.f, [this, Picked]
+	{
+		AddInfo(FString::Printf(TEXT("Picked for this PC: quality %d. The picture is %d x %d."), Picked, GEngine->GameViewport->Viewport->GetSizeXY().X, GEngine->GameViewport->Viewport->GetSizeXY().Y));
+	});
+	struct FPlace { const TCHAR* Name; FVector Feet; float Yaw; };
+	static const FPlace Places[] = {
+		{ TEXT("the start"), FVector(-850.f, -650.f, 60.f), 20.f }, { TEXT("the quay"), FVector(-1000.f, 4300.f, 60.f), -95.f }, { TEXT("the bazaar"), FVector(900.f, -3300.f, 60.f), 80.f },
+		{ TEXT("the square"), FVector(2150.f, 1900.f, 360.f), -40.f }, { TEXT("the pier"), FVector(-4500.f, -1100.f, 60.f), 0.f }
+	};
+	typedef TPair<double, uint64> FStart;
+	for (int32 Quality = 0; Quality < 4; ++Quality)
+	{
+		Later(0.f, [Quality] { ULimanSettings::Get().SetQuality(Quality); });
+		const TSharedRef<FString> Line = MakeShared<FString>();
+		for (const FPlace& Place : Places)
+		{
+			const TSharedRef<FStart> Timer = MakeShared<FStart>(0.0, 0);
+			const TSharedRef<FStart> Gpu = MakeShared<FStart>(0.0, 0);
+			Later(0.f, [&Place]
+			{
+				Player()->GetPawn()->SetActorLocation(Place.Feet, false, nullptr, ETeleportType::ResetPhysics);
+				Player()->SetControlRotation(FRotator(-6.f, Place.Yaw, 0.f));
+			});
+			Later(2.5f, [Timer] { *Timer = { FPlatformTime::Seconds(), GFrameCounter }; });
+			Until(1.5f, [Gpu] { Gpu->Key += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); ++Gpu->Value; return false; });
+			Later(0.f, [&Place, Timer, Gpu, Line]
+			{
+				FDynamicResolutionStateInfos Inner;
+				GEngine->GetDynamicResolutionCurrentStateInfos(Inner);
+				*Line += FString::Printf(TEXT(", %s %.0f fps (%.1f ms, drawn at %.0f %%)"), Place.Name, (GFrameCounter - Timer->Value) / (FPlatformTime::Seconds() - Timer->Key), Gpu->Key / Gpu->Value,
+					100.f * FMath::Max(Inner.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction], 0.f));
+			});
+			Picture(0.f, FString::Printf(TEXT("Speed%d-%s.png"), Quality, *FString(Place.Name).RightChop(4)), false);
+		}
+		Later(0.f, [this, Quality, Line] { AddInfo(FString::Printf(TEXT("Quality %d%s"), Quality, **Line)); });
+	}
+	// What takes the time, in the log.
+	Later(0.f, [Picked] { ULimanSettings::Get().SetQuality(Picked); });
+	Later(3.f, [] { GEngine->Exec(PlayedWorld(), TEXT("ProfileGPU")); });
+	Later(1.f, [] {});
+	return true;
+}
+
+/** Walks a camera around the town: Saved/Pictures/Town01.png and so on. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTownScreenTest, "LimanScreen.Town", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FTownScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, []
+	{
+		SkipStory();
+		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
+	});
+	struct FSight { FVector From, At; float Field; };
+	const FSight Sights[] = {
+		{ FVector(-1250.f, -950.f, 75.f), FVector(300.f, -350.f, 230.f), 80.f },      // where the game begins, as low as the cat
+		{ FVector(-1180.f, 5000.f, 160.f), FVector(-950.f, -2000.f, 190.f), 70.f },   // along the quay
+		{ FVector(850.f, -4350.f, 110.f), FVector(1050.f, 0.f, 190.f), 75.f },        // the bazaar
+		{ FVector(1130.f, -2850.f, 95.f), FVector(1440.f, -2740.f, 105.f), 80.f },    // a stall
+		{ FVector(2000.f, 2100.f, 440.f), FVector(3500.f, -500.f, 480.f), 75.f },     // the square
+		{ FVector(2180.f, -2980.f, 365.f), FVector(3000.f, -1900.f, 345.f), 70.f },   // the tea garden
+		{ FVector(-4600.f, -1100.f, 150.f), FVector(-1000.f, -300.f, 300.f), 70.f },  // the town from the pier
+		{ FVector(-7500.f, -4500.f, 2600.f), FVector(1200.f, -300.f, 0.f), 60.f },    // from above
+		{ FVector(-1430.f, 900.f, 70.f), FVector(-3200.f, -1500.f, -60.f), 75.f },    // the water by the quay
+		{ FVector(-640.f, -2850.f, 130.f), FVector(-300.f, -2320.f, 215.f), 75.f },   // a wall and its window
+		{ FVector(2720.f, 1280.f, 400.f), FVector(3130.f, 1730.f, 365.f), 70.f },     // the fountain
+		{ FVector(520.f, 1500.f, 40.f), FVector(500.f, 3400.f, 200.f), 75.f }         // the shops behind the houses
+	};
+	int32 Number = 0;
+	for (const FSight& Sight : Sights)
+	{
+		Later(0.f, [Sight]
+		{
+			ACameraActor* Eye = CastChecked<ACameraActor>(Player()->GetViewTarget());
+			Eye->SetActorLocationAndRotation(Sight.From, (Sight.At - Sight.From).Rotation());
+			Eye->GetCameraComponent()->SetFieldOfView(Sight.Field);
+		});
+		Picture(2.f, FString::Printf(TEXT("Town%02d.png"), ++Number), false);
 	}
 	return true;
 }

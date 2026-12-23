@@ -12,8 +12,6 @@ _COLORS = unreal.GeometryScript_VertexColors
 _LISTS = unreal.GeometryScript_List
 
 PAINTED = "/Game/Materials/M_Painted"
-COBBLES = "/Game/Materials/M_Cobbles"
-WATER = "/Game/Materials/M_Water"
 
 
 def rgb(hex_code):

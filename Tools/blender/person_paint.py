@@ -17,7 +17,7 @@ def brows(p, look):
     """How thick the eyebrows grow at a place, 0 to 1."""
     a, z = np.abs(p[:, 1]), p[:, 2] - CHIN
     arch = 0.25 if look.made_up else 0.05
-    line = curve(a, (0.9, 13.05), (2.4, 13.55 + arch * 0.6), (4.0, 13.75 + arch), (5.6, 12.95))
+    line = curve(a, (0.9, 13.32), (2.4, 13.60 + arch * 0.6), (4.0, 13.75 + arch), (5.6, 12.95))
     thick = curve(a, (0.8, 0.30), (1.6, 0.46), (3.6, 0.40), (5.6, 0.10)) * (0.8 + 0.5 * look.brow)
     return bump((z - line) / np.maximum(thick * 1.25, 0.05)) * step(0.75, 1.15, a) * step(5.7, 5.2, a) * (p[:, 0] > 4)
 
