@@ -14,13 +14,25 @@ Every step ends with passing tests, a commit and a push.
 8. Menus and settings
 9. Release 0.1
 
-## After 0.1
+## 0.2: a real cat, a reason, and a harbor worth looking at
 
-The order and details depend on how 0.1 feels to play.
+From what the author said after playing 0.1. See the
+[design](superpowers/specs/2026-12-23-look-and-story-design.md).
+
+1. A skinned cat with fur
+2. A slow walk and a real gallop
+3. Rubbing that touches, petting that stays put
+4. Missions with a giver and a purpose
+5. The book: missions (Q) and map (M)
+6. Detailed people
+7. A detailed harbor
+8. Release 0.2
+
+## After 0.2
 
 - Climbing, balancing and aimed leaps
 - *Bazaar Bandit & Pest Control* and *Territorial Dispute*
 - Swimming, and *Deep Turquoise*
 - Gliding, and *Cliffside Aviator*
-- The full town, the final cat model and its animation
+- The full town
 - Release 1.0
