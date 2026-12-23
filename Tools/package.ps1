@@ -1,25 +1,27 @@
 # Builds the version people download: Builds/Windows, and a zip when -Zip is given. Close the editor first.
-param([switch]$Zip)
+# -SkipBuild checks and zips the last build again without rebuilding it.
+param([switch]$Zip, [switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $engine = & (Join-Path $PSScriptRoot 'find-engine.ps1')
 $builds = Join-Path $root 'Builds'
 $output = Join-Path $builds 'Windows'
-if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
-
-& (Join-Path $engine 'Engine\Build\BatchFiles\RunUAT.bat') BuildCookRun "-project=$root\LimanPaws.uproject" `
-    -noP4 -unattended -utf8output -platform=Win64 -clientconfig=Shipping `
-    -build -cook -stage -pak -iostore -compressed -prereqs -nodebuginfo `
-    -archive "-archivedirectory=$builds"
-if ($LASTEXITCODE -ne 0) { Write-Host 'Packaging failed.'; exit 1 }
+if (-not $SkipBuild) {
+    if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
+    & (Join-Path $engine 'Engine\Build\BatchFiles\RunUAT.bat') BuildCookRun "-project=$root\LimanPaws.uproject" `
+        -noP4 -unattended -utf8output -platform=Win64 -clientconfig=Shipping `
+        -build -cook -stage -pak -iostore -compressed -prereqs -nodebuginfo `
+        -archive "-archivedirectory=$builds"
+    if ($LASTEXITCODE -ne 0) { Write-Host 'Packaging failed.'; exit 1 }
+}
 
 # Epic marks some plugins as not redistributable. None of them may be part of the download.
 $receipt = Get-Content -LiteralPath (Join-Path $root 'Binaries\Win64\LimanPaws-Win64-Shipping.target') -Raw | ConvertFrom-Json
 $problems = @()
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $engine 'Engine\Plugins') -Recurse -Filter '*.uplugin') {
     if ($receipt.BuildPlugins -notcontains $file.BaseName) { continue }
-    $plugin = [IO.File]::ReadAllText($file.FullName) | ConvertFrom-Json
-    if ($plugin.NoRedist) { $problems += "$($file.BaseName) may not be redistributed but is part of the game" }
+    # Searched as text, because some of the engine's own plugin files are not strict JSON.
+    if ([IO.File]::ReadAllText($file.FullName) -match '"NoRedist"\s*:\s*true') { $problems += "$($file.BaseName) may not be redistributed but is part of the game" }
 }
 if (Get-ChildItem -LiteralPath $output -Recurse -File | Where-Object { $_.FullName -match 'ModelContextProtocol|Toolset' }) {
     $problems += 'AI tool files were packaged'
