@@ -21,6 +21,7 @@ public class LimanPaws : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
+			"AssetRegistry",
 			"EngineSettings"
 		});
 	}

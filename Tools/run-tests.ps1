@@ -1,6 +1,6 @@
 # Runs the automated tests without opening a window.
 # Exits 1 if any test fails, or if no test ran at all.
-param([string]$Filter = 'LimanPaws')
+param([string]$Filter = 'LimanPaws', [switch]$ShowInfo)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $engine = & (Join-Path $PSScriptRoot 'find-engine.ps1')
@@ -32,7 +32,7 @@ $result = [IO.File]::ReadAllText($index) | ConvertFrom-Json
 foreach ($test in $result.tests) {
     Write-Host ("{0,-8} {1}" -f $test.state, $test.fullTestPath)
     foreach ($entry in $test.entries) {
-        if ($entry.event.type -ne 'Info') { Write-Host "         $($entry.event.type): $($entry.event.message)" }
+        if ($entry.event.type -ne 'Info' -or $ShowInfo) { Write-Host "         $($entry.event.type): $($entry.event.message)" }
     }
 }
 $passed = [int]$result.succeeded + [int]$result.succeededWithWarnings
