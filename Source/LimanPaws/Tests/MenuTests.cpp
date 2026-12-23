@@ -11,7 +11,9 @@
 #include "Mission/MissionObjective.h"
 #include "Mission/MissionSubsystem.h"
 #include "Scalability.h"
+#include "UI/LimanHud.h"
 #include "UI/LimanMenu.h"
+#include "Widgets/Text/STextBlock.h"
 
 namespace
 {
@@ -19,7 +21,7 @@ namespace
 	struct FTestSettings
 	{
 		FTestSettings()
-			: File(FConfigCacheIni::NormalizeConfigIniPath(FPaths::ProjectSavedDir() / TEXT("AutomationTest_Settings.ini")))
+			: File(FConfigCacheIni::NormalizeConfigIniPath(FPaths::ProjectSavedDir() / FString::Printf(TEXT("AutomationTest_Settings_%u.ini"), FPlatformProcess::GetCurrentProcessId())))
 			, Game(GGameUserSettingsIni)
 			, Editor(GEditorSettingsIni)
 		{
@@ -186,12 +188,44 @@ bool FMenuReplaceTest::RunTest(const FString& Parameters)
 	Menu.Open(EMenuPage::Title);
 	Menu.Pick(TEXT("New Game"));
 	TestTrue(TEXT("It asks first"), Menu.GetPage() == EMenuPage::ReplaceSave && Menu.Asked.IsEmpty());
+	TestEqual(TEXT("A second click in the same place hits the harmless line"), Menu.GetLines()[1].Label.ToString(), FString(TEXT("Keep my game")));
+	TestEqual(TEXT("which is also the one chosen beforehand"), Menu.GetSelected(), 1);
 	Menu.Handle(EMenuInput::Choose);
 	TestTrue(TEXT("Pressing on without reading keeps the save"), Menu.GetPage() == EMenuPage::Title && Menu.Asked.IsEmpty());
 
 	Menu.Pick(TEXT("New Game"));
 	Menu.Pick(TEXT("Start over"));
 	TestEqual(TEXT("Only a clear yes starts over"), Menu.Asked, FString(TEXT("new ")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuFastClickTest, "LimanPaws.UI.Menu.FastClicksOnAnArrowAllCount", LimanTestFlags)
+bool FMenuFastClickTest::RunTest(const FString& Parameters)
+{
+	const FTestSettings Files;
+	FTestGame Game(TEXT("Menu"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor")));
+	Game.Run(0.2f);
+	ALimanPlayerController* Player = Cast<ALimanPlayerController>(Game.Instance->GetFirstLocalPlayerController());
+	Player->GetMenu().Open(EMenuPage::Settings);
+
+	// The arrow that lowers the first setting, the music.
+	TSharedPtr<SWidget> Arrow;
+	TFunction<void(const TSharedRef<SWidget>&)> Search = [&](const TSharedRef<SWidget>& Widget)
+	{
+		if (!Arrow && Widget->GetType() == TEXT("STextBlock") && StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString() == TEXT("\u2039"))
+		{
+			Arrow = Widget->GetParentWidget();
+		}
+		for (int32 Child = 0; Child < Widget->GetChildren()->Num(); ++Child) { Search(Widget->GetChildren()->GetChildAt(Child)); }
+	};
+	Search(Player->GetHUD<ALimanHud>()->GetMenuWidget().ToSharedRef());
+	UTEST_TRUE("The arrow is there", Arrow.IsValid());
+	const FPointerEvent Click;
+	Arrow->OnMouseButtonDown(FGeometry(), Click);
+	Arrow->OnMouseButtonDoubleClick(FGeometry(), Click); // What Windows calls every second click of a fast row.
+	Arrow->OnMouseButtonDown(FGeometry(), Click);
+	TestEqual(TEXT("Three fast clicks are three steps"), ULimanSettings::Get().GetMusicVolume(), 0.5f, 0.001f);
 	return true;
 }
 

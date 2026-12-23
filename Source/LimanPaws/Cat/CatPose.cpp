@@ -25,7 +25,7 @@ namespace
 			return FVector::Dist(RestBones[Upper].Joint, RestBones[Lower].Joint) + FVector::Dist(RestBones[Lower].Joint, RestBones[Foot].Joint) + FVector::Dist(RestBones[Foot].Joint, RestBones[Toes].Joint);
 		}
 	};
-	const FLeg Legs[4] = {
+	const FLeg CatLegs[4] = {
 		{ upperarm_l, forearm_l, hand_l, fingers_l, -1.f, 0.9f }, { upperarm_r, forearm_r, hand_r, fingers_r, -1.f, 0.9f },
 		{ thigh_l, shin_l, foot_l, toes_l, 1.f, 1.1f }, { thigh_r, shin_r, foot_r, toes_r, 1.f, 1.1f }
 	};
@@ -182,7 +182,7 @@ TConstArrayView<FName> CatPose::Names()
 
 FVector CatPose::StandingPaw(int32 Paw)
 {
-	const FVector& Ball = RestBones[Legs[Paw].Toes].Joint;
+	const FVector& Ball = RestBones[CatLegs[Paw].Toes].Joint;
 	return FVector(Ball.X, Ball.Y * 0.85f, 0.f);
 }
 
@@ -279,7 +279,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	// Legs.
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
-		const FLeg& Leg = Legs[Index];
+		const FLeg& Leg = CatLegs[Index];
 		const bool bFront = Index < 2;
 		const float Side = FMath::Sign(RestBones[Leg.Upper].Joint.Y);
 		const float Swing = FMath::Sin(FMath::Pow(In.PawAir[Index], 0.7f) * UE_PI) * (In.PawAir[Index] > 0.f ? 1.f : 0.f);

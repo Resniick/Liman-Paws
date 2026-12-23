@@ -27,6 +27,13 @@ class LIMANPAWS_API ULimanSaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
+	/** Raise this when old saves need changing, and change them in ULimanSaveSubsystem after loading. */
+	static constexpr int32 CurrentVersion = 1;
+
+	/** Which version wrote the file. Stays 0 here, as only what differs from it is written: 0.1 wrote none. */
+	UPROPERTY()
+	int32 Version = 0;
+
 	UPROPERTY()
 	TMap<FGameplayTag, FSavedMission> Missions;
 

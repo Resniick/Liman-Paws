@@ -2,6 +2,8 @@
 
 #include "Core/LimanSaveGame.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
 #include "LimanPaws.h"
 #include "Misc/Crc.h"
@@ -33,8 +35,23 @@ namespace LimanSave
 		return Cast<ULimanSaveGame>(UGameplayStatics::LoadGameFromMemory(Data));
 	}
 
+	/** Reads a file. Backup programs and virus scanners hold files for a moment, so it tries a few times. */
+	bool Read(const FString& Path, TArray<uint8>& OutFile)
+	{
+		for (int32 Try = 0; Try < 5; ++Try)
+		{
+			if (FFileHelper::LoadFileToArray(OutFile, *Path, FILEREAD_Silent))
+			{
+				return true;
+			}
+			FPlatformProcess::Sleep(0.1f);
+		}
+		return false;
+	}
+
 	bool Pack(ULimanSaveGame& Save, TArray<uint8>& OutFile)
 	{
+		Save.Version = FMath::Max(Save.Version, ULimanSaveGame::CurrentVersion);
 		TArray<uint8> Data;
 		if (!UGameplayStatics::SaveGameToMemory(&Save, Data))
 		{
@@ -57,19 +74,36 @@ void ULimanSaveSubsystem::LoadSlot(const FString& Slot)
 {
 	CurrentSlot = Slot;
 	Current = nullptr;
+	bFileInTheWay = false;
 
-	const FString Path = GetSlotPath(Slot);
-	if (IFileManager::Get().FileExists(*Path))
+	const FString Path = GetSlotPath(Slot), Temporary = Path + TEXT(".tmp");
+	IPlatformFile& Files = FPlatformFileManager::Get().GetPlatformFile();
+	TArray<uint8> File;
+	if (!Files.FileExists(*Path) && LimanSave::Read(Temporary, File) && LimanSave::Unpack(File))
 	{
-		TArray<uint8> File;
-		if (FFileHelper::LoadFileToArray(File, *Path))
+		Files.MoveFile(*Path, *Temporary); // The game was stopped in the middle of putting a new save in place.
+	}
+	if (Files.FileExists(*Path))
+	{
+		if (!LimanSave::Read(Path, File))
+		{
+			UE_LOG(LogLimanPaws, Warning, TEXT("The save file cannot be read right now. Another program may be using %s"), *Path);
+			bFileInTheWay = true;
+		}
+		else
 		{
 			Current = LimanSave::Unpack(File);
-		}
-		if (!Current)
-		{
-			UE_LOG(LogLimanPaws, Warning, TEXT("The save file is damaged. Starting a new game and keeping it as %s.bak"), *Path);
-			IFileManager::Get().Move(*(Path + TEXT(".bak")), *Path);
+			if (!Current)
+			{
+				UE_LOG(LogLimanPaws, Warning, TEXT("The save file is damaged. Starting a new game and keeping it as %s.bak"), *Path);
+				bFileInTheWay = !KeepAside();
+			}
+			else if (Current->Version > ULimanSaveGame::CurrentVersion)
+			{
+				UE_LOG(LogLimanPaws, Warning, TEXT("The save file is from a newer version of the game. Starting a new game and keeping it as %s.bak"), *Path);
+				Current = nullptr;
+				bFileInTheWay = !KeepAside();
+			}
 		}
 	}
 
@@ -80,21 +114,39 @@ void ULimanSaveSubsystem::LoadSlot(const FString& Slot)
 	OnSaveReplaced.Broadcast();
 }
 
+bool ULimanSaveSubsystem::KeepAside()
+{
+	// Not through IFileManager, which stops the game for five seconds if a file is in use.
+	const FString Path = GetSlotPath(CurrentSlot), Aside = Path + TEXT(".bak");
+	IPlatformFile& Files = FPlatformFileManager::Get().GetPlatformFile();
+	Files.DeleteFile(*Aside);
+	return Files.MoveFile(*Aside, *Path);
+}
+
 void ULimanSaveSubsystem::StartNewGame()
 {
+	const FString Path = GetSlotPath(CurrentSlot);
+	if (HasSaveFile() && !bFileInTheWay)
+	{
+		IFileManager::Get().Copy(*(Path + TEXT(".old")), *Path);
+	}
 	Current = NewObject<ULimanSaveGame>(this);
 	Write();
 	OnSaveReplaced.Broadcast();
 }
 
-bool ULimanSaveSubsystem::Write() const
+bool ULimanSaveSubsystem::Write()
 {
 	TArray<uint8> File;
 	const FString Path = GetSlotPath(CurrentSlot);
 	const FString Temporary = Path + TEXT(".tmp");
+	if (bFileInTheWay && HasSaveFile())
+	{
+		bFileInTheWay = !KeepAside();
+	}
 
 	// Written beside the old save and then swapped in, so a crash or power cut never leaves half a file.
-	const bool bWritten = LimanSave::Pack(*Current, File)
+	const bool bWritten = !bFileInTheWay && LimanSave::Pack(*Current, File)
 		&& FFileHelper::SaveArrayToFile(File, *Temporary)
 		&& IFileManager::Get().Move(*Path, *Temporary);
 	if (!bWritten)

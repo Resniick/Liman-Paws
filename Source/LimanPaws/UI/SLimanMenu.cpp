@@ -143,18 +143,20 @@ TSharedRef<SWidget> SLimanMenu::MakeLine(int32 Index, const FMenuLine& Line)
 
 TSharedRef<SWidget> SLimanMenu::MakeArrow(int32 Index, int32 Direction)
 {
+	const auto Click = [this, Index, Direction](const FGeometry&, const FPointerEvent&)
+	{
+		if (FLimanMenu* Menu = GetMenu())
+		{
+			Menu->Select(Index);
+			Menu->Handle(Direction > 0 ? EMenuInput::Right : EMenuInput::Left);
+		}
+		return FReply::Handled().SetUserFocus(AsShared());
+	};
 	return SNew(SBorder)
 		.BorderImage(FStyleDefaults::GetNoBrush())
 		.Padding(FMargin(12.f, 0.f))
-		.OnMouseButtonDown_Lambda([this, Index, Direction](const FGeometry&, const FPointerEvent&)
-		{
-			if (FLimanMenu* Menu = GetMenu())
-			{
-				Menu->Select(Index);
-				Menu->Handle(Direction > 0 ? EMenuInput::Right : EMenuInput::Left);
-			}
-			return FReply::Handled().SetUserFocus(AsShared());
-		})
+		.OnMouseButtonDown_Lambda(Click)
+		.OnMouseDoubleClick_Lambda(Click) // Every second click of a fast row.
 		[
 			SNew(STextBlock).Text(Direction > 0 ? INVTEXT("\u203A") : INVTEXT("\u2039")).Font(LimanStyle::Font(24, true)).ColorAndOpacity(LimanStyle::Cream)
 		];

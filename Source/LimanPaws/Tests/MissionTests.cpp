@@ -3,7 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Core/GameEventSubsystem.h"
+#include "Core/LimanSaveGame.h"
 #include "Core/LimanTags.h"
+#include "HAL/PlatformFileManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Mission/MissionDataAsset.h"
@@ -233,6 +235,76 @@ bool FDamagedSaveTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: the damaged file is kept"), Case.Key),
 			FFileHelper::LoadFileToArray(Kept, *(Game.SavePath() + TEXT(".bak"))) && Kept == Bytes);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReplacedSaveTest, "LimanPaws.Save.StartingOverKeepsTheOldGameAsAFile", LimanTestFlags)
+bool FReplacedSaveTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Save"));
+	Game.Get<UMissionSubsystem>().StartMission(MakePetMission(10));
+	Send(Game, LimanTags::World_Event_Pet, 7);
+	TArray<uint8> Before, Kept;
+	UTEST_TRUE("There is a save", FFileHelper::LoadFileToArray(Before, *Game.SavePath()));
+	Game.Get<ULimanSaveSubsystem>().StartNewGame();
+	TestTrue(TEXT("The old game can still be found"), FFileHelper::LoadFileToArray(Kept, *(Game.SavePath() + TEXT(".old"))) && Kept == Before);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FInterruptedSaveTest, "LimanPaws.Save.SurvivesACrashWhileSaving", LimanTestFlags)
+bool FInterruptedSaveTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Save"));
+	Game.Get<UMissionSubsystem>().StartMission(MakePetMission(10));
+	Send(Game, LimanTags::World_Event_Pet, 7);
+	// The power went between removing the old file and putting the new one in its place.
+	UTEST_TRUE("The new file is still under its temporary name", IFileManager::Get().Move(*(Game.SavePath() + TEXT(".tmp")), *Game.SavePath()));
+	Game.Relaunch();
+	TestTrue(TEXT("The menu offers to continue"), Game.Get<ULimanSaveSubsystem>().HasSaveFile());
+	Game.Get<UMissionSubsystem>().StartMission(MakePetMission(10));
+	TestEqual(TEXT("Nothing is lost"), Progress(Game, TestMissionA), 7);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLockedSaveTest, "LimanPaws.Save.NeverOverwritesAFileItCannotRead", LimanTestFlags)
+bool FLockedSaveTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Save"));
+	Game.Get<UMissionSubsystem>().StartMission(MakePetMission(10));
+	Send(Game, LimanTags::World_Event_Pet, 7);
+	TArray<uint8> Before, Kept;
+	UTEST_TRUE("There is a save", FFileHelper::LoadFileToArray(Before, *Game.SavePath()));
+	AddExpectedMessagePlain(TEXT("cannot be read right now"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+	AddExpectedMessagePlain(TEXT("Could not save the game"), ELogVerbosity::Error, EAutomationExpectedMessageFlags::Contains, 1);
+	AddExpectedMessagePlain(TEXT("LimanPaws"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, -1); // What Unreal says about the file itself.
+	{
+		// Another program, such as a backup, holds the file.
+		const TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*Game.SavePath(), /*bAppend*/ true, /*bAllowRead*/ false));
+		UTEST_TRUE("The file is locked", Lock.IsValid());
+		Game.Relaunch();
+		TestFalse(TEXT("Saving waits rather than replace it"), Game.Get<ULimanSaveSubsystem>().Write());
+	}
+	TestTrue(TEXT("Once it is free, saving works"), Game.Get<ULimanSaveSubsystem>().Write());
+	TestTrue(TEXT("and the old game is kept"), FFileHelper::LoadFileToArray(Kept, *(Game.SavePath() + TEXT(".bak"))) && Kept == Before);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSaveVersionTest, "LimanPaws.Save.KnowsWhichVersionWroteIt", LimanTestFlags)
+bool FSaveVersionTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Save"));
+	TestEqual(TEXT("Files from before there were versions count as 0"), GetDefault<ULimanSaveGame>()->Version, 0);
+	Game.Get<ULimanSaveSubsystem>().Write();
+	Game.Relaunch();
+	TestEqual(TEXT("The version is in the file"), Game.Get<ULimanSaveSubsystem>().Get().Version, ULimanSaveGame::CurrentVersion);
+
+	Game.Get<ULimanSaveSubsystem>().Get().Version = 99;
+	Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld = 3;
+	Game.Get<ULimanSaveSubsystem>().Write();
+	AddExpectedMessagePlain(TEXT("newer version of the game"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+	Game.Relaunch();
+	TestEqual(TEXT("A save from a later game is not guessed at"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 0);
+	TestTrue(TEXT("but kept"), IFileManager::Get().FileExists(*(Game.SavePath() + TEXT(".bak"))));
 	return true;
 }
 

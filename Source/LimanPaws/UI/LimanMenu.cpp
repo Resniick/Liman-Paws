@@ -164,8 +164,10 @@ void FLimanMenu::Show(EMenuPage NewPage)
 		break;
 
 	case EMenuPage::ReplaceSave:
-		Add(LOCTEXT("Keep", "Keep my game"), [this] { Handle(EMenuInput::Back); });
+		// The mouse is still where New Game was, on the second line. Another click there must do no harm.
 		Add(LOCTEXT("StartOver", "Start over"), Host.NewGame);
+		Add(LOCTEXT("Keep", "Keep my game"), [this] { Handle(EMenuInput::Back); });
+		Selected = 1;
 		break;
 
 	case EMenuPage::Paused:

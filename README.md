@@ -34,8 +34,8 @@ paid for a signing certificate. If you downloaded the game from the page above, 
 | Swipe | Left click | RB |
 | Pause | Esc | Menu |
 
-How to win someone over: meow once nearby, walk up while they are curious, and hold the rub button. Meowing too much
-annoys people, and grooming calms them again. Two people in the harbor are grumpy and want something shiny first.
+How to win someone over: meow once nearby, walk up while they are curious, and hold the rub button. If someone is
+annoyed, grooming nearby calms them again. Two people in the harbor are grumpy and want something shiny first.
 
 If it runs slowly, lower **Graphics quality** in the settings. Your progress is saved by itself, in
 `%LOCALAPPDATA%\LimanPaws`. To remove the game, delete its folder and that one.

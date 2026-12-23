@@ -26,7 +26,7 @@ inline constexpr EAutomationTestFlags LimanTestFlags = EAutomationTestFlags_Appl
 struct FTestGame
 {
 	explicit FTestGame(const FString& InSlot)
-		: Slot(TEXT("AutomationTest_") + InSlot)
+		: Slot(FString::Printf(TEXT("AutomationTest_%s_%u"), *InSlot, FPlatformProcess::GetCurrentProcessId())) // Several test runs can go on at once.
 	{
 		DeleteFiles();
 		Start();
@@ -181,8 +181,10 @@ private:
 
 	void DeleteFiles() const
 	{
-		IFileManager::Get().Delete(*SavePath());
-		IFileManager::Get().Delete(*(SavePath() + TEXT(".bak")));
+		for (const TCHAR* Kind : { TEXT(""), TEXT(".bak"), TEXT(".old"), TEXT(".tmp") })
+		{
+			IFileManager::Get().Delete(*(SavePath() + Kind));
+		}
 	}
 
 	FString Slot;
