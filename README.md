@@ -25,7 +25,8 @@ You need 64-bit Windows 10 or 11 and a graphics card that supports DirectX 12.
 
 **Windows may warn you** with a blue box, "Windows protected your PC". It does so for programs from people who have not
 paid for a signing certificate. If you downloaded the game from the page above, choose **More info** and then
-**Run anyway**. The first start may ask to install Microsoft files that Unreal needs.
+**Run anyway**. The first start may ask to install Microsoft files that Unreal needs, and the
+window can stay black for up to half a minute while the game gets its graphics ready. Later starts are quicker.
 
 | | Keyboard and mouse | Gamepad |
 |---|---|---|
