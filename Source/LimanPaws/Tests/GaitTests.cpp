@@ -304,6 +304,20 @@ bool FGaitKneeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitLandingTest, "LimanPaws.Cat.Gait.LandsOnAllPaws", LimanTestFlags)
+bool FGaitLandingTest::RunTest(const FString& Parameters)
+{
+	// The last moment of a fall is a little above the ground. The next one is on it, and the cat stands still.
+	FTreadmill Mill;
+	Mill.Steps.Stand(FTransform(FVector(0.f, 0.f, 6.f)));
+	Mill.Advance(0.f);
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		TestEqual(FString::Printf(TEXT("Height of paw %d above the ground"), Index), float(Mill.Steps.Paws[Index].Place.Z), 0.f, 0.01f);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitGroundTest, "LimanPaws.Cat.Gait.StaysAboveTheGround", LimanTestFlags)
 bool FGaitGroundTest::RunTest(const FString& Parameters)
 {

@@ -17,7 +17,7 @@ struct LIMANPAWS_API FCatSteps
 	FCatPaw Paws[4];
 	float Stride = 0.f;
 
-	/** All paws on the ground, right under the cat. */
+	/** All paws right under the cat, also while it falls. The next Advance puts them on the ground. */
 	void Stand(const FTransform& Body);
 
 	/** Body is the ground under the cat: where it is now, a moment after the last call. GroundAt gives the height of the ground at a place in the world. */
@@ -31,4 +31,5 @@ private:
 
 	FTransform Last = FTransform::Identity;
 	bool bStanding = false; // the paws have been put on the ground once
+	bool bLanding = false;  // the paws were placed under the body and have not found the ground yet
 };

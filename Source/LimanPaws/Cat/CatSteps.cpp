@@ -24,7 +24,7 @@ void FCatSteps::Stand(const FTransform& Body)
 		Paws[Index].Place = Body.TransformPosition(CatPose::StandingPaw(Index));
 	}
 	Last = Body;
-	bStanding = true;
+	bStanding = bLanding = true;
 }
 
 void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, TFunctionRef<float(const FVector&)> GroundAt)
@@ -34,6 +34,11 @@ void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& 
 	{
 		Stand(Body);
 		return;
+	}
+	if (bLanding)
+	{
+		for (FCatPaw& Paw : Paws) { Paw.Place.Z = GroundAt(Paw.Place); }
+		bLanding = false;
 	}
 	const int32 Parts = FMath::Clamp(FMath::CeilToInt(DeltaTime / LongestStep - 0.01f), 1, 60);
 	for (int32 Part = 1; Part <= Parts; ++Part)
