@@ -7,14 +7,17 @@
 #include "AssetCompilingManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "ContentStreaming.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SceneCapture2D.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "ImageUtils.h"
 #include "Misc/Paths.h"
 #include "RenderingThread.h"
 #include "TextureResource.h"
+#include "UObject/UObjectIterator.h"
 
 /** Takes pictures of a level without a window, so looks can be checked by looking. */
 namespace LimanSnapshot
@@ -59,6 +62,12 @@ namespace LimanSnapshot
 			FlushRenderingCommands();
 		}
 		FAssetCompilingManager::Get().FinishAllCompilation();
+		// Textures come in blurry at first, and nobody asks for the rest without a player.
+		for (TObjectIterator<UTexture2D> It; It; ++It)
+		{
+			It->SetForceMipLevelsToBeResident(60.f);
+		}
+		IStreamingManager::Get().StreamAllResources(10.f);
 		// Lighting and anti-aliasing settle over several frames.
 		for (int32 Frame = 0; Frame < 24; ++Frame)
 		{

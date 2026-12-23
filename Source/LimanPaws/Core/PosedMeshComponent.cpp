@@ -1,6 +1,14 @@
 #include "Core/PosedMeshComponent.h"
 
+#include "Camera/PlayerCameraManager.h"
+#include "Core/LimanSettings.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "GroomAsset.h"
+#include "GroomBindingAsset.h"
+#include "GroomComponent.h"
 
 UPosedMeshComponent::UPosedMeshComponent()
 {
@@ -52,4 +60,25 @@ void UPosedMeshComponent::SetPose(TConstArrayView<FName> Names, TConstArrayView<
 		}
 	}
 	ApplyEditedComponentSpaceTransforms();
+}
+
+void UPosedMeshComponent::Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding)
+{
+	if (Hair && !Hairs)
+	{
+		Hairs = NewObject<UGroomComponent>(GetOwner());
+		Hairs->SetGroomAsset(Hair, Binding);
+		Hairs->SetupAttachment(this);
+		Hairs->RegisterComponent();
+	}
+}
+
+void UPosedMeshComponent::ShowHairs(float Closer)
+{
+	if (Hairs)
+	{
+		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+		const bool bNear = !Player || !Player->PlayerCameraManager || FVector::Dist(Player->PlayerCameraManager->GetCameraLocation(), GetComponentLocation()) < Closer;
+		Hairs->SetVisibility(bNear && ULimanSettings::Get().GetQuality() > 0); // Does nothing when it is already so.
+	}
 }

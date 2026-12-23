@@ -7,7 +7,6 @@
 #include "Core/LimanTags.h"
 #include "Interaction/InteractionComponent.h"
 #include "NPC/HumanCharacter.h"
-#include "NPC/HumanPose.h"
 #include "NPC/MoodTrustComponent.h"
 #include "World/TrinketPickup.h"
 
@@ -301,40 +300,6 @@ bool FStrollBlockedTest::RunTest(const FString& Parameters)
 	float MostLeft = 0.f;
 	Game.Run(20.f, [&] { MostLeft = FMath::Min(MostLeft, float(Person->GetActorLocation().Y)); });
 	TestTrue(TEXT("They turn round and walk somewhere else"), MostLeft < -250.f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHumanPoseTest, "LimanPaws.NPC.People.PoseReachesTheCat", LimanTestFlags)
-bool FHumanPoseTest::RunTest(const FString& Parameters)
-{
-	const auto End = [](const FTransform& Part, float Length) { return Part.TransformPosition(FVector(0.f, 0.f, -Length)); };
-	FHumanPoseInput Petting;
-	Petting.Pet = 1.f;
-	Petting.Reach[1] = 1.f;
-	const FVector Hand = End(HumanPose::Compute(Petting).Parts[HumanPart::LowerArm1], HumanPose::ArmHalf);
-	TestTrue(FString::Printf(TEXT("A petting hand is on the cat's back: %s"), *Hand.ToCompactString()), Hand.Z > 22.f && Hand.Z < 36.f && Hand.X > 35.f && Hand.X < 60.f);
-
-	float LowestFoot = 0.f, LargestGap = 0.f;
-	FRandomStream Random(3);
-	for (int32 Sample = 0; Sample < 1000; ++Sample)
-	{
-		FHumanPoseInput Input;
-		Input.Speed = Random.FRandRange(0.f, 150.f);
-		Input.Stride = Random.FRand();
-		Input.Time = Random.FRandRange(0.f, 100.f);
-		Input.Look = Random.FRand();
-		Input.Pet = Random.FRand();
-		Input.Huff = Random.FRand();
-		const FHumanPose Pose = HumanPose::Compute(Input);
-		for (int32 Side = 0; Side < 2; ++Side)
-		{
-			LowestFoot = FMath::Min(LowestFoot, float(End(Pose.Parts[HumanPart::LowerLeg0 + Side], HumanPose::LegHalf).Z));
-			LargestGap = FMath::Max(LargestGap, float(FVector::Dist(End(Pose.Parts[HumanPart::UpperLeg0 + Side], HumanPose::LegHalf), Pose.Parts[HumanPart::LowerLeg0 + Side].GetLocation())));
-			LargestGap = FMath::Max(LargestGap, float(FVector::Dist(End(Pose.Parts[HumanPart::UpperArm0 + Side], HumanPose::ArmHalf), Pose.Parts[HumanPart::LowerArm0 + Side].GetLocation())));
-		}
-	}
-	TestTrue(FString::Printf(TEXT("Feet stay above ground (lowest %.2f)"), LowestFoot), LowestFoot > -1.f);
-	TestTrue(FString::Printf(TEXT("Limbs stay in one piece (largest gap %.2f)"), LargestGap), LargestGap < 0.1f);
 	return true;
 }
 

@@ -2,17 +2,13 @@
 
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatMovementComponent.h"
-#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
-#include "Core/LimanSettings.h"
 #include "Core/PosedMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "GameFramework/PlayerController.h"
 #include "GroomAsset.h"
 #include "GroomBindingAsset.h"
-#include "GroomComponent.h"
 
 namespace
 {
@@ -62,13 +58,7 @@ void UCatPoseComponent::Apply(const FCatPose& Pose)
 			Worn->SetupAttachment(this);
 			Worn->RegisterComponent();
 		}
-		if (Fur)
-		{
-			Hairs = NewObject<UGroomComponent>(GetOwner());
-			Hairs->SetGroomAsset(Fur, FurBinding);
-			Hairs->SetupAttachment(Body);
-			Hairs->RegisterComponent();
-		}
+		Body->Grow(Fur, FurBinding);
 	}
 	Body->SetPose(CatPose::Names(), Pose.Bones);
 	if (Worn)
@@ -96,18 +86,6 @@ void UCatPoseComponent::TurnHead(float DeltaTime)
 		Wanted.Yaw = FMath::Clamp(Wanted.Yaw, -75.f, 75.f);
 	}
 	Input.Look = FMath::RInterpTo(Input.Look, Wanted, DeltaTime, 5.f);
-}
-
-void UCatPoseComponent::ShowHairs()
-{
-	if (!Hairs)
-	{
-		return;
-	}
-	constexpr float Far = 1200.f; // cm, where nobody sees the difference
-	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
-	const bool bNear = !Player || !Player->PlayerCameraManager || FVector::Dist(Player->PlayerCameraManager->GetCameraLocation(), GetComponentLocation()) < Far;
-	Hairs->SetVisibility(bNear && ULimanSettings::Get().GetQuality() > 0); // Does nothing when it is already so.
 }
 
 void UCatPoseComponent::FollowGround(float DeltaTime)
@@ -146,7 +124,8 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	Input.Time += DeltaTime;
 	TurnHead(DeltaTime);
-	ShowHairs();
+	constexpr float FurSeen = 1200.f; // cm, where nobody sees the difference
+	Body->ShowHairs(FurSeen);
 
 	const auto Blend = [DeltaTime](float& Value, bool bOn, float Speed) { Value = FMath::FInterpTo(Value, bOn ? 1.f : 0.f, DeltaTime, Speed); };
 	Blend(Input.Sit, bSits && Input.Speed < 15.f && Input.Air < 0.5f, 3.f);

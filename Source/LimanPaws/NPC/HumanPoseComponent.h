@@ -6,10 +6,12 @@
 #include "HumanPoseComponent.generated.h"
 
 class AHumanCharacter;
-class UStaticMesh;
-class UStaticMeshComponent;
+class UGroomAsset;
+class UGroomBindingAsset;
+class UPosedMeshComponent;
+class USkeletalMesh;
 
-/** Shows a person: rigid parts posed by code from their mood and walking. */
+/** Shows a person, and moves body and face from their mood and walking. Its scale makes some taller than others. */
 UCLASS(ClassGroup = "People", meta = (BlueprintSpawnableComponent))
 class LIMANPAWS_API UHumanPoseComponent : public USceneComponent
 {
@@ -19,31 +21,18 @@ public:
 	UHumanPoseComponent();
 
 	UPROPERTY(EditAnywhere, Category = "People")
-	TObjectPtr<UStaticMesh> HeadMesh;
+	TObjectPtr<USkeletalMesh> Mesh;
+
+	/** Hair, brows, lashes and beard. Drawn near the camera; what is painted under it shows otherwise. */
+	UPROPERTY(EditAnywhere, Category = "People")
+	TObjectPtr<UGroomAsset> Hair;
 
 	UPROPERTY(EditAnywhere, Category = "People")
-	TObjectPtr<UStaticMesh> TorsoMesh;
+	TObjectPtr<UGroomBindingAsset> HairBinding;
 
+	/** How far belly and clothes stand out, in cm. Crossed arms go around them. */
 	UPROPERTY(EditAnywhere, Category = "People")
-	TObjectPtr<UStaticMesh> UpperArmMesh;
-
-	UPROPERTY(EditAnywhere, Category = "People")
-	TObjectPtr<UStaticMesh> LowerArmMesh;
-
-	UPROPERTY(EditAnywhere, Category = "People")
-	TObjectPtr<UStaticMesh> UpperLegMesh;
-
-	UPROPERTY(EditAnywhere, Category = "People")
-	TObjectPtr<UStaticMesh> LowerLegMesh;
-
-	UPROPERTY(EditAnywhere, Category = "People")
-	FLinearColor Shirt = FLinearColor(0.5f, 0.1f, 0.05f);
-
-	UPROPERTY(EditAnywhere, Category = "People")
-	FLinearColor Trousers = FLinearColor(0.05f, 0.07f, 0.12f);
-
-	UPROPERTY(EditAnywhere, Category = "People")
-	FLinearColor Skin = FLinearColor(0.55f, 0.3f, 0.18f);
+	float Front = 0.f;
 
 	void Apply(const FHumanPose& Pose);
 
@@ -52,6 +41,8 @@ public:
 	/** The palm of the left (0) or right (1) hand, in the world. */
 	FVector GetHand(int32 Side) const;
 
+	UPosedMeshComponent* GetBody() const { return Body; }
+
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
@@ -59,16 +50,20 @@ private:
 	/** Decides which hand is on the cat and where. */
 	void FollowCat(float DeltaTime);
 
+	/** Decides what to look at, and shows the mood. */
+	void MoveFace(float DeltaTime);
+
 	/** Tells the cat where the legs are. */
 	void ShowLegs() const;
 
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Parts;
+	TObjectPtr<UPosedMeshComponent> Body;
 
 	UPROPERTY()
 	TObjectPtr<AHumanCharacter> Person;
 
 	int32 Hand = INDEX_NONE; // on the cat
+	float UntilBlink = 2.f;  // seconds; below zero while blinking
 	FHumanPose Shown;
 	FHumanPoseInput Input;
 };

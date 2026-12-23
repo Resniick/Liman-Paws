@@ -55,8 +55,9 @@ def number(m, value, x=-300, y=0):
     return node(m, unreal.MaterialExpressionConstant, x, y, r=value)
 
 
-def picture(m, name, texture, x, y, plain=False, **settings):
-    """A texture that a material instance can swap for another."""
-    kind = unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL if plain else unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+def picture(m, name, texture, x, y, plain=False, raw=False, **settings):
+    """A texture that a material instance can swap for another. plain is a normal map, raw is plain numbers."""
+    types = unreal.MaterialSamplerType
+    kind = types.SAMPLERTYPE_NORMAL if plain else types.SAMPLERTYPE_LINEAR_COLOR if raw else types.SAMPLERTYPE_COLOR
     return node(m, unreal.MaterialExpressionTextureSampleParameter2D, x, y, parameter_name=name, texture=texture,
                 sampler_type=kind, **settings)

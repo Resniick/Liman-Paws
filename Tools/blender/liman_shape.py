@@ -39,6 +39,23 @@ class Field:
         h = np.clip(0.5 - 0.5 * (old - new) / max(melt, 1e-3), 0, 1)
         self.value[where] = old + (new - old) * h + melt * h * (1 - h)
 
+    def at(self, p):
+        """The distance at any places, a row of x, y and z for each."""
+        q = np.clip((np.asarray(p, np.float32) - self.low) / self.step, 0, self.count - 1.001)
+        i = q.astype(int)
+        t = q - i
+        out = 0
+        for dx in (0, 1):
+            for dy in (0, 1):
+                for dz in (0, 1):
+                    w = (t[:, 0] if dx else 1 - t[:, 0]) * (t[:, 1] if dy else 1 - t[:, 1]) * (t[:, 2] if dz else 1 - t[:, 2])
+                    out = out + w * self.value[i[:, 0] + dx, i[:, 1] + dy, i[:, 2] + dz]
+        return out
+
+    def openness(self, p, n, reach=(0.4, 1.0, 2.2)):
+        """How much light reaches places on the surface: 1 in the open, less in hollows."""
+        return np.mean([np.clip(self.at(p + n * h) / h, 0, 1) for h in reach], 0)
+
     def to_mesh(self, name, detail=0.0):
         """`detail` from 0 to 1: how much flat areas may be simplified."""
         grid = openvdb.FloatGrid(9.0)

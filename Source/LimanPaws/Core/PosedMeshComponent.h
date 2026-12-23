@@ -4,6 +4,10 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "PosedMeshComponent.generated.h"
 
+class UGroomAsset;
+class UGroomBindingAsset;
+class UGroomComponent;
+
 /** A skinned mesh that code poses bone by bone, without animation files. */
 UCLASS()
 class LIMANPAWS_API UPosedMeshComponent : public USkeletalMeshComponent
@@ -19,6 +23,12 @@ public:
 	 */
 	void SetPose(TConstArrayView<FName> Names, TConstArrayView<FTransform> Bones);
 
+	/** Grows hairs on the mesh. Does nothing without any. */
+	void Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding);
+
+	/** Draws the hairs only when the camera is closer than this, in cm, and not on the lowest graphics quality. */
+	void ShowHairs(float Closer);
+
 private:
 	struct FBone
 	{
@@ -31,4 +41,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<USkeletalMesh> KnownMesh;
+
+	UPROPERTY()
+	TObjectPtr<UGroomComponent> Hairs;
 };

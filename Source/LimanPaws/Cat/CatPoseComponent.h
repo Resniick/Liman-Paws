@@ -10,7 +10,6 @@ class UCatBehaviorComponent;
 class UCatMovementComponent;
 class UGroomAsset;
 class UGroomBindingAsset;
-class UGroomComponent;
 class UPosedMeshComponent;
 class USkeletalMesh;
 class UMaterialInterface;
@@ -76,9 +75,6 @@ private:
 	/** Turns the head towards whoever it should look at. */
 	void TurnHead(float DeltaTime);
 
-	/** Hairs are only drawn near the camera, and not on the lowest graphics quality. */
-	void ShowHairs();
-
 	/** Tilts with the ground, and evens out the jolt of a stair. */
 	void FollowGround(float DeltaTime);
 
@@ -87,9 +83,6 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UPosedMeshComponent> Body;
-
-	UPROPERTY()
-	TObjectPtr<UGroomComponent> Hairs;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Worn;

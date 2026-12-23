@@ -31,7 +31,7 @@ namespace
 		{
 			AStaticMeshActor* Floor = SpawnBox(FVector(0.f, 0.f, -50.f), FVector(4000.f, 4000.f, 100.f));
 			Floor->GetStaticMeshComponent()->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial")));
-			LimanSnapshot::AddSun(World, FRotator(-42.f, 165.f, 0.f), 7.f);
+			LimanSnapshot::AddSun(World, FRotator(-42.f, 165.f, 0.f), 5.f);
 			World.SpawnActor<ASkyAtmosphere>();
 			USkyLightComponent* Sky = World.SpawnActor<ASkyLight>()->GetLightComponent();
 			Sky->SetMobility(EComponentMobility::Movable);
@@ -114,40 +114,38 @@ bool FCatLookTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	const TCHAR* Townspeople[] = { TEXT("Ayse"), TEXT("Kemal"), TEXT("Elif"), TEXT("Osman"), TEXT("Zeynep"), TEXT("Deniz") };
+
+	UHumanPoseComponent* AddPerson(const FStudio& Studio, const TCHAR* Name)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/NPC/BP_%s.BP_%s_C"), Name, Name);
+		const AHumanCharacter* Person = Studio.Add<AHumanCharacter>(*Path, FVector(0.f, 0.f, 90.f));
+		return Person ? Person->FindComponentByClass<UHumanPoseComponent>() : nullptr;
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPeopleLookTest, "LimanVisual.People", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
 bool FPeopleLookTest::RunTest(const FString& Parameters)
 {
 	FStudio Studio;
-	struct FLook { const TCHAR* Head; FLinearColor Shirt, Trousers; FHumanPoseInput Pose; };
-	const auto Pose = [](float Speed, float Stride, float Look, float Pet, float Huff)
-	{
-		FHumanPoseInput In;
-		In.Speed = Speed; In.Stride = Stride; In.Look = Look; In.Pet = Pet; In.Huff = Huff;
-		In.Reach[1] = 1.f;
-		return In;
-	};
-	const FLook Looks[] = {
-		{ TEXT("Ayse"), FLinearColor(0.35f, 0.42f, 0.2f), FLinearColor(0.25f, 0.12f, 0.16f), Pose(110.f, 0.1f, 0.f, 0.f, 0.f) },
-		{ TEXT("Kemal"), FLinearColor(0.05f, 0.12f, 0.25f), FLinearColor(0.16f, 0.13f, 0.08f), Pose(0.f, 0.f, 0.f, 0.f, 1.f) },
-		{ TEXT("Elif"), FLinearColor(0.75f, 0.45f, 0.08f), FLinearColor(0.06f, 0.12f, 0.28f), Pose(0.f, 0.f, 0.f, 1.f, 0.f) },
-		{ TEXT("Osman"), FLinearColor(0.5f, 0.47f, 0.4f), FLinearColor(0.07f, 0.06f, 0.06f), Pose(110.f, 0.6f, 0.f, 0.f, 0.f) },
-		{ TEXT("Zeynep"), FLinearColor(0.1f, 0.35f, 0.33f), FLinearColor(0.5f, 0.45f, 0.35f), Pose(0.f, 0.f, 1.f, 0.f, 0.f) },
-		{ TEXT("Deniz"), FLinearColor(0.8f, 0.78f, 0.72f), FLinearColor(0.12f, 0.25f, 0.4f), Pose(0.f, 0.f, 0.f, 0.f, 0.f) }
-	};
-	const FIntPoint Size(320, 540);
+	FHumanPoseInput Poses[6];
+	Poses[0].Speed = 110.f; Poses[0].Stride = 0.02f;
+	Poses[1].Huff = 1.f; Poses[1].Brows = Poses[1].Smile = -1.f;
+	Poses[2].Pet = 1.f; Poses[2].Reach[1] = 1.f; Poses[2].Smile = 1.f; Poses[2].Look = 1.f; Poses[2].Seen = FVector(42.f, 6.f, 30.f);
+	Poses[3].Speed = 110.f; Poses[3].Stride = 0.3f;
+	Poses[4].Look = 1.f; Poses[4].Seen = FVector(90.f, -45.f, 30.f); Poses[4].Smile = 0.5f; Poses[4].Brows = 1.f;
+	const FIntPoint Size(460, 780);
 	TArray<TArray<FColor>> Pictures;
-	for (const FLook& Look : Looks)
+	for (int32 Who = 0; Who < 6; ++Who)
 	{
-		AHumanCharacter* Person = Studio.Add<AHumanCharacter>(TEXT("/Game/NPC/BP_Person.BP_Person_C"), FVector(0.f, 0.f, 90.f));
-		UTEST_NOT_NULL("BP_Person", Person);
-		UHumanPoseComponent* Body = Person->FindComponentByClass<UHumanPoseComponent>();
-		Body->HeadMesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/NPC/SM_Head%s"), Look.Head));
-		UTEST_NOT_NULL("Head", Body->HeadMesh.Get());
-		Body->Shirt = Look.Shirt;
-		Body->Trousers = Look.Trousers;
-		Body->Apply(HumanPose::Compute(Look.Pose));
+		UHumanPoseComponent* Body = AddPerson(Studio, Townspeople[Who]);
+		UTEST_NOT_NULL("A person", Body);
+		Poses[Who].Front = Body->Front;
+		Body->Apply(HumanPose::Compute(Poses[Who]));
 		AActor* Extra = nullptr;
-		if (Look.Pose.Pet > 0.f)
+		if (Poses[Who].Pet > 0.f)
 		{
 			ACatCharacter* Cat = Studio.Add<ACatCharacter>(CatBlueprint, FVector(46.f, 4.f, 14.f), 90.f);
 			FCatPoseInput Happy;
@@ -155,18 +153,81 @@ bool FPeopleLookTest::RunTest(const FString& Parameters)
 			Cat->FindComponentByClass<UCatPoseComponent>()->Apply(CatPose::Compute(Happy));
 			Extra = Cat;
 		}
-		else if (Look.Pose.Look > 0.f)
+		else if (Poses[Who].Look > 0.f)
 		{
 			Extra = Studio.Add<ATrinketPickup>(TEXT("/Game/NPC/BP_Trinket.BP_Trinket_C"), FVector(90.f, -45.f, 30.f), -40.f);
 		}
-		Pictures.Add(LimanSnapshot::Take(Studio.World, FVector(360.f, -190.f, 130.f), FVector(10.f, 0.f, 90.f), Size, 27.f));
-		Person->Destroy();
+		Pictures.Add(LimanSnapshot::Take(Studio.World, FVector(360.f, -190.f, 130.f), FVector(10.f, 0.f, 88.f), Size, 27.f));
+		Body->GetOwner()->Destroy();
 		if (Extra)
 		{
 			Extra->Destroy();
 		}
 	}
 	TestTrue(TEXT("Saved/Pictures/People.png"), LimanSnapshot::SaveSheet(TEXT("People"), Pictures, Size, 6));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPeoplePosesTest, "LimanVisual.PeoplePoses", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FPeoplePosesTest::RunTest(const FString& Parameters)
+{
+	FStudio Studio;
+	TArray<FHumanPoseInput> Poses;
+	for (int32 Step = 0; Step < 8; ++Step)
+	{
+		FHumanPoseInput& In = Poses.AddDefaulted_GetRef();
+		In.Speed = 110.f;
+		In.Stride = Step / 8.f;
+	}
+	Poses.AddDefaulted(8);
+	Poses[9].Huff = Poses[10].Huff = 1.f;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		FHumanPoseInput& In = Poses[11 + Side];
+		In.Pet = In.Reach[Side] = 1.f;
+		In.Cat = FVector(42.f, Side == 0 ? -10.f : 6.f, 27.f);
+	}
+	Poses[13].Pet = 0.5f;
+	Poses[14].Pet = 1.f;
+	Poses[15].Pet = Poses[15].Reach[1] = 1.f;
+	Poses[15].Cat = FVector(18.f, 44.f, 27.f);
+	Poses[15].Twist = HumanPose::TwistFor(Poses[15].Cat);
+	const FIntPoint Size(360, 560);
+	TArray<TArray<FColor>> Pictures;
+	UHumanPoseComponent* Body = AddPerson(Studio, TEXT("Kemal"));
+	UTEST_NOT_NULL("A person", Body);
+	for (int32 Index = 0; Index < Poses.Num(); ++Index)
+	{
+		Poses[Index].Front = Body->Front;
+		Body->Apply(HumanPose::Compute(Poses[Index]));
+		const bool bAhead = Index == 8 || Index == 9 || Index == 11 || Index == 12;
+		Pictures.Add(LimanSnapshot::Take(Studio.World, bAhead ? FVector(330.f, 170.f, 120.f) : FVector(60.f, 400.f, 110.f), FVector(0.f, 0.f, 88.f), Size, 28.f));
+	}
+	TestTrue(TEXT("Saved/Pictures/PeoplePoses.png"), LimanSnapshot::SaveSheet(TEXT("PeoplePoses"), Pictures, Size, 8));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFacesLookTest, "LimanVisual.Faces", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FFacesLookTest::RunTest(const FString& Parameters)
+{
+	FStudio Studio;
+	FHumanPoseInput Moods[2];
+	Moods[1].Look = 1.f; Moods[1].Smile = 1.f; Moods[1].Brows = 0.4f; Moods[1].Seen = FVector(100.f, -60.f, 60.f);
+	const FIntPoint Size(460, 520);
+	TArray<TArray<FColor>> Pictures;
+	for (const FHumanPoseInput& Mood : Moods)
+	{
+		for (const TCHAR* Name : Townspeople)
+		{
+			UHumanPoseComponent* Body = AddPerson(Studio, Name);
+			UTEST_NOT_NULL("A person", Body);
+			Body->Apply(HumanPose::Compute(Mood));
+			const float Face = 161.f * Body->GetComponentScale().Z;
+			Pictures.Add(LimanSnapshot::Take(Studio.World, FVector(120.f, -52.f, Face - 4.f), FVector(4.f, 0.f, Face), Size, 18.f));
+			Body->GetOwner()->Destroy();
+		}
+	}
+	TestTrue(TEXT("Saved/Pictures/Faces.png"), LimanSnapshot::SaveSheet(TEXT("Faces"), Pictures, Size, 6));
 	return true;
 }
 

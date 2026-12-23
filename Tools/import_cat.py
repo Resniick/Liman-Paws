@@ -11,35 +11,12 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(HERE)
 import liman_assets
+import liman_import
 from liman_material import OUT, finish, link, new_material, node, number, output, picture, shader
 
 FROM = os.path.normpath(os.path.join(HERE, "..", "Saved", "Blender", "Cat"))
 FOLDER = "/Game/Cat"
 F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
-
-
-def bring(file, name, options=None, factory=None):
-    path = f"{FOLDER}/{name}"
-    liman_assets.clear_for(path)
-    task = unreal.AssetImportTask()
-    for key, value in dict(filename=os.path.join(FROM, file), destination_path=FOLDER, destination_name=name,
-                           automated=True, replace_existing=True, save=False, options=options, factory=factory).items():
-        task.set_editor_property(key, value)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-    made = unreal.load_asset(path)
-    if not made:
-        raise RuntimeError(f"{file} was not imported as {path}")
-    return made
-
-
-def texture(name, normal=False):
-    made = bring(f"{name}.png", name, factory=unreal.TextureFactory())  # Unreal's other importer writes this computer's folders into the file.
-    made.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if normal
-                             else unreal.TextureCompressionSettings.TC_BC7)
-    made.set_editor_property("srgb", not normal)
-    made.set_editor_property("never_stream", True)  # The cat is always near.
-    liman_assets.save(made, f"{FOLDER}/{name}")
-    return made
 
 
 def coat_material(coat, bumps):
@@ -152,54 +129,17 @@ def scarf_material():
     return m
 
 
-def variant(name, parent, textures=None, numbers=None, colors=None):
-    path = f"{FOLDER}/{name}"
-    liman_assets.clear_for(path)
-    made = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        name, FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-    unreal.MaterialEditingLibrary.set_material_instance_parent(made, parent)
-    for key, value in (textures or {}).items():
-        unreal.MaterialEditingLibrary.set_material_instance_texture_parameter_value(made, key, value)
-    for key, value in (numbers or {}).items():
-        unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(made, key, value)
-    for key, value in (colors or {}).items():
-        unreal.MaterialEditingLibrary.set_material_instance_vector_parameter_value(made, key, value)
-    unreal.MaterialEditingLibrary.update_material_instance(made)
-    liman_assets.save(made, path)
-    return made
+def texture(name, normal=False):
+    settings = {"compression": unreal.TextureCompressionSettings.TC_NORMALMAP} if normal else {}
+    return liman_import.texture(os.path.join(FROM, f"{name}.png"), f"{FOLDER}/{name}", not normal, never_stream=True, **settings)  # The cat is always near.
 
 
-def solid(name, material):
-    options = unreal.FbxImportUI()
-    for key, value in dict(import_mesh=True, import_as_skeletal=False, import_animations=False, import_materials=False,
-                           import_textures=False, automated_import_should_detect_type=False,
-                           mesh_type_to_import=unreal.FBXImportType.FBXIT_STATIC_MESH).items():
-        options.set_editor_property(key, value)
-    data = options.get_editor_property("static_mesh_import_data")
-    data.set_editor_property("auto_generate_collision", False)
-    data.set_editor_property("combine_meshes", True)
-    mesh = bring(f"{name}.fbx", name, options)
-    mesh.set_material(0, material)
-    liman_assets.save(mesh, f"{FOLDER}/{name}")
-    return mesh
+def variant(name, parent, **values):
+    return liman_import.variant(f"{FOLDER}/{name}", parent, **values)
 
 
 def body(materials):
-    options = unreal.FbxImportUI()
-    for key, value in dict(import_mesh=True, import_as_skeletal=True, import_animations=False, import_materials=False,
-                           import_textures=False, create_physics_asset=False, automated_import_should_detect_type=False,
-                           mesh_type_to_import=unreal.FBXImportType.FBXIT_SKELETAL_MESH).items():
-        options.set_editor_property(key, value)
-    mesh = bring("SK_Cat.fbx", "SK_Cat", options)
-    dressed = []
-    for slot in mesh.get_editor_property("materials"):
-        name = slot.get_editor_property("material_slot_name")
-        if str(name) not in materials:
-            raise RuntimeError(f"SK_Cat has a part called {name}, and nothing to dress it in")
-        dressed.append(unreal.SkeletalMaterial(material_interface=materials[str(name)], material_slot_name=name))
-    mesh.set_editor_property("materials", dressed)
-    if any(slot.get_editor_property("material_interface") not in materials.values() for slot in mesh.get_editor_property("materials")):
-        raise RuntimeError("SK_Cat did not keep its materials")
+    mesh = liman_import.skinned(os.path.join(FROM, "SK_Cat.fbx"), f"{FOLDER}/SK_Cat", materials)
     skeleton = mesh.get_editor_property("skeleton")
     liman_assets.save(skeleton, skeleton.get_path_name().split(".")[0])
     liman_assets.save(mesh, f"{FOLDER}/SK_Cat")
@@ -214,17 +154,8 @@ mesh = body({"Coat": coats, "Eye": eyes, "Whisker": whisker_material()})
 
 
 def grow(who, material):
-    """Fur, tied to the body."""
-    fur = unreal.LimanFurLibrary.make_fur(os.path.join(FROM, f"{who}Fur.bin"), f"{FOLDER}/GR_{who}", material, 0.02)
-    if not fur:
-        raise RuntimeError(f"No fur for {who}")
-    liman_assets.save(fur, f"{FOLDER}/GR_{who}")
-    binding = unreal.LimanFurLibrary.bind_fur(fur, mesh, f"{FOLDER}/GB_{who}")
-    if not binding:
-        raise RuntimeError(f"The fur could not be tied to {who}")
-    liman_assets.save(binding, f"{FOLDER}/GB_{who}")
+    fur, binding = liman_import.grow(os.path.join(FROM, f"{who}Fur.bin"), FOLDER, who, mesh, material, 0.02)
     return {"fur": fur, "fur_binding": binding}
-
 
 
 # The Blueprint only says what the cat looks and sounds like. How it behaves is in C++.
@@ -237,9 +168,9 @@ liman_assets.blueprint(f"{FOLDER}/BP_Cat", unreal.CatCharacter, {
 old_coat = texture("T_KaptanCoat")
 liman_assets.blueprint(f"{FOLDER}/BP_Kaptan", unreal.MissionGiver, {
     unreal.CatPoseComponent: {
-        "mesh": mesh, **grow("Kaptan", variant("MI_KaptanFur", hairs, {"Coat": old_coat})),
-        "looks": {"Coat": variant("MI_KaptanCoat", coats, {"Coat": old_coat}), "Eye": variant(
+        "mesh": mesh, **grow("Kaptan", variant("MI_KaptanFur", hairs, textures={"Coat": old_coat})),
+        "looks": {"Coat": variant("MI_KaptanCoat", coats, textures={"Coat": old_coat}), "Eye": variant(
             "MI_KaptanEye", eyes, numbers={"Shut": -1.0}, colors={"Lid": unreal.LinearColor(0.62, 0.45, 0.31, 1)})},
-        "collar": solid("SM_KaptanScarf", scarf_material())},
+        "collar": liman_import.solid(os.path.join(FROM, "SM_KaptanScarf.fbx"), f"{FOLDER}/SM_KaptanScarf", scarf_material())},
 }, {"voice": unreal.load_asset(f"{FOLDER}/Voice/MS_CatChirp")})
 unreal.log("import_cat done")

@@ -33,6 +33,7 @@
 #include "Mission/MissionObjective.h"
 #include "Mission/MissionSubsystem.h"
 #include "NPC/HumanCharacter.h"
+#include "NPC/HumanPoseComponent.h"
 #include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
 #include "Tests/AutomationCommon.h"
@@ -290,6 +291,44 @@ bool FRubScreenTest::RunTest(const FString& Parameters)
 		Player()->SetViewTarget(Player()->GetPawn());
 	});
 	Picture(0.3f, TEXT("Pet6.png"));
+	return true;
+}
+
+/** Everyone in town, in the light of the harbor: whole and close by. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPeopleScreenTest, "LimanScreen.People", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FPeopleScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, []
+	{
+		SkipStory();
+		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
+	});
+	for (const TCHAR* Name : { TEXT("Ayse"), TEXT("Kemal"), TEXT("Elif"), TEXT("Osman"), TEXT("Zeynep"), TEXT("Deniz") })
+	{
+		/** Stands next to them and keeps up while they walk. Places are relative to their feet, for someone of ordinary height. */
+		const auto Stand = [Name](const FVector& From, const FVector& At, float Field)
+		{
+			for (TActorIterator<AHumanCharacter> It(PlayedWorld()); It; ++It)
+			{
+				if (It->GetMoodTrust()->PersonId == Name)
+				{
+					ACameraActor* Eye = CastChecked<ACameraActor>(Player()->GetViewTarget());
+					const float Size = It->FindComponentByClass<UHumanPoseComponent>()->GetComponentScale().Z;
+					Eye->AttachToActor(*It, FAttachmentTransformRules::KeepRelativeTransform);
+					Eye->SetActorRelativeLocation(From * Size - FVector(0.f, 0.f, 90.f));
+					Eye->SetActorRelativeRotation((At - From).Rotation());
+					Eye->GetCameraComponent()->SetFieldOfView(Field);
+				}
+			}
+		};
+		Later(0.f, [Stand] { Stand(FVector(300.f, -150.f, 120.f), FVector(0.f, 0.f, 90.f), 60.f); });
+		Picture(1.5f, FString::Printf(TEXT("%s1.png"), Name), false);
+		Later(0.f, [Stand] { Stand(FVector(75.f, -34.f, 158.f), FVector(3.f, 0.f, 158.f), 36.f); });
+		Picture(1.5f, FString::Printf(TEXT("%s2.png"), Name), false);
+	}
 	return true;
 }
 

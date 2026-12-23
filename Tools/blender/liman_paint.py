@@ -3,25 +3,26 @@ import bpy
 import numpy as np
 
 
-def _corner(ix, iy, iz, seed):
-    n = (ix.astype(np.uint32) * 374761393 + iy.astype(np.uint32) * 668265263 + iz.astype(np.uint32) * 2147483647 + np.uint32(seed * 982451653 & 0xFFFFFFFF))
-    n = (n ^ (n >> 13)) * np.uint32(1274126177)
-    return ((n ^ (n >> 16)) & 0xFFFFFF).astype(np.float32) / 0xFFFFFF
-
-
 def noise(p, size, seed=1):
     """Soft random values from 0 to 1. `size` is how far apart the blobs are, one number or one per axis."""
     q = np.asarray(p, np.float32) / np.asarray(size, np.float32) + 1000
-    i = np.floor(q).astype(np.int64)
+    i = np.floor(q)
     t = q - i
     t = t * t * (3 - 2 * t)
+    # The corners of the box around each place get a random number each, made by scrambling where they are.
+    x, y, z = ((i[..., k].astype(np.int64) * m).astype(np.uint32) for k, m in enumerate((374761393, 668265263, 2147483647)))
+    x += np.uint32(seed * 982451653 & 0xFFFFFFFF)
     out = 0
     for dx in (0, 1):
+        a, u = (x + np.uint32(374761393), t[..., 0]) if dx else (x, 1 - t[..., 0])
         for dy in (0, 1):
+            b, v = (a + y + np.uint32(668265263), u * t[..., 1]) if dy else (a + y, u * (1 - t[..., 1]))
             for dz in (0, 1):
-                w = (t[..., 0] if dx else 1 - t[..., 0]) * (t[..., 1] if dy else 1 - t[..., 1]) * (t[..., 2] if dz else 1 - t[..., 2])
-                out = out + w * _corner(i[..., 0] + dx, i[..., 1] + dy, i[..., 2] + dz, seed)
-    return out
+                n = b + z + np.uint32(2147483647) if dz else b + z
+                n = (n ^ (n >> 13)) * np.uint32(1274126177)
+                n = (n ^ (n >> 16)) & np.uint32(0xFFFFFF)
+                out = out + v * (t[..., 2] if dz else 1 - t[..., 2]) * n.astype(np.float32)
+    return out / 0xFFFFFF
 
 
 def clouds(p, size, octaves=4, seed=1):
@@ -78,33 +79,58 @@ def triangles(mesh):
     return (p.reshape(-1, 3)[corners].reshape(n, 3, 3), m.reshape(-1, 3)[corners].reshape(n, 3, 3), uv.reshape(-1, 2)[loops].reshape(n, 3, 2))
 
 
+class Texels:
+    """Which place on the model each texel of its texture shows, to carry anything known at the corners over to the texture."""
+
+    def __init__(self, mesh, size, margin=8):
+        self.p, self.m, uv = triangles(mesh)
+        n = len(self.p)
+        corners = np.empty(n * 3, np.int32)
+        mesh.loop_triangles.foreach_get("vertices", corners)
+        self.corners, self.size = corners.reshape(n, 3), size
+        self.tri, self.w = np.full((size, size), -1, np.int32), np.zeros((size, size, 3), np.float32)
+        t = uv * size - 0.5
+        low, high = np.floor(t.min(1)).astype(int), np.ceil(t.max(1)).astype(int) + 1
+        a, b, c = t[:, 0], t[:, 1], t[:, 2]
+        area = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+        for i in np.nonzero(np.abs(area) > 1e-9)[0]:
+            x0, y0 = max(low[i, 0], 0), max(low[i, 1], 0)
+            x, y = np.meshgrid(np.arange(x0, min(high[i, 0], size)), np.arange(y0, min(high[i, 1], size)))
+            w1 = ((x - a[i, 0]) * (c[i, 1] - a[i, 1]) - (y - a[i, 1]) * (c[i, 0] - a[i, 0])) / area[i]
+            w2 = ((b[i, 0] - a[i, 0]) * (y - a[i, 1]) - (b[i, 1] - a[i, 1]) * (x - a[i, 0])) / area[i]
+            w0 = 1 - w1 - w2
+            inside = (w0 >= -0.02) & (w1 >= -0.02) & (w2 >= -0.02)
+            if inside.any():
+                self.tri[y[inside], x[inside]] = i
+                self.w[y[inside], x[inside]] = np.stack((w0[inside], w1[inside], w2[inside]), 1)
+        self.used = self.tri >= 0
+        for _ in range(margin):  # Spread outwards, so seams do not show from far away.
+            for axis, by in ((0, 1), (0, -1), (1, 1), (1, -1)):
+                other = np.roll(self.used, by, axis) & ~self.used
+                self.tri[other], self.w[other] = np.roll(self.tri, by, axis)[other], np.roll(self.w, by, axis)[other]
+                self.used |= other
+
+    def corner_values(self, values):
+        """Values known at each corner of each triangle, one row per used texel."""
+        w = self.w[self.used]
+        return np.einsum("ij,ij...->i...", w, np.asarray(values)[self.tri[self.used]])
+
+    def point_values(self, values):
+        """Values known at each point of the model."""
+        return self.corner_values(np.asarray(values)[self.corners])
+
+    def picture(self, values, empty=0.0):
+        """Rows per used texel, back as a picture."""
+        values = np.asarray(values, np.float32)
+        out = np.full((self.size, self.size) + values.shape[1:], empty, np.float32)
+        out[self.used] = values
+        return out
+
+
 def fill(mesh, size, margin=8):
     """For every texel: where it is on the model, which way the surface faces, and whether it is used at all."""
-    p, m, uv = triangles(mesh)
-    where, facing = np.zeros((size, size, 3), np.float32), np.zeros((size, size, 3), np.float32)
-    used = np.zeros((size, size), bool)
-    t = uv * size - 0.5
-    low, high = np.floor(t.min(1)).astype(int), np.ceil(t.max(1)).astype(int) + 1
-    a, b, c = t[:, 0], t[:, 1], t[:, 2]
-    area = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
-    for i in np.nonzero(np.abs(area) > 1e-9)[0]:
-        x0, y0 = max(low[i, 0], 0), max(low[i, 1], 0)
-        x, y = np.meshgrid(np.arange(x0, min(high[i, 0], size)), np.arange(y0, min(high[i, 1], size)))
-        w1 = ((x - a[i, 0]) * (c[i, 1] - a[i, 1]) - (y - a[i, 1]) * (c[i, 0] - a[i, 0])) / area[i]
-        w2 = ((b[i, 0] - a[i, 0]) * (y - a[i, 1]) - (b[i, 1] - a[i, 1]) * (x - a[i, 0])) / area[i]
-        w0 = 1 - w1 - w2
-        inside = (w0 >= -0.02) & (w1 >= -0.02) & (w2 >= -0.02)
-        if inside.any():
-            w = np.stack((w0[inside], w1[inside], w2[inside]), 1)
-            where[y[inside], x[inside]] = w @ p[i]
-            facing[y[inside], x[inside]] = w @ m[i]
-            used[y[inside], x[inside]] = True
-    for _ in range(margin):  # Spread outwards, so seams do not show from far away.
-        for axis, by in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            other = np.roll(used, by, axis) & ~used
-            where[other], facing[other] = np.roll(where, by, axis)[other], np.roll(facing, by, axis)[other]
-            used |= other
-    return where, unit(facing), used
+    t = Texels(mesh, size, margin)
+    return t.picture(t.corner_values(t.p)), t.picture(unit(t.corner_values(t.m))), t.used
 
 
 def save(path, pixels, screen=True):

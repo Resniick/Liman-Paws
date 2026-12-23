@@ -17,7 +17,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBlueprintAssetsTest, "LimanPaws.Assets.Bluepri
 bool FBlueprintAssetsTest::RunTest(const FString& Parameters)
 {
 	int32 Checked = 0;
-	for (const TCHAR* Path : { TEXT("/Game/Cat/BP_Cat.BP_Cat_C"), TEXT("/Game/Cat/BP_Kaptan.BP_Kaptan_C"), TEXT("/Game/NPC/BP_Person.BP_Person_C"), TEXT("/Game/NPC/BP_Trinket.BP_Trinket_C") })
+	for (const TCHAR* Path : { TEXT("/Game/Cat/BP_Cat.BP_Cat_C"), TEXT("/Game/Cat/BP_Kaptan.BP_Kaptan_C"), TEXT("/Game/NPC/BP_Trinket.BP_Trinket_C"),
+			 TEXT("/Game/NPC/BP_Ayse.BP_Ayse_C"), TEXT("/Game/NPC/BP_Kemal.BP_Kemal_C"), TEXT("/Game/NPC/BP_Elif.BP_Elif_C"),
+			 TEXT("/Game/NPC/BP_Osman.BP_Osman_C"), TEXT("/Game/NPC/BP_Zeynep.BP_Zeynep_C"), TEXT("/Game/NPC/BP_Deniz.BP_Deniz_C") })
 	{
 		const UClass* Class = LoadClass<AActor>(nullptr, Path);
 		if (!TestNotNull(Path, Class))
@@ -47,7 +49,7 @@ bool FBlueprintAssetsTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	TestEqual(TEXT("Slots checked: a body, its fur, what ties them together and 4 sounds for the cat, the same and a scarf for Kaptan, 6 meshes for people, 1 for the trinket"), Checked, 18);
+	TestEqual(TEXT("Slots checked: a body, its fur, what ties them together and 4 sounds for the cat, the same but the sounds and a scarf for Kaptan, 1 for the trinket, and a body, hair and what ties them together for six people"), Checked, 30);
 	const UClass* Old = LoadClass<AMissionGiver>(nullptr, TEXT("/Game/Cat/BP_Kaptan.BP_Kaptan_C"));
 	UTEST_NOT_NULL("Kaptan", Old);
 	const AMissionGiver* Kaptan = Old->GetDefaultObject<AMissionGiver>();

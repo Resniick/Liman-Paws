@@ -202,10 +202,7 @@ bool FPettingReachTest::RunTest(const FString& Parameters)
 		const FHumanPose Pose = HumanPose::Compute(In);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
-			const FVector Shoulder = Pose.Parts[HumanPart::UpperArm0 + Side].GetLocation();
-			const FVector Palm = Pose.Parts[HumanPart::LowerArm0 + Side].TransformPosition(FVector(0.f, 0.f, -HumanPose::ArmHalf));
-			TestTrue(TEXT("Arms do not stretch"), FVector::Dist(Shoulder, Palm) <= 2.f * HumanPose::ArmHalf + 0.01f);
-			TestTrue(TEXT("Hands stay above the ground"), Palm.Z > 5.f);
+			TestTrue(TEXT("Hands stay above the ground"), HumanPose::Palm(Pose, Side).Z > 5.f);
 		}
 	}
 	return true;

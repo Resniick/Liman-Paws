@@ -248,27 +248,22 @@ def square():
 
 
 PEOPLE = [
-    # name, on screen, place, walks to, shirt, trousers, skin, grumpy
-    ("Ayse", "Ayşe", (980, -2300, QUAY), [(0, -700), (0, 600)], "#7f9a4a", "#7d4a58", "#d9a684", False),
-    ("Kemal", "Kemal", (-4880, -1050, QUAY), [(0, -330), (0, 330)], "#2f4f74", "#6e6048", "#c98f6c", True),
-    ("Elif", "Elif", (-900, 2400, QUAY), [(0, -900), (0, 900)], "#dda63a", "#3a5a8c", "#e0b08e", False),
-    ("Osman", "Osman", (2850, -2100, TERRACE), [(0, -200), (150, 100)], "#b9b19f", "#3c3836", "#d6a582", True),
-    ("Zeynep", "Zeynep", (-900, -3700, QUAY), [(0, -1100), (0, 1100)], "#3f8f88", "#b8ab93", "#ecc3a4", False),
-    ("Deniz", "Deniz", (2650, 2900, TERRACE), [(0, -350), (0, 450)], "#ece6d8", "#5a86ad", "#b57d5b", False),
+    # name, on screen, place, walks to, grumpy
+    ("Ayse", "Ayşe", (980, -2300, QUAY), [(0, -700), (0, 600)], False),
+    ("Kemal", "Kemal", (-4880, -1050, QUAY), [(0, -330), (0, 330)], True),
+    ("Elif", "Elif", (-900, 2400, QUAY), [(0, -900), (0, 900)], False),
+    ("Osman", "Osman", (2850, -2100, TERRACE), [(0, -200), (150, 100)], True),
+    ("Zeynep", "Zeynep", (-900, -3700, QUAY), [(0, -1100), (0, 1100)], False),
+    ("Deniz", "Deniz", (2650, 2900, TERRACE), [(0, -350), (0, 450)], False),
 ]
 
 
 def people():
-    kind = unreal.load_asset("/Game/NPC/BP_Person").generated_class()
-    for name, shown, (x, y, z), walk, shirt, trousers, skin, grumpy in PEOPLE:
-        person = spawn(kind, x, y, z + 92, yaw=180, folder="People")
+    for name, shown, (x, y, z), walk, grumpy in PEOPLE:
+        person = spawn(unreal.load_asset(f"/Game/NPC/BP_{name}").generated_class(), x, y, z + 92, yaw=180, folder="People")
         person.set_actor_label(name)
         person.set_editor_property("display_name", shown)
         person.set_editor_property("stroll_points", [unreal.Vector(dx, dy, 0) for dx, dy in walk])
-        look = person.get_component_by_class(unreal.HumanPoseComponent)
-        look.set_editor_property("head_mesh", unreal.load_asset(f"/Game/NPC/SM_Head{name}"))
-        for slot, color in (("shirt", shirt), ("trousers", trousers), ("skin", skin)):
-            look.set_editor_property(slot, rgb(color))
         mood = person.get_component_by_class(unreal.MoodTrustComponent)
         mood.set_editor_property("grumpy", grumpy)
         mood.set_editor_property("person_id", name)

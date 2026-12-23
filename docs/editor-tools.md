@@ -28,10 +28,12 @@ Close the editor first, then run these in order. Each can be run again at any ti
 2. `Tools/make_materials.py`: the shared materials
 3. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
 4. `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`: the cat, its fur and `BP_Cat`
-5. `Tools/make_people.py`: the townspeople, the trinket, `BP_Person` and `BP_Trinket`
-6. `Tools/make_world_sounds.py`: a splash, a find and a pet
-7. `Tools/make_harbor_kit.py`: houses, stalls, boats, trees and things to knock over
-8. `Tools/build_harbor.py`: the map `L_Harbor`, the first mission and `BP_LimanGameMode`
+5. `Tools/run-blender.ps1` with `Tools/blender/make_people.py` and `Tools/blender/make_fabrics.py`, then
+   `Tools/import_people.py`: the six townspeople, their hair and a Blueprint for each
+6. `Tools/make_trinket.py`: the trinket and `BP_Trinket`
+7. `Tools/make_world_sounds.py`: a splash, a find and a pet
+8. `Tools/make_harbor_kit.py`: houses, stalls, boats, trees and things to knock over
+9. `Tools/build_harbor.py`: the map `L_Harbor`, the first mission and `BP_LimanGameMode`
 
 The map is built entirely by the last script. Changes made to it by hand are lost when the script runs again.
 
@@ -46,6 +48,11 @@ hairs. Unreal has no format that keeps where each hair sits on the coat, so `mak
 `LimanFurLibrary` (editor only) turns it into a groom. Every hair takes its color from the coat's texture, so another
 cat is only another texture.
 
+The people share one skeleton of 51 bones, and `person_looks.py` says how each differs: face, build, age, colors.
+Their clothes are cut from the shape of the body, a little too large, and fall into folds by Blender's cloth solver.
+That takes a minute or two, so the result is kept until the script is run with `dress`. `make_people.py` also writes
+`HumanSkeleton.inl`, which is how the game knows where the joints are.
+
 The game's icon comes from `python Tools/make_icon.py`, which needs only Python.
 
 Two ways to look at the results. Both save pictures to `Saved/Pictures`:
@@ -59,6 +66,7 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanScreen.CatMoves -Game`: the cat walking, prowling and sprinting, from the side and
   from behind
 - `Tools/run-tests.ps1 -Filter LimanScreen.Rub -Game`: the cat against someone's legs, and being petted
+- `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
 
 How the cat moves is decided by code, not by animation files. `CatSteps` puts each paw down and keeps it there,
 `CatPose` bends the body to suit, and `UPosedMeshComponent` shows it. The table of gaits is at the top of `CatPose.cpp`.
