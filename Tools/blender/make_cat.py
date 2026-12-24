@@ -2,6 +2,7 @@
 
 Run with: Tools/run-blender.ps1 -Script Tools/blender/make_cat.py
 With "kaptan" added it makes only what the old cat on the quay has of his own: another coat, and a scarf.
+"look" takes pictures as well. "face" makes nothing but pictures of the head, in a few seconds.
 """
 import os
 import sys
@@ -20,8 +21,10 @@ import liman_view as view
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "Saved", "Blender", "Cat"))
-DRAFT = "draft" in sys.argv
-TRIANGLES, TEXTURE, HAIRS = (30000, 1024, 60000) if DRAFT else (44000, 2048, 120000)
+DRAFT, FACE = "draft" in sys.argv, "face" in sys.argv
+TRIANGLES, TEXTURE, HAIRS = (30000, 1024, 60000) if DRAFT else (62000, 2048, 150000)
+if FACE:
+    TEXTURE, OUT = 1024, os.path.join(OUT, "Face")
 os.makedirs(OUT, exist_ok=True)
 began = time.time()
 
@@ -31,19 +34,63 @@ def note(text):
 
 
 def body():
-    made = shape.sculpt(0.16 if DRAFT else 0.12).to_mesh("Body")
+    made = shape.sculpt(0.16 if DRAFT else 0.095, FACE).to_mesh("Body")
     bpy.context.view_layer.objects.active = made
     made.select_set(True)
     made.data.calc_loop_triangles()
+    # Lips, lids and nostrils are finer than anything on the body, so the front of the face keeps every triangle.
+    p = np.empty(len(made.data.vertices) * 3, np.float32)
+    made.data.vertices.foreach_get("co", p)
+    p = p.reshape(-1, 3)
+    group = made.vertex_groups.new(name="Plain")
+    group.add(np.flatnonzero(np.linalg.norm(p - shape.HEAD - (3.2, 0, -0.4), axis=1) > 3.1).tolist(), 1.0, "REPLACE")
     less = made.modifiers.new("Less", "DECIMATE")
-    less.ratio = TRIANGLES / len(made.data.loop_triangles)
+    less.ratio = (42000 if FACE else TRIANGLES) / len(made.data.loop_triangles)
+    less.vertex_group, less.vertex_group_factor = "Plain", 0.00001
     bpy.ops.object.modifier_apply(modifier="Less")
+    made.vertex_groups.clear()
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=0.004, area_weight=0.6)
     bpy.ops.object.mode_set(mode="OBJECT")
+    _enlarge_face(made)
     made.data.shade_smooth()
     return made
+
+
+def _enlarge_face(made, times=2.2):
+    """Gives the head more of the texture than its size asks for: that is where people look."""
+    mesh = made.data
+    middle = np.empty(len(mesh.polygons) * 3, np.float32)
+    mesh.polygons.foreach_get("center", middle)
+    on_face = np.linalg.norm(middle.reshape(-1, 3) - shape.HEAD - (1.5, 0, 0.5), axis=1) < 5.8
+    loops = np.repeat(on_face, [f.loop_total for f in mesh.polygons])
+    uv = np.empty(len(mesh.loops) * 2, np.float32)
+    mesh.uv_layers.active.uv.foreach_get("vector", uv)
+    uv = uv.reshape(-1, 2)
+    corners = np.empty(len(mesh.loops), np.int32)
+    mesh.loops.foreach_get("vertex_index", corners)
+    # Pieces of the texture hang together where corners of the model share a place on it.
+    _, same = np.unique(np.round(np.column_stack((corners, uv * 1e5))).astype(np.int64), axis=0, return_inverse=True)
+    same, face_of = same.ravel(), np.repeat(np.arange(len(mesh.polygons)), [f.loop_total for f in mesh.polygons])
+    piece = np.arange(len(mesh.polygons))
+    while True:
+        lowest = np.full(same.max() + 1, len(piece))
+        np.minimum.at(lowest, same, piece[face_of])
+        better = piece.copy()
+        np.minimum.at(better, face_of, lowest[same])
+        if (better == piece).all():
+            break
+        piece = better
+    share = np.bincount(piece, on_face, len(piece)) / np.maximum(np.bincount(piece, minlength=len(piece)), 1)
+    grow = share[piece[face_of]] > 0.5
+    uv[grow] *= times
+    mesh.uv_layers.active.uv.foreach_set("vector", uv.ravel())
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=False, scale=True, margin=0.003)
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def streaks(p, n, along):
@@ -74,7 +121,7 @@ def textures(mesh, look=coat.STRAY, name="T_CatCoat", bumps=True):
 
 
 def fur(mesh, count, look=coat.STRAY, name="CatFur"):
-    """Hairs as a flat file: number of hairs, points per hair, then place on the texture and points of each.
+    """Hairs as a flat file: number of hairs, points per hair, then place on the texture, thickness and points of each.
 
     An old cat's fur is longer and wilder. None of it grows under his scarf, and some of it over his shut eye.
     """
@@ -83,7 +130,8 @@ def fur(mesh, count, look=coat.STRAY, name="CatFur"):
     area = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)
     middle = p.mean(1)
     short = coat.length(middle, paint.unit(m.mean(1)))
-    chance = area * np.clip(1.25 / np.maximum(short, 0.3), 0.7, 2.6)
+    face = paint.step(6.5, 4.5, np.linalg.norm(middle - shape.HEAD - (1.5, 0, 0), axis=1))
+    chance = area * np.clip(1.25 / np.maximum(short, 0.3), 0.7, 2.6) * (1 + 1.6 * face)  # finer and closer together on the head
     pick = dice.choice(len(p), count, p=chance / chance.sum())
     a, b = dice.random(count), dice.random(count)
     over = a + b > 1
@@ -97,6 +145,7 @@ def fur(mesh, count, look=coat.STRAY, name="CatFur"):
         keep &= ~under_scarf(root)
     root, n, c, at = root[keep], n[keep], c[keep], at[keep]
     along, long = coat.flow(root, n), coat.length(root, n) * dice.normal(1, 0.16, keep.sum()).clip(0.55, 1.5)
+    root, n, c, at, along, long, lying = ear_tufts(dice, (p, m, uv, area), look, root, n, c, at, along, long)
     if look.old:
         long *= 1.15
         more = shut_eye(dice, 7000)
@@ -104,20 +153,44 @@ def fur(mesh, count, look=coat.STRAY, name="CatFur"):
         near = dice.choice(np.flatnonzero((eye > 1.5) & (eye < 2.1)), len(more[0]))  # They take the color of the fur around it.
         root, n, along = np.concatenate((root, more[0])), np.concatenate((n, more[1])), np.concatenate((along, more[2]))
         long, c, at = np.concatenate((long, dice.uniform(0.2, 0.34, len(near)))), np.concatenate((c, c[near])), np.concatenate((at, at[near]))
+        lying = np.concatenate((lying, np.zeros(len(near))))
     clump = np.stack([paint.noise(root, 0.42, 51 + i) - 0.5 for i in range(3)], -1)
     stray = dice.normal(0, 0.13 if look.old else 0.09, (len(root), 3))
     points = [root - n * 0.02]
     here = root - n * 0.02
     for i in range(1, 6):  # Stands up at the root, then lies down.
         t = i / 5
-        d = paint.unit(n * (0.60 - 0.56 * t) + along * (0.85 + 0.2 * t) + clump * 0.45 * t + stray + np.array((0, 0, -0.10 * t)))
+        up = (0.60 - 0.56 * t) * (1 - 0.8 * lying)
+        d = paint.unit(n * up[:, None] + along * (0.85 + 0.2 * t) + clump * 0.45 * t + stray + np.array((0, 0, -0.10 * t)))
         here = here + d * (long / 5)[:, None]
         points.append(here)
     points = np.stack(points, 1).astype(np.float32)
+    face = paint.step(6.5, 4.5, np.linalg.norm(root - shape.HEAD - (1.5, 0, 0), axis=1))
+    thick = 1 - 0.42 * face * (1 - lying)
     with open(os.path.join(OUT, f"{name}.bin"), "wb") as file:
         np.array(points.shape[:2], np.int32).tofile(file)
-        np.concatenate((at, points.reshape(len(root), -1)), 1).astype(np.float32).tofile(file)
-    return points, c.astype(np.float32)
+        np.concatenate((at, thick[:, None], points.reshape(len(root), -1)), 1).astype(np.float32).tofile(file)
+    return points, c.astype(np.float32), thick.astype(np.float32)
+
+
+def ear_tufts(dice, skin, look, root, n, c, at, along, long):
+    """Adds the long pale hairs that lie across the inside of the ears. The last value returned tells them from the rest."""
+    p, m, uv, area = skin
+    middle, facing = p.mean(1), paint.unit(m.mean(1))
+    chance = area * coat.tufts(middle, facing)[0]
+    if chance.sum() <= 0:
+        return root, n, c, at, along, long, np.zeros(len(root))
+    count = 1500
+    pick = dice.choice(len(p), count, p=chance / chance.sum())
+    a, b = dice.random(count), dice.random(count)
+    over = a + b > 1
+    a[over], b[over] = 1 - a[over], 1 - b[over]
+    w = np.stack((1 - a - b, a, b), 1)[:, :, None]
+    more, normal = (p[pick] * w).sum(1), paint.unit((m[pick] * w).sum(1))
+    _, way, room = coat.tufts(more, normal)  # They are shorter where the ear is narrow.
+    return (np.concatenate((root, more)), np.concatenate((n, normal)), np.concatenate((c, coat.paint(more, normal, look)[0])),
+            np.concatenate((at, (uv[pick] * w).sum(1))), np.concatenate((along, way)),
+            np.concatenate((long, dice.uniform(0.8, 1.9, count) * room)), np.concatenate((np.zeros(len(root)), np.ones(count))))
 
 
 def shut_eye(dice, count):
@@ -126,7 +199,7 @@ def shut_eye(dice, count):
     left = np.cross((0, 0, 1), ahead); left /= np.linalg.norm(left)
     up = np.cross(ahead, left)
     a, b = dice.uniform(-0.44, 0.44, count), dice.uniform(-0.44, 0.44, count)
-    off = b + 0.065 - 1.8 * a * a
+    off = b + 0.06 - 1.2 * a * a
     keep = (np.hypot(a, b) < 0.44) & (np.abs(off) > 0.012)
     a, b, off = a[keep], b[keep], off[keep]
     angle, r = np.hypot(a, b) * np.pi, np.hypot(a, b) + 1e-6
@@ -151,6 +224,8 @@ def eyes():
             wide = np.arccos(np.clip(v.x, -1, 1)) / np.pi
             r = max((v.y ** 2 + v.z ** 2) ** 0.5, 1e-6)
             layer.data[loop.index].uv = (0.5 - v.y / r * wide * 0.5, 0.5 + v.z / r * wide * 0.5)
+        for v in eye.data.vertices:  # The clear front of an eye bulges a little.
+            v.co *= 1 + 0.075 * float(paint.step(0.62, 0.98, v.co.x / shape.EYE_RADIUS))
         eye.location = Vector(shape.EYE * (1, s, 1))
         bpy.ops.object.shade_smooth()
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -159,33 +234,37 @@ def eyes():
 
 
 def whiskers():
+    """They leave the lips sideways and bend down under their own weight. No two are alike."""
     dice = np.random.default_rng(3)
     verts, faces = [], []
     def hair(start, d, long, thick, droop):
         d = d / np.linalg.norm(d)
-        first = len(verts)
-        side = np.cross(d, (0, 0, 1)); side /= np.linalg.norm(side)
-        up = np.cross(side, d)
-        for i in range(9):
-            t = i / 8
-            at = start + d * long * t + np.array((-0.9, 0, -1)) * droop * long * t * t
-            r = thick * (1 - 0.88 * t)
-            for k in range(3):
-                angle = k * 2 * np.pi / 3
+        first, joints = len(verts), 14
+        for i in range(joints):
+            t = i / (joints - 1)
+            at = start + d * long * t + np.array((-0.75, 0, -1)) * droop * long * t * t
+            ahead = paint.unit(d + np.array((-0.75, 0, -1)) * droop * 2 * t)
+            side = np.cross(ahead, (0, 0, 1)); side /= np.linalg.norm(side)
+            up = np.cross(side, ahead)
+            r = thick * (1 - t) ** 0.7 + 0.002
+            for k in range(4):
+                angle = k * np.pi / 2
                 verts.append(at + (side * np.cos(angle) + up * np.sin(angle)) * r)
             if i:
-                for k in range(3):
-                    n, o = first + i * 3, first + (i - 1) * 3
-                    faces.append((o + k, o + (k + 1) % 3, n + (k + 1) % 3, n + k))
+                for k in range(4):
+                    new, old = first + i * 4, first + (i - 1) * 4
+                    faces.append((old + k, old + (k + 1) % 4, new + (k + 1) % 4, new + k))
     h = shape.HEAD
     for s in (1, -1):
         for row in range(3):
             for i in range(4):
-                start = h + (4.3 - i * 0.42, (1.25 + i * 0.22) * s, -1.0 - row * 0.32)
-                out = np.array((0.42 - i * 0.3, 1.0 * s, 0.30 - row * 0.26 + dice.normal(0, 0.05)))
-                hair(start, out, 5.6 - abs(i - 1.5) * 0.7 - row * 0.4, 0.026, 0.10)
-        for i in range(3):
-            hair(h + (2.9 - i * 0.3, (1.5 + i * 0.35) * s, 1.75), np.array((0.55, 0.45 * s + i * 0.12 * s, 0.9)), 3.0 - i * 0.4, 0.018, 0.12)
+                if (row, i) == (0, 0):
+                    continue
+                start = h + np.array(coat.whisker_root(row, i)) * (1, s, 1) - (0.05, 0.05 * s, 0)
+                out = np.array((0.30 - i * 0.20, 1.0 * s, 0.26 - row * 0.34)) + dice.normal(0, 0.07, 3)
+                hair(start, out, (3.2 + i * 0.85 - row * 0.35) * dice.uniform(0.88, 1.12), 0.021 + 0.002 * i, dice.uniform(0.16, 0.30))
+        for i in range(4):  # over the eyes
+            hair(h + (2.75 - i * 0.22, (1.42 + i * 0.26) * s, 2.0), np.array((0.75, (0.25 + i * 0.22) * s, 1.0)) + dice.normal(0, 0.06, 3), 2.6 - i * 0.3, 0.013, dice.uniform(0.18, 0.3))
     mesh = bpy.data.meshes.new("Whiskers")
     mesh.from_pydata([tuple(v) for v in verts], [], faces)
     made = bpy.data.objects.new("Whiskers", mesh)
@@ -250,7 +329,7 @@ if "kaptan" in sys.argv:
     made.data.materials.append(bpy.data.materials.new("Scarf"))
     rig.export_solid(os.path.join(OUT, "SM_KaptanScarf.fbx"), [made])
     note(f"scarf {len(made.data.polygons)} faces")
-    hairs, hair_color = fur(cat.data, HAIRS, coat.KAPTAN, "KaptanFur")
+    hairs, hair_color, hair_thick = fur(cat.data, HAIRS, coat.KAPTAN, "KaptanFur")
     note(f"{len(hairs)} hairs")
     if "look" in sys.argv:
         import look_materials
@@ -258,7 +337,7 @@ if "kaptan" in sys.argv:
         for thing, name in [(cat, "Coat"), (balls[0], "Eye"), (balls[1], "Eye"), (long_hairs, "Whisker")]:
             thing.data.materials.clear()
             thing.data.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name))
-        look_materials.dress(cat, balls, long_hairs, hairs, hair_color, OUT, "T_KaptanCoat")
+        look_materials.dress(cat, balls, long_hairs, hairs, hair_color, hair_thick, OUT, "T_KaptanCoat")
         look_materials._shader(made.data.materials[0], Base_Color=(0.02, 0.06, 0.16, 1), Roughness=0.9)
         made.location = Vector(joint)
         view.light()
@@ -270,12 +349,22 @@ if "kaptan" in sys.argv:
     sys.exit(0)
 textures(cat.data)
 note("coat painted")
-hairs, hair_color = fur(cat.data, HAIRS)
+hairs, hair_color, hair_thick = fur(cat.data, 60000 if FACE else HAIRS)
 note(f"{len(hairs)} hairs")
 balls, long_hairs = eyes(), whiskers()
 for thing, name in [(cat, "Coat"), (balls[0], "Eye"), (balls[1], "Eye"), (long_hairs, "Whisker")]:
     thing.data.materials.clear()
     thing.data.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name))
+if FACE:
+    import look_materials
+    look_materials.dress(cat, balls, long_hairs, hairs, hair_color, hair_thick, OUT)
+    view.light()
+    h = tuple(shape.HEAD + (0, 0, 1.4))
+    view.montage(view.sheet(OUT, "face", h, [("1front", 0, 6), ("2side", 38, 6), ("3profile", 88, 4), ("4high", 20, 30)], 30, size=(860, 860), samples=32),
+                 os.path.join(OUT, "face.png"), 2)
+    note("pictures")
+    print("DONE")
+    sys.exit(0)
 skeleton = rig.skeleton("CatRig", shape.bones())
 rig.bind(cat, skeleton)
 for thing in balls + [long_hairs]:
@@ -287,7 +376,7 @@ note("exported")
 
 if "look" in sys.argv:
     import look_materials
-    look_materials.dress(cat, balls, long_hairs, hairs, hair_color, OUT)
+    look_materials.dress(cat, balls, long_hairs, hairs, hair_color, hair_thick, OUT)
     view.light()
     h = tuple(shape.HEAD)
     files = view.sheet(OUT, "cat", (-6, 0, 16), [

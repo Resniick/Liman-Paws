@@ -582,7 +582,7 @@ def make(name):
     with open(os.path.join(OUT, f"{name}Hair.bin"), "wb") as file:
         np.array(lines.shape[:2], np.int32).tofile(file)
         root = np.stack((other, np.full(len(other), 0.5)), 1)
-        np.concatenate((root, lines.reshape(len(lines), -1)), 1).astype(np.float32).tofile(file)
+        np.concatenate((root, np.ones((len(lines), 1)), lines.reshape(len(lines), -1)), 1).astype(np.float32).tofile(file)
     note(f"{len(lines)} hairs of {lines.shape[1]} points")
     skin, whose, table = together("Skin", naked)
     paint_skin(name, look, skin, whose, naked, fields)

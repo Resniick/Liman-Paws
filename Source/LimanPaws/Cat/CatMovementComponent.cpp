@@ -1,14 +1,22 @@
 #include "Cat/CatMovementComponent.h"
 
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatEdgeComponent.h"
+#include "Cat/CatLeapComponent.h"
 #include "Cat/CatStaminaComponent.h"
 #include "GameFramework/Actor.h"
 
+namespace
+{
+	constexpr float PlungeHeight = 32.f; // cm: up and well away from the quay wall
+	constexpr float PlungeSpeed = 210.f; // cm/s
+}
+
 UCatMovementComponent::UCatMovementComponent()
 {
-	// Snappy starts, stops and landings. A cat has little weight to get going.
-	GravityScale = 1.4f;
-	MaxAcceleration = 1800.f;
+	// Snappy starts and stops. A cat has little weight to get going. Jumps take the time they take in life.
+	GravityScale = 1.f;
+	MaxAcceleration = 1500.f;
 	BrakingDecelerationWalking = 1600.f;
 	GroundFriction = 6.f;
 	AirControl = 0.35f;
@@ -45,12 +53,63 @@ void UCatMovementComponent::BeginPlay()
 	Super::BeginPlay();
 	Stamina = GetOwner()->FindComponentByClass<UCatStaminaComponent>();
 	Behavior = GetOwner()->FindComponentByClass<UCatBehaviorComponent>();
-	JumpZVelocity = FMath::Sqrt(2.f * FMath::Abs(GetGravityZ()) * JumpHeight);
+	Leap = GetOwner()->FindComponentByClass<UCatLeapComponent>();
+	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
+}
+
+void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
+{
+	const bool bGathering = Leap && Leap->IsGathering();
+	if (bGathering && !Leap->IsOnTheRun() && IsMovingOnGround())
+	{
+		Velocity = FMath::VInterpTo(Velocity, Leap->GetDrift(), DeltaTime, 14.f);
+		return;
+	}
+	Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
+	if (Edge && !bGathering && IsMovingOnGround())
+	{
+		Edge->Hold(Velocity, Acceleration, DeltaTime);
+	}
+}
+
+bool UCatMovementComponent::CanWalkOffLedges() const
+{
+	return Super::CanWalkOffLedges() && (!Edge || Edge->GetOut().IsZero() || (Leap && Leap->IsGathering()));
+}
+
+FVector UCatMovementComponent::GetLedgeMove(const FVector& OldLocation, const FVector& Delta, const FFindFloorResult& OldFloor) const
+{
+	return FVector::ZeroVector; // Unreal would slide the cat sideways along the edge. The cat stays where it is.
+}
+
+FRotator UCatMovementComponent::ComputeOrientToMovementRotation(const FRotator& CurrentRotation, float DeltaTime, FRotator& DeltaRotation) const
+{
+	if (Leap && (Leap->IsGathering() || (Leap->IsLeaping() && Leap->HasTarget())))
+	{
+		return Leap->GetDirection().Rotation();
+	}
+	return Edge && Edge->IsHesitating() ? Edge->GetOut().Rotation() : Super::ComputeOrientToMovementRotation(CurrentRotation, DeltaTime, DeltaRotation);
 }
 
 void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
+	if (Leap)
+	{
+		Leap->Advance(DeltaTime);
+	}
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (Edge && Leap)
+	{
+		if (!IsMovingOnGround() || Leap->IsGathering())
+		{
+			Edge->Leave();
+		}
+		else if (Edge->Advance(DeltaTime, GetCurrentAcceleration(), !Behavior || !Behavior->GetTarget()))
+		{
+			Leap->Spring(Edge->GetOut(), PlungeHeight, PlungeSpeed);
+			Edge->Leave();
+		}
+	}
 	if (Stamina)
 	{
 		Stamina->Advance(DeltaTime, IsSprinting(), Behavior && Behavior->IsResting());

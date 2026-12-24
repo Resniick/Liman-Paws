@@ -7,6 +7,8 @@
 class UCameraComponent;
 class UCatBehaviorComponent;
 class UCatControls;
+class UCatEdgeComponent;
+class UCatLeapComponent;
 class UCatMovementComponent;
 class UCatPoseComponent;
 class UCatStaminaComponent;
@@ -28,8 +30,13 @@ public:
 	UCatBehaviorComponent* GetBehavior() const { return Behavior; }
 	UCatStaminaComponent* GetStamina() const { return Stamina; }
 	UCatPoseComponent* GetPose() const { return Pose; }
+	UCatLeapComponent* GetLeap() const { return Leap; }
+	UCatEdgeComponent* GetEdge() const { return Edge; }
 	UInteractionComponent* GetInteraction() const { return Interaction; }
 	const UCatControls& GetControls() const { return *Controls; }
+
+	/** Gathers itself first, then leaps. */
+	virtual void Jump() override;
 
 	virtual void PostInitializeComponents() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -55,6 +62,12 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatStaminaComponent> Stamina;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cat")
+	TObjectPtr<UCatLeapComponent> Leap;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cat")
+	TObjectPtr<UCatEdgeComponent> Edge;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatPoseComponent> Pose;

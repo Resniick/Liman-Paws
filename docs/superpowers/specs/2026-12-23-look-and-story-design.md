@@ -43,8 +43,14 @@ A new game opens with a few lines of story and one thing to do: talk to Kaptan. 
 |---|---|---|
 | Stalk | 60 cm/s | Low, one paw at a time, head still |
 | Walk (default) | 100 cm/s | Four-beat. Hind paws land in the front paws' prints, almost on one line. Hips and shoulder blades roll, tail up |
-| Trot | in between, while speeding up | Diagonal pairs |
-| Sprint (hold Shift or RT) | 750 cm/s | Gallop: the spine folds and stretches, all paws leave the ground, tail streams behind |
+| Trot | in between, while speeding up, and 240 cm/s when tired | Diagonal pairs |
+| Sprint (hold Shift or RT) | 420 cm/s | Bounding gallop: both hind paws push off together, a leap of about 170 cm, the front paws catch the cat. The spine folds and stretches, the tail streams behind |
+
+*Changed on 2026-12-24 after the author played: the sprint was 750 cm/s, too far from a walk.*
+
+**Jumping** (changed the same day): the cat looks for something to jump onto, straight ahead and up to 120 cm high. It gathers itself first, longer the higher it is (0.2 to 0.6 seconds), with its eyes on the edge, and then leaps just high enough. Without anything to land on it is a hop of about 40 cm, longer the faster it runs. In the middle of a run it takes off almost at once.
+
+**At the water:** where the ground ends above the sea, the cat stops with its paws on the edge, crouches and looks down. Pushed on for 1.3 seconds, it jumps in. Let go, it stays. The jump button jumps at once. Boats, steps and dry land do not make it stop.
 
 A paw that is down stays where it was put; the leg bends to reach it. This is computed in code, as today, so it fits every speed and slope, and can be tested. **Not chosen:** recorded animation clips, which slide at in-between speeds.
 

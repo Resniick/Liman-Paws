@@ -1,6 +1,8 @@
 #include "Cat/CatPoseComponent.h"
 
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatEdgeComponent.h"
+#include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PosedMeshComponent.h"
@@ -26,6 +28,8 @@ void UCatPoseComponent::BeginPlay()
 	Super::BeginPlay();
 	Movement = GetOwner()->FindComponentByClass<UCatMovementComponent>();
 	Behavior = GetOwner()->FindComponentByClass<UCatBehaviorComponent>();
+	Leap = GetOwner()->FindComponentByClass<UCatLeapComponent>();
+	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
 	if (Behavior)
 	{
 		Behavior->OnSwipe.AddDynamic(this, &UCatPoseComponent::HandleSwipe);
@@ -78,14 +82,26 @@ FVector UCatPoseComponent::GetBackSpot(float Along) const
 void UCatPoseComponent::TurnHead(float DeltaTime)
 {
 	FRotator Wanted = FRotator::ZeroRotator;
-	if (const AActor* Who = LookingAt.Get())
+	float Quickness = 5.f;
+	if (Leap && (Leap->IsGathering() || Leap->IsLeaping()))
+	{
+		// Its eyes are on the place where it wants to land.
+		const FVector To = Leap->HasTarget() ? GetComponentTransform().InverseTransformPosition(Leap->GetLanding()) - Shown.Bones[CatBone::head].GetLocation() : FVector(1.f, 0.f, 0.1f);
+		Wanted = FRotator(FMath::Clamp(float(To.Rotation().Pitch), -35.f, 50.f), 0.f, 0.f);
+		Quickness = 13.f;
+	}
+	else if (Edge && Edge->GetNerve() > 0.f)
+	{
+		Wanted.Pitch = -34.f + 24.f * FMath::Square(Edge->GetNerve()); // Down at the water, and up again when it dares.
+	}
+	else if (const AActor* Who = LookingAt.Get())
 	{
 		const FVector To = GetComponentTransform().InverseTransformPosition(Who->GetActorLocation()) - Shown.Bones[CatBone::head].GetLocation();
 		Wanted = To.Rotation();
 		Wanted.Pitch = FMath::Clamp(Wanted.Pitch, -30.f, 35.f);
 		Wanted.Yaw = FMath::Clamp(Wanted.Yaw, -75.f, 75.f);
 	}
-	Input.Look = FMath::RInterpTo(Input.Look, Wanted, DeltaTime, 5.f);
+	Input.Look = FMath::RInterpTo(Input.Look, Wanted, DeltaTime, Quickness);
 }
 
 void UCatPoseComponent::FollowGround(float DeltaTime)
@@ -138,13 +154,23 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	const bool bFalling = Movement->IsFalling();
 	if (Input.Air > 0.5f && !bFalling)
 	{
-		Input.Squash = FMath::Clamp(-Input.VerticalSpeed / 600.f, 0.f, 1.f);
+		Input.Squash = FMath::Clamp(-Input.VerticalSpeed / 450.f, 0.f, 1.f);
 	}
 	else
 	{
 		Blend(Input.Squash, false, 9.f);
 	}
 	Blend(Input.Air, bFalling, bFalling ? 12.f : 22.f);
+	float Gather = 0.f;
+	if (Leap && Leap->IsGathering())
+	{
+		Gather = Leap->IsOnTheRun() ? 0.35f : 0.55f + 0.45f * Leap->GetEffort();
+	}
+	else if (Edge && Edge->GetNerve() > 0.f)
+	{
+		Gather = 0.4f + 0.6f * Edge->GetNerve();
+	}
+	Input.Gather = FMath::FInterpTo(Input.Gather, Gather, DeltaTime, Gather > Input.Gather ? 11.f : 16.f);
 	Blend(Input.Crouch, Movement->IsStalking(), 6.f);
 	Blend(Input.Loaf, Action == ECatAction::Loaf, 2.5f);
 	Blend(Input.Groom, Action == ECatAction::Groom, 4.f);

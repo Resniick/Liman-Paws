@@ -49,7 +49,13 @@ bool FBlueprintAssetsTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	TestEqual(TEXT("Slots checked: a body, its fur, what ties them together and 4 sounds for the cat, the same but the sounds and a scarf for Kaptan, 1 for the trinket, and a body, hair and what ties them together for six people"), Checked, 30);
+	TestEqual(TEXT("Slots checked: a body, its fur, what ties them together and 2 sounds for the cat, the same but the sounds and a scarf for Kaptan, 1 for the trinket, and a body, hair and what ties them together for six people"), Checked, 28);
+	const UClass* Stray = LoadClass<ACatCharacter>(nullptr, TEXT("/Game/Cat/BP_Cat.BP_Cat_C"));
+	UTEST_NOT_NULL("The cat", Stray);
+	const UCatVoiceComponent* Voice = Stray->GetDefaultObject<ACatCharacter>()->FindComponentByClass<UCatVoiceComponent>();
+	UTEST_NOT_NULL("The cat's voice", Voice);
+	TestTrue(TEXT("Several meows to pick from"), Voice->Meows.Num() >= 3 && Voice->Yowls.Num() >= 1);
+	TestFalse(TEXT("None of them missing"), Voice->Meows.Contains(nullptr) || Voice->Yowls.Contains(nullptr));
 	const UClass* Old = LoadClass<AMissionGiver>(nullptr, TEXT("/Game/Cat/BP_Kaptan.BP_Kaptan_C"));
 	UTEST_NOT_NULL("Kaptan", Old);
 	const AMissionGiver* Kaptan = Old->GetDefaultObject<AMissionGiver>();

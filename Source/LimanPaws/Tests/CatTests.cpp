@@ -8,11 +8,28 @@
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
 #include "Cat/CatStaminaComponent.h"
+#include "Cat/CatVoiceComponent.h"
 #include "Core/LimanTags.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Interaction/Interactable.h"
 #include "Interaction/InteractionComponent.h"
 #include "Tests/TestActors.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatVoiceTest, "LimanPaws.Cat.Voice.NeverTheSameMeowTwice", LimanTestFlags)
+bool FCatVoiceTest::RunTest(const FString& Parameters)
+{
+	TSet<int32> Heard;
+	int32 Last = INDEX_NONE;
+	for (int32 Time = 0; Time < 200; ++Time)
+	{
+		const int32 Now = UCatVoiceComponent::PickOther(4, Last);
+		TestTrue(TEXT("One of the four, and not the last one"), Now >= 0 && Now < 4 && Now != Last);
+		Heard.Add(Last = Now);
+	}
+	TestEqual(TEXT("All of them are heard"), Heard.Num(), 4);
+	TestEqual(TEXT("With only one there is no choice"), UCatVoiceComponent::PickOther(1, 0), 0);
+	return TestEqual(TEXT("After a longer list"), UCatVoiceComponent::PickOther(1, 3), 0);
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatSpeedTest, "LimanPaws.Cat.Movement.ReachesEachSpeed", LimanTestFlags)
 bool FCatSpeedTest::RunTest(const FString& Parameters)
@@ -21,7 +38,7 @@ bool FCatSpeedTest::RunTest(const FString& Parameters)
 	UCatMovementComponent* Movement = Game.Cat->GetCatMovement();
 	TestEqual(TEXT("A slow walk, unless told otherwise"), Game.SpeedAfterRunning(1.f), 100.f, 5.f);
 	Movement->bWantsToSprint = true;
-	TestEqual(TEXT("Sprint"), Game.SpeedAfterRunning(1.f), 750.f, 5.f);
+	TestEqual(TEXT("Sprint"), Game.SpeedAfterRunning(1.f), 420.f, 5.f);
 	Movement->bWantsToSprint = false;
 	Movement->bWantsToStalk = true;
 	TestEqual(TEXT("Stalk"), Game.SpeedAfterRunning(1.f), 60.f, 5.f);
@@ -37,19 +54,6 @@ bool FCatGroundTest::RunTest(const FString& Parameters)
 	const FVector At = Game.Cat->GetActorLocation();
 	UTEST_TRUE("There is ground", Game.Instance->GetWorld()->LineTraceSingleByObjectType(Ground, At, At - FVector(0.f, 0.f, 50.f), FCollisionObjectQueryParams(ECC_WorldStatic)));
 	TestEqual(TEXT("The body stands on the ground, not in the air above it"), float(Game.Cat->FindComponentByClass<UCatPoseComponent>()->GetComponentLocation().Z), float(Ground.ImpactPoint.Z), 0.15f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatJumpTest, "LimanPaws.Cat.Movement.JumpsAMetreTwenty", LimanTestFlags)
-bool FCatJumpTest::RunTest(const FString& Parameters)
-{
-	FCatGame Game;
-	const float Ground = Game.Cat->GetActorLocation().Z;
-	float Highest = Ground;
-	Game.Cat->Jump();
-	Game.Run(1.5f, [&] { Highest = FMath::Max(Highest, float(Game.Cat->GetActorLocation().Z)); });
-	TestEqual(TEXT("Height of a standing jump"), Highest - Ground, 120.f, 6.f);
-	TestEqual(TEXT("The cat lands again"), float(Game.Cat->GetActorLocation().Z), Ground, 1.f);
 	return true;
 }
 
@@ -82,7 +86,7 @@ bool FCatExhaustedTest::RunTest(const FString& Parameters)
 	FCatGame Game;
 	Game.Cat->GetCatMovement()->bWantsToSprint = true;
 	Game.Cat->GetStamina()->Advance(16.f, true, false); // 4 left, less than a second of sprinting
-	TestEqual(TEXT("Still holding the button, but trotting"), Game.SpeedAfterRunning(1.5f), 300.f, 5.f);
+	TestEqual(TEXT("Still holding the button, but trotting"), Game.SpeedAfterRunning(1.5f), 240.f, 5.f);
 	return true;
 }
 

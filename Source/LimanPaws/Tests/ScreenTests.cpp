@@ -247,8 +247,12 @@ bool FCatMovesTest::RunTest(const FString& Parameters)
 					Cat->GetActorLocation().Z - Cat->GetSimpleCollisionHalfHeight(), Body->GetComponentLocation().Z, Paw.Z, Object.ImpactPoint.Z, Visible.ImpactPoint.Z, *GetNameSafe(Visible.GetActor())));
 				Press(EKeys::W, false);
 				if (Also.IsValid()) { Press(Also, false); }
-				if (Also == EKeys::LeftControl) { Press(Also, true); Press(Also, false); } // Prowling stays on until the key is pressed again.
 			});
+			if (Also == EKeys::LeftControl) // Prowling stays on until the key is pressed again.
+			{
+				Later(0.1f, [=] { Press(Also, true); });
+				Later(0.1f, [=] { Press(Also, false); });
+			}
 		}
 	};
 	Run(TEXT("Walk"), FKey(), 1.5f, 0.12f);
@@ -385,7 +389,7 @@ bool FSpeedScreenTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-/** Walks a camera around the town: Saved/Pictures/Town01.png and so on. */
+/** Walks a camera around the town: Saved/Pictures/Town01.png and so on, and the cat on the quay. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTownScreenTest, "LimanScreen.Town", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
 bool FTownScreenTest::RunTest(const FString& Parameters)
 {
@@ -423,6 +427,22 @@ bool FTownScreenTest::RunTest(const FString& Parameters)
 		});
 		Picture(2.f, FString::Printf(TEXT("Town%02d.png"), ++Number), false);
 	}
+
+	// The cat on the quay, for the first page of the project.
+	const auto Pose = [](const FVector& Cat, float Yaw, const FVector& From, const FVector& At, float Field)
+	{
+		Later(0.f, [=]
+		{
+			ACameraActor* Eye = CastChecked<ACameraActor>(Player()->GetViewTarget());
+			Player()->GetPawn()->TeleportTo(Cat, FRotator(0.f, Yaw, 0.f));
+			Eye->SetActorLocationAndRotation(From, (At - From).Rotation());
+			Eye->GetCameraComponent()->SetFieldOfView(Field);
+		});
+	};
+	Pose(FVector(-1290.f, 4150.f, 20.f), 50.f, FVector(-1215.f, 4270.f, 42.f), FVector(-1262.f, 4150.f, 36.f), 62.f);
+	Picture(2.f, TEXT("Quay1.png"), false);
+	Pose(FVector(-1290.f, 4150.f, 20.f), 20.f, FVector(-1200.f, 4300.f, 60.f), FVector(-1240.f, 4150.f, 48.f), 62.f);
+	Picture(2.f, TEXT("Quay2.png"), false);
 	return true;
 }
 

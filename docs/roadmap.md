@@ -33,9 +33,19 @@ From what the author said after playing 0.1. See the
 The title offers a newer version, downloads what changed and starts it. See the
 [design](superpowers/specs/2026-12-24-updater-design.md).
 
+## 0.2.2: a cat that looks, sounds and jumps like one
+
+From what the author said after playing 0.2.1.
+
+1. A new face, coat and whiskers
+2. Meows computed from how a cat makes them, several of each kind
+3. A slower sprint in leaps
+4. Jumps that are prepared, and as high as what is ahead
+5. Stopping at the water's edge
+
 ## After 0.2
 
-- Climbing, balancing and aimed leaps
+- Climbing and balancing
 - *Bazaar Bandit & Pest Control* and *Territorial Dispute*
 - Swimming, and *Deep Turquoise*
 - Gliding, and *Cliffside Aviator*

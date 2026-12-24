@@ -4,9 +4,11 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Cat/CatCharacter.h"
+#include "Cat/CatMovementComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Cat/CatPoseComponent.h"
 #include "Cat/CatSteps.h"
+#include "Components/BoxComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Core/LimanGameMode.h"
@@ -17,6 +19,7 @@
 #include "NPC/HumanPoseComponent.h"
 #include "NPC/MissionGiver.h"
 #include "World/TrinketPickup.h"
+#include "World/WaterReturnVolume.h"
 
 // Pictures for a person to look at. Not part of the normal run: see Tools/run-tests.ps1.
 
@@ -45,7 +48,7 @@ namespace
 		{
 			FActorSpawnParameters Always;
 			Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			return World.SpawnActor<T>(LoadClass<T>(nullptr, Blueprint), At, FRotator(0.f, Yaw, 0.f), Always);
+			return World.SpawnActor<T>(Blueprint ? LoadClass<T>(nullptr, Blueprint) : T::StaticClass(), At, FRotator(0.f, Yaw, 0.f), Always);
 		}
 
 		UWorld& World;
@@ -81,7 +84,7 @@ bool FCatLookTest::RunTest(const FString& Parameters)
 		return In;
 	};
 	TArray<FCatPoseInput> Poses;
-	for (const float Speed : { 100.f, 300.f, 750.f })
+	for (const float Speed : { 100.f, 240.f, 420.f })
 	{
 		for (int32 Moment = 0; Moment < 8; ++Moment)
 		{
@@ -95,12 +98,10 @@ bool FCatLookTest::RunTest(const FString& Parameters)
 	Poses.AddDefaulted_GetRef().Groom = 1.f;
 	Poses.AddDefaulted_GetRef().Purr = 1.f;
 	Poses.AddDefaulted_GetRef().Swipe = 1.f;
-	for (const float VerticalSpeed : { 500.f, -500.f })
-	{
-		FCatPoseInput& Jump = Poses.AddDefaulted_GetRef();
-		Jump.Air = 1.f;
-		Jump.VerticalSpeed = VerticalSpeed;
-	}
+	Poses.AddDefaulted_GetRef().Gather = 1.f;
+	Poses.Last().Look.Pitch = 45.f;
+	Poses.AddDefaulted_GetRef().Gather = 0.8f; // looking down over an edge
+	Poses.Last().Look.Pitch = -34.f;
 
 	const FIntPoint Size(360, 230);
 	const auto Photograph = [&](float Side) { return LimanSnapshot::Take(World, FVector(25.f, 200.f * Side, 30.f), FVector(-6.f, 0.f, 16.f), Size, 24.f); };
@@ -111,6 +112,55 @@ bool FCatLookTest::RunTest(const FString& Parameters)
 		Pictures.Add(Photograph(Pose.Groom + Pose.Swipe > 0.f ? 1.f : -1.f)); // from the side of the busy paw
 	}
 	TestTrue(TEXT("Saved/Pictures/CatPoses.png"), LimanSnapshot::SaveSheet(TEXT("CatPoses"), Pictures, Size, 8));
+	return true;
+}
+
+// Real jumps, one row each: up a table, a hop, out of a sprint, and at the water when the player keeps pushing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatJumpLookTest, "LimanVisual.CatJumps", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FCatJumpLookTest::RunTest(const FString& Parameters)
+{
+	struct FTry { float Table; bool bWater, bSprint; float Run, Between; FVector Camera; };
+	const FTry Tries[] = {
+		{ 71.f, false, false, 0.f, 0.13f, FVector(30.f, -330.f, 60.f) },
+		{ 0.f, false, false, 0.f, 0.11f, FVector(30.f, -330.f, 60.f) },
+		{ 0.f, false, true, 0.9f, 0.08f, FVector(60.f, -330.f, 45.f) },
+		{ 0.f, true, false, 1.f, 0.27f, FVector(20.f, -330.f, 50.f) }
+	};
+	const FIntPoint Size(360, 300);
+	TArray<TArray<FColor>> Pictures;
+	for (const FTry& Try : Tries)
+	{
+		FStudio Studio;
+		const UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial"));
+		if (Try.Table > 0.f)
+		{
+			Studio.SpawnBox(FVector(85.f, 0.f, Try.Table - 2.f), FVector(80.f, 90.f, 4.f))->GetStaticMeshComponent()->SetMaterial(0, const_cast<UMaterialInterface*>(Plain));
+		}
+		FVector From(0.f, 0.f, 14.f);
+		if (Try.bWater)
+		{
+			Studio.SpawnBox(FVector(-300.f, 0.f, 60.f), FVector(800.f, 400.f, 120.f))->GetStaticMeshComponent()->SetMaterial(0, const_cast<UMaterialInterface*>(Plain));
+			Studio.Add<AWaterReturnVolume>(nullptr, FVector(700.f, 0.f, 10.f))->FindComponentByClass<UBoxComponent>()->SetBoxExtent(FVector(600.f, 600.f, 10.f));
+			From = FVector(0.f, 0.f, 134.f);
+		}
+		ACatCharacter* Cat = Studio.Add<ACatCharacter>(CatBlueprint, From);
+		UTEST_NOT_NULL("BP_Cat", Cat);
+		Cat->GetCatMovement()->bRunPhysicsWithNoController = true;
+		Cat->GetCatMovement()->bWantsToSprint = Try.bSprint;
+		Studio.BeginPlay();
+		const auto Push = [&] { if (Try.Run > 0.f) { Cat->AddMovementInput(FVector::ForwardVector); } };
+		Studio.Run(0.3f);
+		Studio.Run(Try.Run, Push);
+		const FVector Here = Try.bWater ? FVector(90.f, 0.f, 120.f) : FVector(Cat->GetActorLocation().X, 0.f, 0.f);
+		if (!Try.bWater) { Cat->Jump(); }
+		for (int32 Shot = 0; Shot < 10; ++Shot)
+		{
+			const FVector At = Here + (Try.bSprint ? FVector(110.f, 0.f, 30.f) : Try.bWater ? FVector(0.f, 0.f, 5.f) : FVector(35.f, 0.f, 45.f));
+			Pictures.Add(LimanSnapshot::Take(Studio.World, Here + Try.Camera + (Try.bSprint ? FVector(50.f, -120.f, 0.f) : FVector::ZeroVector), At, Size, 34.f));
+			Studio.Run(Try.Between, Push);
+		}
+	}
+	TestTrue(TEXT("Saved/Pictures/CatJumps.png"), LimanSnapshot::SaveSheet(TEXT("CatJumps"), Pictures, Size, 10));
 	return true;
 }
 

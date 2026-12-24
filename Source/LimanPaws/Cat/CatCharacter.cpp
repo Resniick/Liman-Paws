@@ -3,7 +3,9 @@
 #include "Camera/CameraComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatControls.h"
+#include "Cat/CatEdgeComponent.h"
 #include "Cat/CatInterestComponent.h"
+#include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
 #include "Cat/CatStaminaComponent.h"
@@ -43,6 +45,8 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 
 	Behavior = CreateDefaultSubobject<UCatBehaviorComponent>(TEXT("Behavior"));
 	Stamina = CreateDefaultSubobject<UCatStaminaComponent>(TEXT("Stamina"));
+	Leap = CreateDefaultSubobject<UCatLeapComponent>(TEXT("Leap"));
+	Edge = CreateDefaultSubobject<UCatEdgeComponent>(TEXT("Edge"));
 	Voice = CreateDefaultSubobject<UCatVoiceComponent>(TEXT("Voice"));
 	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("Interaction"));
 
@@ -62,6 +66,11 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(CameraArm);
 	Camera->SetFieldOfView(80.f);
+}
+
+void ACatCharacter::Jump()
+{
+	Leap->Request();
 }
 
 void ACatCharacter::PostInitializeComponents()

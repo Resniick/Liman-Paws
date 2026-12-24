@@ -5,6 +5,8 @@
 #include "CatMovementComponent.generated.h"
 
 class UCatBehaviorComponent;
+class UCatEdgeComponent;
+class UCatLeapComponent;
 class UCatStaminaComponent;
 
 /** How a cat walks, runs and jumps. */
@@ -25,18 +27,15 @@ public:
 
 	/** As fast as a tired cat goes while the sprint button is held. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	float TrotSpeed = 300.f;
+	float TrotSpeed = 240.f;
 
+	/** Four times a walk. A cat can go faster, but not among tables and people. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	float SprintSpeed = 750.f;
+	float SprintSpeed = 420.f;
 
 	/** While circling a person's legs. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	float RubSpeed = 40.f;
-
-	/** How high a standing jump reaches, in cm. */
-	UPROPERTY(EditAnywhere, Category = "Cat")
-	float JumpHeight = 120.f;
 
 	/** Set from the controls. */
 	bool bWantsToSprint = false;
@@ -51,6 +50,10 @@ public:
 
 	virtual float GetMaxSpeed() const override;
 	virtual void BeginPlay() override;
+	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
+	virtual bool CanWalkOffLedges() const override;
+	virtual FVector GetLedgeMove(const FVector& OldLocation, const FVector& Delta, const FFindFloorResult& OldFloor) const override;
+	virtual FRotator ComputeOrientToMovementRotation(const FRotator& CurrentRotation, float DeltaTime, FRotator& DeltaRotation) const override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
@@ -59,4 +62,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCatBehaviorComponent> Behavior;
+
+	UPROPERTY()
+	TObjectPtr<UCatLeapComponent> Leap;
+
+	UPROPERTY()
+	TObjectPtr<UCatEdgeComponent> Edge;
 };

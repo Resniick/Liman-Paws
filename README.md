@@ -6,7 +6,7 @@ A cozy game about a stray cat in a sunny harbor town on Turkey's Mediterranean c
 You move and behave like a real cat: stalking, purring, knocking tea glasses off tables. You also, for no good
 reason, own a hang glider.
 
-![A tabby cat on a sunny quay with fishing boats](docs/pictures/quay.jpg)
+![A tabby cat resting on a sunny quay, with fishing boats behind it](docs/pictures/quay.jpg)
 
 | ![The town seen from the sea](docs/pictures/town.jpg) | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 |---|---|---|

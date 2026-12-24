@@ -21,8 +21,15 @@ and muffles the ambient music and adds a synthesized tension layer.
 
 ## Sound effects
 
-Cat voices, purring and other effects are synthesized inside Unreal Engine with MetaSounds for this project.
-They contain no recorded or third-party samples and are covered by the MIT license.
+| Sound | File | Origin |
+|---|---|---|
+| Meow, 4 kinds | `SourceAudio/Cat/meow_1.wav` to `meow_4.wav` | Computed by `Tools/blender/make_meow.py` |
+| Yowl, 2 kinds | `SourceAudio/Cat/yowl_1.wav`, `yowl_2.wav` | Computed by `Tools/blender/make_meow.py` |
+| Kaptan's meow | `SourceAudio/Cat/kaptan_1.wav` | Computed by `Tools/blender/make_meow.py` |
+| Purr, hiss, splash and the rest | none | Synthesized inside Unreal Engine with MetaSounds |
+
+All of them were made for this project. They contain no recorded or third-party samples and are covered by the MIT
+license.
 
 ## Adding a track
 

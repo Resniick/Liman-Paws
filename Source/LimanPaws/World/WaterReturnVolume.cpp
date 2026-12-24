@@ -2,6 +2,8 @@
 
 #include "Components/BoxComponent.h"
 #include "Core/LimanSettings.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -14,6 +16,20 @@ AWaterReturnVolume::AWaterReturnVolume()
 	Water->SetCollisionProfileName(TEXT("OverlapOnlyPawn"));
 	Water->OnComponentBeginOverlap.AddDynamic(this, &AWaterReturnVolume::HandleEntered);
 	RootComponent = Water;
+}
+
+bool AWaterReturnVolume::IsBelow(const UWorld& World, const FVector& Place, const AActor* Look)
+{
+	for (TActorIterator<AWaterReturnVolume> It(&World); It; ++It)
+	{
+		const FBox Box = It->Water->Bounds.GetBox();
+		if (Place.Z > Box.Max.Z && Box.IsInsideXY(Place))
+		{
+			const FCollisionQueryParams Query(SCENE_QUERY_STAT(WaterBelow), false, Look);
+			return !World.LineTraceTestByObjectType(Place, FVector(Place.X, Place.Y, Box.Max.Z), FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+		}
+	}
+	return false;
 }
 
 void AWaterReturnVolume::HandleEntered(UPrimitiveComponent* Component, AActor* Other, UPrimitiveComponent* OtherComponent, int32 BodyIndex, bool bFromSweep, const FHitResult& Hit)

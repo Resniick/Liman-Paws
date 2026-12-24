@@ -155,8 +155,7 @@ void AMissionGiver::Interact(AActor* By)
 	{
 		if (Voice)
 		{
-			constexpr float OldAndHoarse = 0.72f; // pitch
-			UGameplayStatics::PlaySoundAtLocation(this, Voice, GetActorLocation(), ULimanSettings::Get().GetEffectsGain(), OldAndHoarse);
+			UGameplayStatics::PlaySoundAtLocation(this, Voice, GetActorLocation(), ULimanSettings::Get().GetEffectsGain());
 		}
 		Player->Talk(WhatToSay(), this);
 	}

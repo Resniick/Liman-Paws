@@ -21,7 +21,32 @@ void UCatVoiceComponent::BeginPlay()
 
 void UCatVoiceComponent::HandleMeow(FGameplayTag Action, AActor* Target)
 {
-	Say(Action == LimanTags::Cat_Action_Meow_Hiss ? Hiss : Action == LimanTags::Cat_Action_Meow_Yowl ? Yowl : Chirp);
+	if (Action == LimanTags::Cat_Action_Meow_Hiss)
+	{
+		Say(Hiss);
+	}
+	else
+	{
+		SayOneOf(Action == LimanTags::Cat_Action_Meow_Yowl ? Yowls : Meows);
+	}
+}
+
+int32 UCatVoiceComponent::PickOther(int32 Count, int32 Last)
+{
+	if (Count < 2 || Last < 0 || Last >= Count)
+	{
+		return FMath::RandHelper(Count);
+	}
+	return (Last + 1 + FMath::RandHelper(Count - 1)) % Count;
+}
+
+void UCatVoiceComponent::SayOneOf(TConstArrayView<TObjectPtr<USoundBase>> Sounds)
+{
+	if (!Sounds.IsEmpty())
+	{
+		LastSaid = PickOther(Sounds.Num(), LastSaid);
+		Say(Sounds[LastSaid]);
+	}
 }
 
 void UCatVoiceComponent::HandlePurr(FGameplayTag Action, AActor* Target)

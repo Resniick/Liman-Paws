@@ -26,7 +26,7 @@ Close the editor first, then run these in order. Each can be run again at any ti
 
 1. `Tools/import_music.py`: the three tracks and the tension bed
 2. `Tools/make_materials.py`: the material of the trinket
-3. `Tools/make_cat_voice.py`: chirp, yowl, hiss and purr
+3. `Tools/run-blender.ps1 -Script Tools/blender/make_meow.py`, then `Tools/make_cat_voice.py`: the cats' voices (see below)
 4. `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`: the cat, its fur and `BP_Cat`
 5. `Tools/run-blender.ps1` with `Tools/blender/make_people.py` and `Tools/blender/make_fabrics.py`, then
    `Tools/import_people.py`: the six townspeople, their hair and a Blueprint for each
@@ -46,10 +46,12 @@ The map is built entirely by the last script. Changes made to it by hand are los
 `Saved/Blender`, which is not part of the repository; a script in `Tools/` then brings them into Unreal. Add `look`
 to get pictures as well, and `draft` for a quicker, rougher version. Tried with Blender 5.3.
 
-The cat is shaped from distance fields, painted by formulas from the position on the body, and given about 114,000
-hairs. Unreal has no format that keeps where each hair sits on the coat, so `make_cat.py` writes a plain file and
-`LimanFurLibrary` (editor only) turns it into a groom. Every hair takes its color from the coat's texture, so another
-cat is only another texture.
+The cat is shaped from distance fields, painted by formulas from the position on the body, and given about 146,000
+hairs: short, fine and close together on the face, longer behind. Unreal has no format that keeps where each hair sits
+on the coat, so `make_cat.py` writes a plain file and `LimanFurLibrary` (editor only) turns it into a groom. Every hair
+takes its color from the coat's texture, so another cat is only another texture. `make_cat.py face` makes only the
+head, in about 20 seconds, with pictures in `Saved/Blender/Cat/Face`. `make_cat.py kaptan` makes the old cat's coat,
+fur and scarf; run both before `import_cat.py`.
 
 The people share one skeleton of 51 bones, and `person_looks.py` says how each differs: face, build, age, colors.
 Their clothes are cut from the shape of the body, a little too large, and fall into folds by Blender's cloth solver.
@@ -66,11 +68,24 @@ When the town has changed, the map in the book is painted again: `Tools/run-test
 takes a photo from above, `Tools/run-blender.ps1 -Script Tools/blender/paint_map.py` paints it, `Tools/make_map.py`
 brings it in.
 
+## The cats' voices
+
+`make_meow.py` computes the meows and writes them to `SourceAudio/Cat`; no recording is used. It uses Blender only for
+the Python that comes with it. `Tools/make_cat_voice.py` brings those files into Unreal and builds the hiss and the
+purr there. `make_meow.py` leaves a picture of the sounds in `Saved/SoundCheck`.
+
+To use recordings instead, put them in `SourceAudio/Cat` in place of the computed ones. The start of the name says what
+a file is for: `meow` (friendly, three or more), `yowl` (demanding) or `kaptan` (the old cat, one file). Best is WAV,
+mono, 48 or 44.1 kHz, 0.5 to 1.2 seconds, without echo or background noise; MP3, OGG and FLAC work too. Then run
+`Tools/make_cat_voice.py` and `Tools/import_cat.py`, and write where they come from in `AUDIO_CREDITS.md`.
+
+## Icon and pictures
+
 The game's icon comes from `python Tools/make_icon.py`, which needs only Python.
 
 Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 
-- `Tools/run-tests.ps1 -Filter LimanVisual -Render`: the cat, the people and the town, one by one
+- `Tools/run-tests.ps1 -Filter LimanVisual -Render`: the cat, its jumps, the people and the town, one by one
 - `Tools/run-tests.ps1 -Filter LimanScreen -Game`: the real game window, with everything on screen, on its own save. It presses keys and gamepad buttons
   through the title, the settings and a first meeting, so it also fails if the menus stop working
 
@@ -81,9 +96,11 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanScreen.Rub -Game`: the cat against someone's legs, and being petted
 - `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
 - `Tools/run-tests.ps1 -Filter LimanVisual.Bending -Render`: everyone bending down, to see whether clothes come through each other
-- `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in twelve pictures
+- `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in twelve pictures, and the cat on the quay
 - `Tools/run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo`: how fast the game is on every
   graphics quality, in five places. The log ends with what each part of a picture costs
+
+Run the `LimanScreen` tests one at a time: each starts at the title.
 
 How fast the game has to be: 60 pictures a second on the quality it picks. `Config/DefaultScalability.ini` says how
 strong a PC each quality needs. When a PC cannot keep up, the world is drawn smaller and sharpened up to the size of the

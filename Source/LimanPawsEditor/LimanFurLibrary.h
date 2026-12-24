@@ -19,7 +19,7 @@ class ULimanFurLibrary : public UBlueprintFunctionLibrary
 public:
 	/**
 	 * The file holds the number of hairs and of points per hair, then for each hair its place on the texture (two
-	 * numbers), and its points in cm with Y to the left.
+	 * numbers), how thick it is compared to Width (up to 1), and its points in cm with Y to the left.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Liman Paws")
 	static UGroomAsset* MakeFur(const FString& File, const FString& Path, UMaterialInterface* Material, float Width);

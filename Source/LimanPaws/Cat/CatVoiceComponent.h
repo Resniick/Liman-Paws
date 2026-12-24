@@ -15,17 +15,22 @@ class LIMANPAWS_API UCatVoiceComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	/** Friendly ones. One of them is picked each time. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	TObjectPtr<USoundBase> Chirp;
+	TArray<TObjectPtr<USoundBase>> Meows;
 
+	/** Demanding ones. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
-	TObjectPtr<USoundBase> Yowl;
+	TArray<TObjectPtr<USoundBase>> Yowls;
 
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	TObjectPtr<USoundBase> Hiss;
 
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	TObjectPtr<USoundBase> Purr;
+
+	/** Any number below Count, but not the last one again if there is a choice. */
+	static int32 PickOther(int32 Count, int32 Last);
 
 	virtual void BeginPlay() override;
 
@@ -40,6 +45,9 @@ private:
 	void HandleStopped(FGameplayTag Action, AActor* Target);
 
 	void Say(USoundBase* Sound) const;
+	void SayOneOf(TConstArrayView<TObjectPtr<USoundBase>> Sounds);
+
+	int32 LastSaid = INDEX_NONE;
 
 	UPROPERTY()
 	TObjectPtr<UAudioComponent> PurrPlayer;

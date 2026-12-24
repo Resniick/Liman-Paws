@@ -7,6 +7,8 @@
 #include "CatPoseComponent.generated.h"
 
 class UCatBehaviorComponent;
+class UCatEdgeComponent;
+class UCatLeapComponent;
 class UCatMovementComponent;
 class UGroomAsset;
 class UGroomBindingAsset;
@@ -92,6 +94,12 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCatBehaviorComponent> Behavior;
+
+	UPROPERTY()
+	TObjectPtr<UCatLeapComponent> Leap;
+
+	UPROPERTY()
+	TObjectPtr<UCatEdgeComponent> Edge;
 
 	TWeakObjectPtr<const AActor> LookingAt;
 	FCatPose Shown;

@@ -36,7 +36,10 @@ def coat_material(coat, bumps):
 
 
 def fur_material(coat):
-    """Each hair takes the coat's color at its root."""
+    """Each hair takes the coat's color at its root. Along the hair it changes, as on a real tabby: dark at the skin,
+
+    then a light band, and on many hairs a dark tip. White fur has no dark tips.
+    """
     path = f"{FOLDER}/M_CatFur"
     m = new_material(path)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_HAIR)
@@ -46,7 +49,10 @@ def fur_material(coat):
     color = picture(m, "Coat", coat, -800, 0, mip_value_mode=unreal.TextureMipValueMode.TMVM_MIP_LEVEL)
     link(hair, "Root UV", color, "Coordinates")
     link(level, "", color, "Level")
-    tint = shader(m, -400, 0, "return saturate(Color * 1.3) * lerp(0.84, 1.16, Seed) * lerp(0.85, 1.1, Along);", F3,
+    tint = shader(m, -400, 0, """
+        float white = saturate((dot(Color, 0.333) - 0.35) * 4);
+        float tip = 0.62 * smoothstep(0.62, 0.95, Along) * smoothstep(0.35, 0.75, Seed) * (1 - white);
+        return saturate(Color * 1.3) * (0.80 + 0.32 * smoothstep(0.15, 0.45, Along) - tip) * lerp(0.86, 1.14, Seed);""", F3,
                   {"Color": (color, "RGB"), "Seed": (hair, "Seed"), "Along": (hair, "U")})
     output(tint, "", OUT.MP_BASE_COLOR)
     output(number(m, 0.5), "", OUT.MP_ROUGHNESS)
@@ -69,7 +75,7 @@ def eye_material():
     at = node(m, unreal.MaterialExpressionTextureCoordinate, -900, 0)
     wide = node(m, unreal.MaterialExpressionScalarParameter, -900, 150, parameter_name="Wide", default_value=0.25)
     iris = node(m, unreal.MaterialExpressionVectorParameter, -900, 300, parameter_name="Iris",
-                default_value=unreal.LinearColor(0.42, 0.50, 0.07, 1))
+                default_value=unreal.LinearColor(0.30, 0.33, 0.16, 1))
     shut = node(m, unreal.MaterialExpressionScalarParameter, -900, 450, parameter_name="Shut", default_value=0.0)
     side = node(m, unreal.MaterialExpressionVertexInterpolator, -900, 600)
     link(node(m, unreal.MaterialExpressionPreSkinnedPosition, -1150, 600), "", side, "")
@@ -80,18 +86,17 @@ def eye_material():
         float2 p = At * 2 - 1;
         if (Closed > 0.5)
         {
-            float meet = abs(p.y - 0.13 + 0.9 * p.x * p.x); // the lids meet in a curve
+            float meet = abs(p.y - 0.06 + 1.2 * p.x * p.x); // the lids meet in a curve
             float hairs = 0.88 + 0.12 * sin(p.x * 90 + sin(p.y * 23) * 2);
             return lerp(float3(0.05, 0.025, 0.02), Lid.rgb * hairs, smoothstep(0.018, 0.06, meet));
         }
         float r = length(p), angle = atan2(p.y, p.x);
-        float fibres = 0.78 + 0.22 * sin(angle * 41 + sin(angle * 7) * 3) * saturate(r * 4);
-        float3 c = lerp(Iris * 1.25, Iris * 0.55, smoothstep(0.10, 0.40, r)) * fibres;
-        c = lerp(c, Iris.grb * float3(1.1, 0.6, 0.5), 0.35 * smoothstep(0.24, 0.12, r)); // warmer by the pupil
-        float2 slit = float2(lerp(0.035, 0.24, Wide), lerp(0.30, 0.27, Wide));
-        float pupil = smoothstep(0.85, 1.1, length(p / slit));
-        c = lerp(c, dot(c, 0.4), 0.12) * lerp(0.35, 1.0, smoothstep(-0.36, -0.02, p.y)); // in the shade of the upper lid
-        return c * pupil * smoothstep(0.43, 0.37, r) + 0.004;""", F3, {"At": at, "Wide": wide, "Iris": iris, "Closed": closed, "Lid": lid})
+        float fibres = 0.86 + 0.14 * sin(angle * 61 + sin(angle * 9) * 3 + r * 20) * saturate(r * 7);
+        float3 c = lerp(Iris, Iris * float3(0.45, 0.58, 0.59), smoothstep(0.05, 0.26, r)) * fibres; // yellow by the pupil, green outside
+        float2 slit = lerp(float2(0.009, 0.085), float2(0.16, 0.17), Wide * Wide);
+        float pupil = smoothstep(0.8, 1.15, length(p / slit));
+        float shade = lerp(0.45, 1.0, smoothstep(-0.16, -0.02, p.y)); // of the upper lid
+        return c * pupil * shade * (1 - 0.85 * smoothstep(0.255, 0.30, r)) + 0.003;""", F3, {"At": at, "Wide": wide, "Iris": iris, "Closed": closed, "Lid": lid})
     output(color, "", OUT.MP_BASE_COLOR)
     glow = shader(m, -200, 300, "return Color * 0.12 * (1 - Closed);", F3, {"Color": color, "Closed": closed})
     output(glow, "", OUT.MP_EMISSIVE_COLOR)
@@ -158,11 +163,20 @@ def grow(who, material):
     return {"fur": fur, "fur_binding": binding}
 
 
+def voices(name):
+    """name1, name2 and so on, as Tools/make_cat_voice.py made them."""
+    found = []
+    while unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/Voice/{name}{len(found) + 1}"):
+        found.append(unreal.load_asset(f"{FOLDER}/Voice/{name}{len(found) + 1}"))
+    return found
+
+
 # The Blueprint only says what the cat looks and sounds like. How it behaves is in C++.
 liman_assets.blueprint(f"{FOLDER}/BP_Cat", unreal.CatCharacter, {
     unreal.CatPoseComponent: {"mesh": mesh, **grow("Cat", hairs)},
     unreal.CatVoiceComponent: {
-        sound.lower(): unreal.load_asset(f"{FOLDER}/Voice/MS_Cat{sound}") for sound in ("Chirp", "Yowl", "Hiss", "Purr")},
+        "meows": voices("SW_CatMeow"), "yowls": voices("SW_CatYowl"),
+        "hiss": unreal.load_asset(f"{FOLDER}/Voice/MS_CatHiss"), "purr": unreal.load_asset(f"{FOLDER}/Voice/MS_CatPurr")},
 })
 
 old_coat = texture("T_KaptanCoat")
@@ -172,5 +186,5 @@ liman_assets.blueprint(f"{FOLDER}/BP_Kaptan", unreal.MissionGiver, {
         "looks": {"Coat": variant("MI_KaptanCoat", coats, textures={"Coat": old_coat}), "Eye": variant(
             "MI_KaptanEye", eyes, numbers={"Shut": -1.0}, colors={"Lid": unreal.LinearColor(0.62, 0.45, 0.31, 1)})},
         "collar": liman_import.solid(os.path.join(FROM, "SM_KaptanScarf.fbx"), f"{FOLDER}/SM_KaptanScarf", scarf_material())},
-}, {"voice": unreal.load_asset(f"{FOLDER}/Voice/MS_CatChirp")})
+}, {"voice": voices("SW_KaptanMeow")[0]})
 unreal.log("import_cat done")

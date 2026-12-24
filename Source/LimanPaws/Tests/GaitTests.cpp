@@ -57,7 +57,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitSlideTest, "LimanPaws.Cat.Gait.PawsDoNotSl
 bool FGaitSlideTest::RunTest(const FString& Parameters)
 {
 	struct FRun { float Speed, TurnRate; };
-	for (const FRun& Run : { FRun{ 30.f, 0.f }, FRun{ 60.f, 0.f }, FRun{ 100.f, 0.f }, FRun{ 100.f, 90.f }, FRun{ 200.f, 0.f }, FRun{ 300.f, 0.f }, FRun{ 500.f, 0.f }, FRun{ 750.f, 0.f } })
+	for (const FRun& Run : { FRun{ 30.f, 0.f }, FRun{ 60.f, 0.f }, FRun{ 100.f, 0.f }, FRun{ 100.f, 90.f }, FRun{ 200.f, 0.f }, FRun{ 240.f, 0.f }, FRun{ 340.f, 0.f }, FRun{ 420.f, 0.f } })
 	{
 		FTreadmill Mill;
 		Mill.Run(2.f, Run.Speed, [] {}, Run.TurnRate);
@@ -164,16 +164,50 @@ bool FGaitGallopTest::RunTest(const FString& Parameters)
 		Mill.Run(3.f, Speed, [&] { ++Frames; Flying += Mill.PawsDown() == 0; });
 		return float(Flying) / Frames;
 	};
-	const float Gallop = ShareInTheAir(750.f);
+	const float Gallop = ShareInTheAir(420.f);
 	TestTrue(FString::Printf(TEXT("A galloping cat flies much of the time (%.2f)"), Gallop), Gallop > 0.3f && Gallop < 0.65f);
 	TestEqual(TEXT("A walking cat never does"), ShareInTheAir(100.f), 0.f);
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitBoundTest, "LimanPaws.Cat.Gait.SprintIsARowOfLeaps", LimanTestFlags)
+bool FGaitBoundTest::RunTest(const FString& Parameters)
+{
+	FTreadmill Mill;
+	Mill.Run(2.f, 420.f, [] {});
+	float Lowest = 100.f, Highest = 0.f, Straight = 0.f, Folded = 1000.f, PushedApart = 0.f;
+	float LandedAt[2] = {};
+	bool bWasDown[2] = { true, true };
+	float Time = 0.f;
+	Mill.Run(3.f, 420.f, [&]
+	{
+		Time += FTreadmill::Step;
+		const FCatPose Pose = CatPose::Compute(Mill.Input(420.f));
+		const float Back = Pose.Bones[CatBone::spine2].GetLocation().Z;
+		Lowest = FMath::Min(Lowest, Back);
+		Highest = FMath::Max(Highest, Back);
+		const float Paws = Pose.Bones[CatBone::fingers_l].GetLocation().X - Pose.Bones[CatBone::toes_l].GetLocation().X;
+		Straight = FMath::Max(Straight, Paws);
+		Folded = FMath::Min(Folded, Paws);
+		for (const int32 Side : { 0, 1 })
+		{
+			const FCatPaw& Paw = Mill.Steps.Paws[2 + Side];
+			if (Paw.bDown && !bWasDown[Side]) { LandedAt[Side] = Time; }
+			bWasDown[Side] = Paw.bDown;
+		}
+		if (LandedAt[0] > 0.f && LandedAt[1] > LandedAt[0]) { PushedApart = FMath::Max(PushedApart, LandedAt[1] - LandedAt[0]); }
+	});
+	TestTrue(FString::Printf(TEXT("The back rises and sinks with every leap (%.1f cm)"), Highest - Lowest), Highest - Lowest > 5.f);
+	TestTrue(FString::Printf(TEXT("The paws reach far apart (%.0f cm) and gather under the cat (%.0f cm)"), Straight, Folded), Straight > 42.f && Folded < 6.f);
+	TestTrue(FString::Printf(TEXT("Both hind paws push off nearly together (%.3f s apart)"), PushedApart), PushedApart < 0.06f);
+	const FCatGait Gait = CatPose::GaitAt(420.f);
+	return TestTrue(FString::Printf(TEXT("Each leap is longer than the cat (%.0f cm)"), 420.f / Gait.Strides), 420.f / Gait.Strides > 140.f);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitStopTest, "LimanPaws.Cat.Gait.StopsOnFourPaws", LimanTestFlags)
 bool FGaitStopTest::RunTest(const FString& Parameters)
 {
-	for (const float Speed : { 60.f, 100.f, 300.f, 750.f })
+	for (const float Speed : { 60.f, 100.f, 240.f, 420.f })
 	{
 		FTreadmill Mill;
 		Mill.Run(1.37f, Speed, [] {});
@@ -210,13 +244,13 @@ namespace
 	FCatPoseInput AnyInput(FRandomStream& Random)
 	{
 		FTreadmill Mill;
-		const float Speed = Random.FRandRange(0.f, 750.f);
+		const float Speed = Random.FRandRange(0.f, 420.f);
 		const float TurnRate = Random.FRandRange(-600.f, 600.f);
 		Mill.Run(Random.FRandRange(0.2f, 0.8f), Speed, [] {}, TurnRate);
 		FCatPoseInput In = Mill.Input(Speed, TurnRate);
 		In.Time = Random.FRandRange(0.f, 1000.f);
 		In.VerticalSpeed = Random.FRandRange(-600.f, 600.f);
-		for (float* Value : { &In.Air, &In.Crouch, &In.Loaf, &In.Groom, &In.Purr, &In.Swipe, &In.Squash })
+		for (float* Value : { &In.Air, &In.Crouch, &In.Loaf, &In.Groom, &In.Purr, &In.Swipe, &In.Squash, &In.Gather })
 		{
 			*Value = Random.FRand() < 0.5f ? 0.f : Random.FRand();
 		}
@@ -257,7 +291,7 @@ bool FGaitBonesTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitFrameRateTest, "LimanPaws.Cat.Gait.StepsAlikeOnASlowPc", LimanTestFlags)
 bool FGaitFrameRateTest::RunTest(const FString& Parameters)
 {
-	for (const float Speed : { 100.f, 750.f })
+	for (const float Speed : { 100.f, 420.f })
 	{
 		const FCatSteps Smooth = After(Speed, 60.f), Slow = After(Speed, 10.f);
 		for (int32 Paw = 0; Paw < 4; ++Paw)
@@ -285,7 +319,7 @@ bool FGaitTeleportTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitKneeTest, "LimanPaws.Cat.Gait.KneesStayUnderTheBack", LimanTestFlags)
 bool FGaitKneeTest::RunTest(const FString& Parameters)
 {
-	for (const float Speed : { 60.f, 100.f, 200.f, 300.f, 500.f, 750.f })
+	for (const float Speed : { 60.f, 100.f, 200.f, 240.f, 340.f, 420.f })
 	{
 		FTreadmill Mill;
 		Mill.Run(2.f, Speed, [] {});

@@ -31,9 +31,14 @@ LIMBS = [
 ]
 TAIL_START, TAIL_STEP, TAIL_BONES = np.array((-17.0, 0, 22.0)), np.array((-3.35, 0, -0.3)), 8
 
-HEAD = np.array((18.8, 0, 27.0))  # The middle of the skull.
-EYE = HEAD + (2.78, 1.95, 0.30)
-EYE_RADIUS = 1.12
+HEAD = np.array((18.8, 0, 27.0))  # The middle of the skull. Places on the face are given from here.
+SKULL, SKULL_SIZE = np.array((-0.6, 0, 0.75)), np.array((4.1, 3.65, 3.85))
+EYE = HEAD + (2.30, 1.80, 0.85)
+EYE_RADIUS = 1.10
+EYE_TILT = np.radians(17)          # the outer corner is the higher one
+EYE_WIDE, EYE_HIGH, EYE_LOW = 0.80, 0.44, 0.48  # half the opening's width, and how far the lids are from its middle
+NOSE = np.array((5.24, 0, -1.12))
+MOUTH = [(5.22, 0.0, -1.98), (4.92, 0.62, -2.24), (4.22, 1.25, -2.32), (3.15, 1.98, -2.02)]  # the left half, from the middle
 
 
 def bones():
@@ -51,8 +56,47 @@ def bones():
 
 def eye_direction(sign):
     """Eyes look forward and a little out and up."""
-    v = np.array((1.0, 0.36 * sign, 0.06))
+    v = np.array((1.0, 0.30 * sign, 0.05))
     return v / np.linalg.norm(v)
+
+
+def eye_axes(sign):
+    """Rows: where the eye looks, along the opening towards its outer corner, and across it upwards."""
+    look = eye_direction(sign)
+    out = np.cross((0, 0, 1), look) * sign
+    out /= np.linalg.norm(out)
+    up = np.cross(look, out) * sign
+    c, s = np.cos(EYE_TILT), np.sin(EYE_TILT)
+    return np.array([look, c * out + s * up, c * up - s * out])
+
+
+def lid_gap(u, v):
+    """How far a place is outside the opening between the lids, in cm, seen from the front. Below zero is the eye itself.
+
+    An almond: the upper lid is fullest towards the outer corner, the lower one towards the nose.
+    """
+    a = np.clip(u / EYE_WIDE, -1.6, 1.6)
+    full = 1 - np.abs(a) ** 2.5
+    above = v - EYE_HIGH * full * (1 + 0.26 * a)
+    below = -v - EYE_LOW * full * (1 - 0.22 * a)
+    return np.maximum(above, below) / np.sqrt(1 + (1.35 * a) ** 2)
+
+
+def around_eye(p):
+    """For places on either side of the head: along the opening, across it, and how far outside it."""
+    q = np.stack((p[..., 0], np.abs(p[..., 1]), p[..., 2]), -1) - EYE
+    look, out, up = eye_axes(1)
+    u, v = q @ out, q @ up
+    return u, v, np.where(q @ look > -0.6, lid_gap(u, v), 9.0)
+
+
+def _opening(sign):
+    eye, (look, out, up) = EYE * (1, sign, 1), eye_axes(sign)
+    def distance(x, y, z):
+        d = (x - eye[0], y - eye[1], z - eye[2])
+        a, u, v = (sum(d[i] * w[i] for i in range(3)) for w in (look, out, up))
+        return np.maximum(lid_gap(u, v), 0.25 - a)
+    return distance, eye - 1.6, eye + 2.2
 
 
 def _body(f):
@@ -97,42 +141,68 @@ def _paw(f, at, size):
 
 def _head(f):
     h = HEAD
-    f.join(ball(h + (-0.6, 0, 0.45), (4.1, 3.7, 3.75)), 2.0)                 # skull
-    f.join(ball(h + (1.5, 0, 1.0), (2.7, 3.0, 2.0)), 1.4)                    # brow
-    f.join(limb(h + (2.6, 0, 0.8), h + (4.35, 0, -0.65), 1.5, 0.92), 1.1)    # bridge of the nose
+    f.join(ball(h + SKULL, SKULL_SIZE), 2.0)
+    f.join(ball(h + (1.25, 0, 1.55), (2.5, 2.75, 2.1)), 1.4)                 # brow
+    f.join(limb(h + (2.75, 0, 1.25), h + (4.66, 0, -0.64), 1.12, 0.78), 0.9)  # bridge of the nose
     for s in (1, -1):
-        f.join(ball(h + (0.5, 2.25 * s, -0.75), (2.5, 1.9, 2.0)), 1.6)       # cheekbone, the widest place
-        f.join(limb(h + (1.6, 2.5 * s, -0.95), h + (3.6, 1.2 * s, -1.25), 1.15, 0.95), 1.0)
-        f.join(ball(h + (3.95, 0.8 * s, -1.42), (1.25, 1.12, 0.92)), 0.45)   # whisker pad
-        f.join(limb(h + (3.15, 1.0 * s, 1.45), h + (2.0, 3.1 * s, 1.6), 0.7, 0.5), 0.9)  # above the eye
-    f.join(limb(h + (0.2, 0, -2.0), h + (3.5, 0, -2.4), 2.1, 0.85, flat=1.15), 1.0)      # jaw and chin
-    f.join(ball(h + (3.75, 0, -2.35), (0.8, 0.95, 0.62)), 0.45)
-    f.join(ball(h + (4.95, 0, -0.72), (0.5, 0.66, 0.42)), 0.3)               # nose
-    f.cut(limb(h + (5.2, 0, -1.1), h + (5.02, 0, -1.9), 0.07, 0.07), 0.12)   # the split under it
+        f.join(ball(h + (0.6, 2.25 * s, -0.75), (2.6, 1.85, 2.15)), 1.6)     # cheekbone, the widest place
+        f.join(limb(h + (1.7, 2.45 * s, -1.0), h + (3.65, 1.35 * s, -1.45), 1.2, 0.95), 1.0)
+        f.join(ball(h + (4.12, 0.92 * s, -1.60), (1.28, 1.12, 0.86)), 0.5)   # whisker pad
+        f.join(limb(h + (3.1, 1.05 * s, 1.95), h + (1.9, 3.0 * s, 2.0), 0.62, 0.5), 0.9)  # above the eye
+    f.join(limb(h + (0.2, 0, -1.9), h + (3.5, 0, -2.28), 2.1, 0.95, flat=1.15), 1.0)      # jaw and chin
+    f.join(ball(h + (3.98, 0, -2.52), (0.98, 1.06, 0.64)), 0.5)
+    _nose(f, h)
     for s in (1, -1):
-        f.cut(limb(h + (5.02, 0, -1.92), h + (4.1, 1.2 * s, -2.2), 0.08, 0.08), 0.15)    # mouth
-        f.cut(limb(h + (4.1, 1.2 * s, -2.2), h + (2.8, 2.05 * s, -1.95), 0.08, 0.05), 0.15)
-        f.cut(ball(h + (5.36, 0.3 * s, -0.76), (0.2, 0.15, 0.11)), 0.08)     # nostril
-        # The eye: an almond, higher at the outer corner, with lids that follow the ball.
-        eye = EYE * (1, s, 1)
-        look = axes(eye_direction(s))
-        tilt = np.radians(12) * s
-        turn = np.array([look[0], np.cos(tilt) * look[1] + np.sin(tilt) * look[2], -np.sin(tilt) * look[1] + np.cos(tilt) * look[2]])
-        f.join(ball(eye - look[0] * 0.05, EYE_RADIUS + 0.2), 0.35)           # lids
-        f.cut(ball(eye + look[0] * 1.3, (1.6, 1.08, 0.6), turn), 0.06)       # opening
+        for a, b in zip(MOUTH, MOUTH[1:]):
+            f.cut(limb(h + np.array(a) * (1, s, 1), h + np.array(b) * (1, s, 1), 0.07, 0.06), 0.16)
+        # The eye: lids that follow the ball, and an opening shaped like an almond.
+        eye, look = EYE * (1, s, 1), eye_direction(s)
+        f.join(ball(eye - look * 0.05, EYE_RADIUS + 0.19), 0.45)
+        f.cut(_opening(s), 0.05)
         f.cut(ball(eye, EYE_RADIUS + 0.02), 0.01)
-        # The ear: a broad cone, hollow in front, leaning out.
-        base, tip = h + (-1.2, 2.35 * s, 2.1), h + (-1.7, 3.95 * s, 6.0)
-        front = np.array((0.88, 0.48 * s, 0.1))
-        up = (tip - base) / np.linalg.norm(tip - base)
-        side = np.cross(up, front); side /= np.linalg.norm(side)
-        front = np.cross(side, up)
-        f.join(limb(base, tip, 1.95, 0.3, flat=0.6, side=front), 1.3)
-        f.cut(limb(base + front * 1.3 + up * 1.15, tip + front * 0.5 - up * 0.7, 1.28, 0.14, flat=0.55, side=front), 0.3)
+        axes_ = eye_axes(s)
+        corner = eye + axes_[0] * (EYE_RADIUS - 0.18) - axes_[1] * EYE_WIDE
+        f.cut(limb(corner, corner + np.array((0.22, -0.16 * s, -0.42)), 0.09, 0.03), 0.1)  # where tears run
+        _ear(f, h, s)
 
 
-def sculpt(step=0.16):
-    f = Field((-48, -7.5, -0.6), (28, 7.5, 38.5), step)
+def _nose(f, h):
+    """Leather shaped like a T: wide on top, narrow where it meets the lip, with a nostril curling into each side."""
+    n = h + NOSE
+    f.join(ball(n + (-0.10, 0, 0.12), (0.46, 0.64, 0.27)), 0.22)
+    f.join(ball(n + (-0.02, 0, -0.14), (0.40, 0.33, 0.34)), 0.16)
+    for s in (1, -1):
+        f.cut(limb(n + (0.30, 0.31 * s, -0.10), n + (0.02, 0.60 * s, -0.02), 0.115, 0.05), 0.07)
+        f.cut(limb(n + (0.28, 0.33 * s, -0.12), n + (0.20, 0.22 * s, -0.30), 0.06, 0.03), 0.06)
+    f.cut(limb(n + (0.34, 0, 0.02), n + (0.30, 0, -0.42), 0.02, 0.04), 0.06)
+    f.cut(limb(n + (0.24, 0, -0.42), h + np.array(MOUTH[0]), 0.06, 0.07), 0.14)  # the split under it
+
+
+EAR_BASE, EAR_TIP, EAR_FRONT = np.array((-1.15, 2.66, 2.75)), np.array((-1.45, 4.00, 6.65)), np.array((0.90, 0.43, 0.08))
+
+
+def ear_axes(s):
+    """Up along the ear, across it towards the outside, and out of its opening."""
+    flip = np.array((1, s, 1))
+    up = (EAR_TIP - EAR_BASE) * flip
+    up = up / np.linalg.norm(up)
+    side = np.cross(up, EAR_FRONT * flip) * s
+    side /= np.linalg.norm(side)
+    return up, side, np.cross(side, up) * s
+
+
+def _ear(f, h, s):
+    """A broad cone, hollow in front, leaning out, with a small fold low on the outer edge."""
+    up, side, front = ear_axes(s)
+    base, tip = h + EAR_BASE * (1, s, 1), h + EAR_TIP * (1, s, 1)
+    f.join(limb(base, tip, 2.72, 0.62, flat=0.42, side=front), 1.0)
+    f.cut(limb(base + front * 1.15 + up * 1.0 + side * 0.02, tip + front * 0.50 - up * 0.45, 1.84, 0.36, flat=0.55, side=front), 0.22)
+    f.cut(ball(base + front * 0.45 + up * 1.0 + side * 0.35, (0.95, 0.8, 1.0)), 0.5)
+    f.join(limb(base + side * 1.75 + up * 0.55 + front * 0.1, base + side * 1.62 + up * 1.6, 0.2, 0.12), 0.25)
+
+
+def sculpt(step=0.16, head_only=False):
+    f = Field((9, -7.5, 18) if head_only else (-48, -7.5, -0.6), (28, 7.5, 38.5), step)
     _body(f)
     _head(f)
     f.value = np.maximum(f.value, (0.02 - (f.low[2] + f.step * np.arange(f.count[2], dtype=np.float32)))[None, None, :])  # flat soles

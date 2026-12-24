@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatEdgeComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/LimanSaveGame.h"
@@ -90,6 +91,22 @@ namespace
 				}
 			}
 			return false;
+		}
+
+		/** Up to so many places around a point where the cat can stand, spread out. */
+		TArray<FVector> Around(const FVector& Point, float Nearest, float Furthest, int32 Most) const
+		{
+			TArray<FVector> Found;
+			for (const TPair<FIntPoint, float>& Spot : Reached)
+			{
+				const FVector Place = At(Spot.Key, Spot.Value);
+				const float Away = FVector::Dist2D(Place, Point);
+				if (Away >= Nearest && Away <= Furthest && FMath::Abs(Place.Z - Point.Z) < 130.f) { Found.Add(Place); }
+			}
+			Found.Sort([&](const FVector& A, const FVector& B) { return (A - Point).HeadingAngle() < (B - Point).HeadingAngle(); });
+			TArray<FVector> Spread;
+			for (int32 Index = 0; Index < FMath::Min(Most, Found.Num()); ++Index) { Spread.Add(Found[Index * Found.Num() / FMath::Min(Most, Found.Num())]); }
+			return Spread;
 		}
 
 		int32 Num() const { return Reached.Num(); }
@@ -260,7 +277,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	}
 	for (const ATrinketPickup* Trinket : Trinkets)
 	{
-		TestTrue(FString::Printf(TEXT("Trinket %s is a jump away at most"), *Trinket->TrinketId.ToString()), Walk.Reaches(Trinket->GetActorLocation(), 130.f, 130.f));
+		TestTrue(FString::Printf(TEXT("The cat can walk up to trinket %s"), *Trinket->TrinketId.ToString()), Walk.Reaches(Trinket->GetActorLocation(), 130.f, 130.f));
 	}
 	for (const ARecoveryPoint* Point : All<ARecoveryPoint>(Game))
 	{
@@ -275,7 +292,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("W walks"), float(Cat->GetVelocity().Size2D()), 100.f, 5.f);
 	Game.Key(EKeys::LeftShift, true);
 	Game.Run(0.7f);
-	TestTrue(TEXT("Shift sprints"), Cat->GetVelocity().Size2D() > 500.f);
+	TestTrue(TEXT("Shift sprints"), Cat->GetVelocity().Size2D() > 380.f);
 	Game.Key(EKeys::LeftShift, false);
 	Game.Key(EKeys::W, false);
 	Game.Run(0.5f);
@@ -313,7 +330,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	};
 	const FVector Terrace = WalkFrom(FVector(800.f, 1200.f, 30.f), 0.f, 0.f, 12.f);
 	TestTrue(FString::Printf(TEXT("The cat walks up the stairs (ended at %s)"), *Terrace.ToString()), Terrace.X > 1850.f && FMath::Abs(Terrace.Z - 300.f) < 5.f);
-	const FVector PierEnd = WalkFrom(FVector(-1300.f, -1100.f, 30.f), 180.f, 2.5f, 6.f);
+	const FVector PierEnd = WalkFrom(FVector(-1300.f, -1100.f, 30.f), 180.f, 4.5f, 6.f);
 	TestTrue(FString::Printf(TEXT("and runs out on the pier (ended at %s)"), *PierEnd.ToString()), PierEnd.X < -3500.f && FMath::Abs(PierEnd.Z) < 5.f);
 
 	int32 Meows = 0;
@@ -342,6 +359,94 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Ten pets finish it"), Missions.GetStatus(Mission) == EMissionStatus::Complete);
 	return true;
+}
+
+// With real jumps and the real key. A jump is only as high as what the cat jumps onto, so there has to be a way up.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTrinketJumpTest, "LimanPaws.World.Harbor.TheCatCanJumpToEveryTrinket", LimanTestFlags)
+bool FTrinketJumpTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Trinkets"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
+	const FWalkMap Walk(*Game.Instance->GetWorld(), Cat->GetActorLocation());
+	for (ATrinketPickup* Trinket : All<ATrinketPickup>(Game))
+	{
+		int32 Tried = 0;
+		for (const FVector& From : Walk.Around(Trinket->GetActorLocation(), 50.f, 130.f, 12))
+		{
+			++Tried;
+			const FRotator Facing(0.f, (Trinket->GetActorLocation() - From).Rotation().Yaw, 0.f);
+			Cat->TeleportTo(From + FVector(0.f, 0.f, 16.f), Facing);
+			Player->SetControlRotation(Facing);
+			for (int32 Jump = 0; Jump < 2 && Trinket->CanInteract(Cat); ++Jump)
+			{
+				Game.Run(0.2f, [] {}, 30.f);
+				Game.Key(EKeys::T, true);
+				Game.Run(0.1f, [] {}, 30.f);
+				Game.Key(EKeys::T, false);
+				Game.Key(EKeys::SpaceBar, true);
+				Game.Run(0.1f, [] {}, 30.f);
+				Game.Key(EKeys::SpaceBar, false);
+				Game.Run(1.4f, [] {}, 30.f);
+				Game.Key(EKeys::T, true);
+				Game.Run(0.1f, [] {}, 30.f);
+				Game.Key(EKeys::T, false);
+			}
+			if (!Trinket->CanInteract(Cat))
+			{
+				break;
+			}
+		}
+		TestFalse(FString::Printf(TEXT("Trinket %s was taken (%d tries)"), *Trinket->TrinketId.ToString(), Tried), Trinket->CanInteract(Cat));
+	}
+	return true;
+}
+
+// Along the whole quay and on both sides of the pier, with its planks, ropes and boats.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborEdgeTest, "LimanPaws.World.Harbor.TheCatStopsAtTheRealWater", LimanTestFlags)
+bool FHarborEdgeTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Edge"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	UWorld& World = *Game.Instance->GetWorld();
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
+	struct FSpot { FVector From; float Yaw; };
+	TArray<FSpot> Spots;
+	for (float Y = -4900.f; Y < 4900.f; Y += 700.f) { Spots.Add({ FVector(-1420.f, Y, 20.f), 180.f }); }
+	for (float X = -4500.f; X < -1800.f; X += 700.f) { Spots.Add({ FVector(X, -1100.f, 20.f), 90.f }); Spots.Add({ FVector(X, -1100.f, 20.f), -90.f }); }
+	int32 Stopped = 0, Jumped = 0;
+	FString Fell;
+	const auto IsAshore = [&] { return Cat->GetCatMovement()->IsMovingOnGround() && Cat->GetActorLocation().Z > 0.f; };
+	for (const FSpot& Spot : Spots)
+	{
+		if (!Cat->TeleportTo(Spot.From, FRotator(0.f, Spot.Yaw, 0.f))) { continue; } // Something stands there.
+		Player->SetControlRotation(FRotator(0.f, Spot.Yaw, 0.f));
+		Game.Run(0.4f, [] {}, 30.f);
+		if (!IsAshore()) { continue; }
+		Game.Key(EKeys::LeftShift, true);
+		Game.Key(EKeys::W, true);
+		for (int32 Frame = 0; Frame < 75 && !Cat->GetEdge()->IsHesitating() && IsAshore(); ++Frame) { Game.Run(1.f / 30.f, [] {}, 30.f); }
+		const bool bAtEdge = Cat->GetEdge()->IsHesitating();
+		Game.Run(0.5f, [] {}, 30.f);
+		if (Cat->GetActorLocation().Z < 0.f && AWaterReturnVolume::IsBelow(World, Cat->GetActorLocation() + FVector(0.f, 0.f, 60.f), Cat)) { Fell += Cat->GetActorLocation().ToCompactString() + TEXT(" "); }
+		Stopped += bAtEdge && IsAshore();
+		if (bAtEdge && Jumped < 3) // Held on, it jumps. Three times is enough to know.
+		{
+			Game.Run(1.3f, [] {}, 30.f);
+			Jumped += !IsAshore();
+		}
+		Game.Key(EKeys::W, false);
+		Game.Key(EKeys::LeftShift, false);
+		Game.Run(0.2f, [] {}, 30.f);
+	}
+	AddInfo(FString::Printf(TEXT("%d places tried, stopped at the water at %d"), Spots.Num(), Stopped));
+	TestEqual(TEXT("Places where it ran into the water without stopping"), Fell, FString());
+	TestTrue(FString::Printf(TEXT("It stopped at the water in most places (%d)"), Stopped), Stopped >= Spots.Num() / 2);
+	return TestEqual(TEXT("and jumped when pushed on"), Jumped, 3);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStoryTest, "LimanPaws.World.Harbor.StoryFromTheFirstLineToTheCatHouse", LimanTestFlags)

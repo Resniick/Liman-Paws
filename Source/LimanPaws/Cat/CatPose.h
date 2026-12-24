@@ -46,6 +46,7 @@ struct FCatPoseInput
 	float Purr = 0.f;
 	float Swipe = 0.f;
 	float Squash = 0.f;        // landing after a jump
+	float Gather = 0.f;        // getting ready to jump: low, with the weight on the hind legs
 	float RubSide = 0.f;       // -1 to 1: leaning against someone to the left or right
 	FRotator Look = FRotator::ZeroRotator; // where the head points, relative to the body
 };

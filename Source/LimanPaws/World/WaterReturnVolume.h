@@ -25,6 +25,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Water")
 	TObjectPtr<USoundBase> Splash;
 
+	/** Whether something falling from a place would end up in water, with nothing solid in between. Look is left out of it. */
+	static bool IsBelow(const UWorld& World, const FVector& Place, const AActor* Look = nullptr);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 private:

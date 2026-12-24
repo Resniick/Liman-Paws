@@ -9,7 +9,7 @@
 
 namespace
 {
-	constexpr int32 NumbersBeforePoints = 2;
+	constexpr int32 NumbersBeforePoints = 3; // place on the texture, thickness
 }
 
 UGroomAsset* ULimanFurLibrary::MakeFur(const FString& File, const FString& Path, UMaterialInterface* Material, float Width)
@@ -43,6 +43,7 @@ UGroomAsset* ULimanFurLibrary::MakeFur(const FString& File, const FString& Path,
 		{
 			const float* At = From + NumbersBeforePoints + 3 * Point;
 			SetHairVertexAttribute(Description, FVertexID(Hair * PointsPerHair + Point), HairAttribute::Vertex::Position, FVector3f(At[0], -At[1], At[2]));
+			SetHairVertexAttribute(Description, FVertexID(Hair * PointsPerHair + Point), HairAttribute::Vertex::Width, From[2] * Width);
 		}
 	}
 
