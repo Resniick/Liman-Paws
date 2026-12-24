@@ -123,7 +123,8 @@ How the cat moves is decided by code, not by animation files. `CatSteps` puts ea
 the eyes goes along with them. `Tools/run-tests.ps1 -Filter LimanVisual.CatMoods -Render` takes pictures of both.
 
 At every drop higher than a step `UCatEdgeComponent` stops the cat. While it makes up its mind, `UCatLeapComponent` looks for a
-place to come down: near, with room for all four paws, and rather on a crate on the way than all the way to the ground.
+place to come down: well clear of the edge, with room for all four paws, and rather on a crate on the way than all the way to
+the ground. `PushDown` says how far it gets, `NerveForDrop` and `NervePerMetre` how long it waits.
 
 On narrow things `CatFooting` feels where there is something to stand on, `UCatBalanceComponent` keeps the cat above it, and
 the paws go there one in front of the other. Near people, `UCatPoseComponent` looks 0.3 seconds ahead along the way round

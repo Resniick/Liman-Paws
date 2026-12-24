@@ -13,6 +13,7 @@ namespace LimanEdge
 	constexpr float AtEdge = 3.f;    // cm
 	constexpr float Outward = 0.42f; // cosine: a push within 65 degrees of straight out means out there
 	constexpr float StillOutward = 0.36f; // and within 69 once the cat stands there, so that it does not waver
+	constexpr float BarelyOutward = 0.1f; // the same when it cannot walk along the edge
 }
 
 bool UCatEdgeComponent::FindGround(FVector& Place) const
@@ -69,6 +70,11 @@ void UCatEdgeComponent::LookDown(const FVector& Over)
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatDrop), false, GetOwner());
 	constexpr float Deepest = 1000.f;
 	Drop = GetWorld()->LineTraceSingleByObjectType(Hit, Over, Over - FVector(0.f, 0.f, Deepest), FCollisionObjectQueryParams(ECC_WorldStatic), Query) ? Hit.Distance : Deepest;
+}
+
+float UCatEdgeComponent::GetRespect() const
+{
+	return bWater ? 1.f : FMath::Min(0.5f + Drop / 300.f, 1.f);
 }
 
 bool UCatEdgeComponent::IsOutward(const FVector& Push) const
@@ -131,7 +137,11 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 bool UCatEdgeComponent::Advance(float Seconds, const FVector& Push, bool bPushed, bool bLanding)
 {
 	const bool bWas = bHesitating; // The first frame does not count, however long: it has to look where it could land.
-	bHesitating = bPushed && Left < LimanEdge::AtEdge && IsOutward(Push);
+	const bool bAtEdge = bPushed && !Out.IsZero() && Left < LimanEdge::AtEdge;
+	// Against the armrest of a bench there is only one way on, and that is down. Against a bollard on the quay it had better stay.
+	const bool bHeldUp = bAtEdge && !bWater && GetOwner()->GetVelocity().Size2D() < 20.f && FVector::DotProduct(Push.GetSafeNormal2D(), Out) > LimanEdge::BarelyOutward;
+	Stuck = bHeldUp ? Stuck + Seconds : 0.f;
+	bHesitating = bAtEdge && (IsOutward(Push) || Stuck > 0.1f);
 	const float Needed = !bWater ? FMath::Min(NerveForDrop + NervePerMetre * Drop / 100.f, NerveForDeepest) : bLanding ? NerveForLanding : NerveSeconds;
 	Nerve = FMath::Clamp(Nerve + (!bHesitating ? -Seconds * 3.f : bWas ? Seconds / Needed : 0.f), 0.f, 1.f);
 	return bHesitating && Nerve >= 1.f;

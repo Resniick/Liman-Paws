@@ -356,7 +356,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	else if (Edge && Edge->GetNerve() > 0.f)
 	{
-		Gather = 0.4f + 0.6f * Edge->GetNerve();
+		Gather = (0.4f + 0.6f * Edge->GetNerve()) * Edge->GetRespect();
 	}
 	Input.Gather = FMath::FInterpTo(Input.Gather, Gather, DeltaTime, Gather > Input.Gather ? 11.f : 16.f);
 	Blend(Input.Crouch, Movement->IsStalking(), 6.f);

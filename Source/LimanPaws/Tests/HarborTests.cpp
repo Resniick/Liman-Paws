@@ -9,6 +9,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Core/LimanSaveGame.h"
 #include "Core/LimanTags.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerStart.h"
@@ -474,6 +476,60 @@ bool FHarborEdgeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Places where it did not stand still at the edge"), Slid, FString());
 	TestTrue(FString::Printf(TEXT("It stopped at the water in most places (%d)"), Stopped), Stopped >= Spots.Num() / 2);
 	return TestEqual(TEXT("and jumped when pushed on"), Jumped, 3);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborBenchTest, "LimanPaws.World.Harbor.TheCatGetsOffABenchWithoutFuss", LimanTestFlags)
+bool FHarborBenchTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Bench"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
+	const AStaticMeshActor* Bench = nullptr;
+	for (const AStaticMeshActor* Thing : All<AStaticMeshActor>(Game))
+	{
+		const UStaticMesh* Mesh = Thing->GetStaticMeshComponent()->GetStaticMesh();
+		if (Mesh && Mesh->GetName() == TEXT("SM_Bench")) { Bench = Thing; break; }
+	}
+	UTEST_NOT_NULL("There is a bench", Bench);
+	const FTransform& There = Bench->GetActorTransform();
+	struct FSpot { const TCHAR* Name; FVector At; float Way; };
+	for (const FSpot& Spot : { FSpot{ TEXT("Off the seat"), FVector(10.f, 0.f, 48.f), 180.f }, FSpot{ TEXT("Off the seat near its end"), FVector(10.f, 50.f, 48.f), 180.f }, FSpot{ TEXT("Off the back"), FVector(37.5f, 0.f, 95.f), 0.f } })
+	{
+		for (const float Aslant : { 0.f, 25.f, -50.f, 70.f })
+		{
+			for (const FKey& Also : { EKeys::Invalid, EKeys::LeftShift })
+			{
+				Game.Run(0.4f); // Out of its last jump.
+				Cat->GetCatMovement()->StopMovementImmediately();
+				Cat->TeleportTo(There.TransformPosition(Spot.At + FVector(0.f, 0.f, 16.f)), FRotator(0.f, There.Rotator().Yaw + Spot.Way, 0.f));
+				Player->SetControlRotation(FRotator(0.f, There.Rotator().Yaw + Spot.Way + Aslant, 0.f));
+				Game.Run(0.4f);
+				const FString What = FString::Printf(TEXT("%s, %.0f degrees aslant, %s: "), Spot.Name, Aslant, Also.IsValid() ? TEXT("sprinting") : TEXT("walking"));
+				const FVector Start = There.InverseTransformPosition(Cat->GetActorLocation());
+				TestTrue(What + FString::Printf(TEXT("it starts up there (%s)"), *Start.ToCompactString()), FVector::Dist(Start, Spot.At + FVector(0.f, 0.f, 16.f)) < 8.f);
+				if (Also.IsValid()) { Game.Key(Also, true); }
+				Game.Key(EKeys::W, true);
+				float Waited = 0.f, Took = 0.f;
+				FVector From = Cat->GetActorLocation();
+				for (; Took < 4.f && Cat->GetCatMovement()->IsMovingOnGround(); Took += 1.f / 60.f)
+				{
+					Game.Run(1.f / 60.f);
+					Waited += Cat->GetVelocity().Size2D() < 10.f || Cat->GetEdge()->IsHesitating() ? 1.f / 60.f : 0.f;
+					From = Cat->GetActorLocation();
+				}
+				for (float Time = 0.f; Time < 2.f && !Cat->GetCatMovement()->IsMovingOnGround(); Time += 1.f / 60.f) { Game.Run(1.f / 60.f); }
+				const float Far = FVector::Dist2D(From, Cat->GetActorLocation());
+				Game.Key(EKeys::W, false);
+				if (Also.IsValid()) { Game.Key(Also, false); }
+				AddInfo(What + FString::Printf(TEXT("off after %.2f s, stood %.2f s, landed %.0f cm away"), Took, Waited, Far));
+				TestTrue(What + FString::Printf(TEXT("it does not make a drama of it (%.2f s)"), Waited), Waited > 0.1f && Waited < 0.45f);
+				TestTrue(What + FString::Printf(TEXT("it leaps well away from it (%.0f cm)"), Far), Far > 75.f && Far < 170.f);
+			}
+		}
+	}
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborBoatTest, "LimanPaws.World.Harbor.TheCatCanJumpToEveryBoatAndBack", LimanTestFlags)

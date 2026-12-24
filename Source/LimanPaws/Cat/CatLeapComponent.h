@@ -46,6 +46,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Leap")
 	float ClearanceDown = 5.f;
 
+	/** How fast it goes forward on its way down, in cm/s, and how far that takes it at most, in cm. */
+	UPROPERTY(EditAnywhere, Category = "Leap")
+	float PushDown = 170.f;
+
+	UPROPERTY(EditAnywhere, Category = "Leap")
+	float FurthestPushDown = 140.f;
+
 	/** Seconds the cat gathers itself: for a hop, and for the hardest jump it can make. */
 	UPROPERTY(EditAnywhere, Category = "Leap")
 	float GatherForHop = 0.16f;

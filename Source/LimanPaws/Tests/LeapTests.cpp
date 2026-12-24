@@ -446,7 +446,7 @@ bool FEdgeDropTest::RunTest(const FString& Parameters)
 	{
 		for (const bool bSprint : { false, true })
 		{
-			float LastPause = 0.f;
+			float LastPause = 0.f, LastFar = 0.f;
 			for (const float High : { 20.f, 45.f, 95.f, 250.f }) // a crate, a bench, the back of a bench, a wall
 			{
 				FCatGame Game;
@@ -455,7 +455,7 @@ bool FEdgeDropTest::RunTest(const FString& Parameters)
 				Game.Run(0.2f);
 				Game.Cat->GetCatMovement()->bWantsToSprint = bSprint;
 				const float Frame = 1.f / FramesPerSecond;
-				float Pause = 0.f, Highest = 0.f, Last = High, Fell = 0.f;
+				float Pause = 0.f, Highest = 0.f;
 				FVector Stood = FVector::ZeroVector, Left = FVector::ZeroVector;
 				bool bLeft = false;
 				for (float Time = 0.f; Time < 6.f && !(bLeft && Game.Cat->GetCatMovement()->IsMovingOnGround()); Time += Frame)
@@ -472,16 +472,42 @@ bool FEdgeDropTest::RunTest(const FString& Parameters)
 					Highest = FMath::Max(Highest, FeetHeight(Game));
 				}
 				const FString What = FString::Printf(TEXT("%s off %.0f cm at %.0f frames a second: "), bSprint ? TEXT("Sprinting") : TEXT("Walking"), High, FramesPerSecond);
-				TestTrue(What + FString::Printf(TEXT("it stops for a moment (%.2f s)"), Pause), Pause > 0.25f && Pause < 1.35f);
+				TestTrue(What + FString::Printf(TEXT("it stops for a moment (%.2f s)"), Pause), Pause > 0.15f && Pause < 1.1f);
 				TestTrue(What + TEXT("the higher, the longer"), Pause > LastPause - 0.01f);
 				LastPause = Pause;
 				TestTrue(What + FString::Printf(TEXT("with its paws on the edge, standing still (%.1f to %.1f)"), Stood.X, Left.X), Stood.X > 40.f && Left.X < 53.f && Left.X - Stood.X < 4.f);
-				TestTrue(What + FString::Printf(TEXT("it jumps rather than falls (%.1f cm up)"), Highest - High), Highest - High > 3.5f && Highest - High < 20.f);
+				TestTrue(What + FString::Printf(TEXT("it jumps rather than falls (%.1f cm up)"), Highest - High), Highest - High > 3.5f && Highest - High < 24.f);
 				TestEqual(What + TEXT("it lands"), FeetHeight(Game), 0.f, 4.f);
-				TestTrue(What + FString::Printf(TEXT("clear of the side (%.0f)"), Game.Cat->GetActorLocation().X), Game.Cat->GetActorLocation().X > 72.f && Game.Cat->GetActorLocation().X < 180.f);
+				const float Far = Game.Cat->GetActorLocation().X - Left.X;
+				TestTrue(What + FString::Printf(TEXT("well away from it, and further from higher up (%.0f cm)"), Far), Far > FMath::Max(LastFar - 1.f, High < 40.f ? 55.f : 80.f) && Far < 170.f);
+				LastFar = Far;
 			}
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeCornerTest, "LimanPaws.Cat.Edge.IsNotStuckInACorner", LimanTestFlags)
+bool FEdgeCornerTest::RunTest(const FString& Parameters)
+{
+	// Mostly along the edge, and against something that stands there: the armrest of a bench, or a bollard on the quay.
+	const FVector Way = FVector::ForwardVector.RotateAngleAxis(70.f, FVector::UpVector);
+	for (const bool bSprint : { false, true })
+	{
+		FCatGame Game;
+		Game.SpawnBox(FVector(-140.f, 0.f, 22.5f), FVector(400.f, 300.f, 45.f));
+		Game.SpawnBox(FVector(-140.f, 60.f, 100.f), FVector(400.f, 20.f, 200.f));
+		Game.Cat->TeleportTo(FVector(20.f, 0.f, 61.f), FRotator::ZeroRotator);
+		Game.Run(0.2f);
+		Game.Cat->GetCatMovement()->bWantsToSprint = bSprint;
+		Game.Run(2.f, [&] { Game.Cat->AddMovementInput(Way); });
+		TestEqual(TEXT("Above the ground it jumps down"), FeetHeight(Game), 0.f, 3.f);
+	}
+	FQuay Quay;
+	Quay.SpawnBox(FVector(0.f, 100.f, 50.f), FVector(400.f, 20.f, 100.f));
+	Quay.Cat->TeleportTo(FVector(150.f, 0.f, 16.f), FRotator::ZeroRotator);
+	Quay.Walk(4.f, Way);
+	TestTrue(TEXT("Above water it stays where it is"), Quay.IsAshore());
 	return true;
 }
 
@@ -512,12 +538,13 @@ bool FEdgeBelowTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("then onto the ground"), FeetHeight(Game), 0.f, 3.f);
 		TestTrue(TEXT("on the far side"), Game.Cat->GetActorLocation().X > 210.f);
 	}
+	for (const float Gap : { 20.f, 26.f }) // The second one it just fits into, but it would not get out again.
 	{
 		FCatGame Game;
-		Game.SpawnBox(FVector(180.f, 0.f, 40.f), FVector(200.f, 200.f, 80.f));
+		Game.SpawnBox(FVector(160.f + Gap, 0.f, 40.f), FVector(200.f, 200.f, 80.f));
 		Try(Game, 80.f);
-		TestEqual(TEXT("A gap too narrow for a cat is jumped across"), FeetHeight(Game), 80.f, 3.f);
-		TestTrue(FString::Printf(TEXT("with all its paws on the other side (%.0f)"), Game.Cat->GetActorLocation().X), Game.Cat->GetActorLocation().X > 91.f);
+		TestEqual(FString::Printf(TEXT("A gap of %.0f cm is jumped across"), Gap), FeetHeight(Game), 80.f, 3.f);
+		TestTrue(FString::Printf(TEXT("with all its paws on the other side (%.0f)"), Game.Cat->GetActorLocation().X), Game.Cat->GetActorLocation().X > 71.f + Gap);
 	}
 	return true;
 }

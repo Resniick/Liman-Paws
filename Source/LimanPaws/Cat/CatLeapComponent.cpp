@@ -14,7 +14,8 @@ namespace LimanLeap
 	constexpr float Inset = 20.f;       // cm from the edge to where the middle of the cat lands, so that its hind paws have ground too
 	constexpr float Thinnest = 2.5f;    // cm: something thinner is not to be stood on
 	constexpr float DeepestDown = 1000.f; // cm below its feet that it looks for a way down
-	constexpr float FurthestDown = 130.f; // cm ahead
+	constexpr float FurthestDown = 170.f; // cm ahead
+	constexpr float RoomDown = 1.25f;     // times its own width that it wants where it comes down
 	constexpr float Stance = 14.f;        // cm from the middle of the cat to its paws
 	constexpr float Narrow = 16.f;      // cm: less than this is a rail or a rim, and the cat looks for something better behind it
 	constexpr float Deepest = 130.f;    // cm below its feet that the cat looks for something to land on
@@ -298,11 +299,14 @@ bool UCatLeapComponent::FindLanding(const FVector& Along, bool& bOutWater)
 
 bool UCatLeapComponent::FindWayDown(const FVector& Along)
 {
+	struct FPlace { FVector Feet; float Ahead, Cost; };
+	TArray<FPlace, TInlineAllocator<32>> Places;
+	int32 Steps = 0;    // so many of them are on something it can step down on, with a further drop behind it
+	bool bPast = false; // the end of what it stands on
 	const FVector Feet = GetFeet();
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatWayDown), false, GetOwner());
 	constexpr float Step = 6.f;
-	bool bPast = false; // the end of what it stands on
-	float Best = TNumericLimits<float>::Max();
+	float Last = Feet.Z;
 	for (float Ahead = Step; Ahead <= LimanLeap::FurthestDown; Ahead += Step)
 	{
 		FVector Place = Feet + Along * Ahead;
@@ -313,14 +317,20 @@ bool UCatLeapComponent::FindWayDown(const FVector& Along)
 		{
 			break; // A wall, or something else to jump up onto.
 		}
-		bPast |= !bGround || Hit.ImpactPoint.Z < Feet.Z - LimanLeap::LowestRise;
-		if (!bPast || !bGround || Hit.ImpactNormal.Z < Movement->GetWalkableFloorZ() || AWaterReturnVolume::Covers(*GetWorld(), Hit.ImpactPoint))
+		const bool bDry = bGround && !AWaterReturnVolume::Covers(*GetWorld(), Hit.ImpactPoint);
+		const float Height = bDry ? float(Hit.ImpactPoint.Z) : -UE_BIG_NUMBER;
+		bPast |= Height < Feet.Z - LimanLeap::LowestRise;
+		if (Height < Last - LimanLeap::LowestRise)
+		{
+			Steps = Places.Num();
+		}
+		Last = Height;
+		if (!bPast || !bDry || Hit.ImpactNormal.Z < Movement->GetWalkableFloorZ())
 		{
 			continue;
 		}
-		Place.Z = Hit.ImpactPoint.Z;
-		const float Drop = FMath::Max(Feet.Z - Place.Z, 0.f), Ideal = FMath::Min(36.f + 0.25f * Drop, 110.f);
-		float Cost = FMath::Abs(Ahead - Ideal) + 0.15f * Drop;
+		Place.Z = Height;
+		float Cost = 0.f;
 		const FCatFooting Footing = FCatFooting::Feel(Place, [this](const FVector& At, float& OutHeight) { return FCatFooting::Look(*GetOwner(), At, OutHeight); });
 		if (Footing.Kind == FCatFooting::EKind::None)
 		{
@@ -333,20 +343,34 @@ bool UCatLeapComponent::FindWayDown(const FVector& Along)
 		}
 		for (const float Paws : { -LimanLeap::Stance, LimanLeap::Stance })
 		{
-			float Height;
-			if (FCatFooting::Look(*GetOwner(), Place + Along * Paws, Height) != ECatGround::Ground || FMath::Abs(Height - Place.Z) > 6.f)
+			float Under;
+			if (FCatFooting::Look(*GetOwner(), Place + Along * Paws, Under) != ECatGround::Ground || FMath::Abs(Under - Place.Z) > 6.f)
 			{
 				Cost += 30.f; // Its front or hind paws would hang over an edge.
 			}
 		}
-		if (Cost < Best && CanReach(Place, Ahead))
+		Places.Add({ Place, Ahead, Cost });
+	}
+	for (int32 Index = 0; Index < Places.Num(); ++Index)
+	{
+		// It pushes off about as hard from everything, so it gets further the longer it falls. A step it takes with a small hop.
+		FPlace& Place = Places[Index];
+		const float Drop = FMath::Max(float(Feet.Z - Place.Feet.Z), 0.f);
+		const float Falling = FMath::Sqrt(2.f * Drop / FMath::Abs(Movement->GetGravityZ()));
+		const float Ideal = Index < Steps ? FMath::Min(36.f + 0.25f * Drop, 110.f) : FMath::Min(40.f + PushDown * Falling, FurthestPushDown);
+		Place.Cost += FMath::Abs(Place.Ahead - Ideal) + 0.15f * Drop;
+	}
+	Places.Sort([](const FPlace& A, const FPlace& B) { return A.Cost < B.Cost; });
+	for (const FPlace& Place : Places)
+	{
+		if (CanReach(Place.Feet, Place.Ahead))
 		{
-			Best = Cost;
-			Landing = Edge = Place;
-			Direction = (Place - Feet).GetSafeNormal2D();
+			Landing = Edge = Place.Feet;
+			Direction = (Place.Feet - Feet).GetSafeNormal2D();
+			return true;
 		}
 	}
-	return Best < TNumericLimits<float>::Max();
+	return false;
 }
 
 bool UCatLeapComponent::CanReach(const FVector& Place, float EdgeAhead) const
@@ -356,6 +380,12 @@ bool UCatLeapComponent::CanReach(const FVector& Place, float EdgeAhead) const
 	const FCollisionShape Cat = FCollisionShape::MakeCapsule(GetOwner()->GetSimpleCollisionRadius() * 0.8f, Half);
 	const FVector Middle(0.f, 0.f, Half + 2.f);
 	if (GetWorld()->OverlapAnyTestByObjectType(Place + Middle, FQuat::Identity, LimanLeap::Solid, Cat, Query))
+	{
+		return false;
+	}
+	// Down between two things it only goes where it has room to spare. It has to get out of there again.
+	const FCollisionShape Roomy = FCollisionShape::MakeCapsule(FMath::Min(GetOwner()->GetSimpleCollisionRadius() * LimanLeap::RoomDown, Half), Half);
+	if (bDown && GetWorld()->OverlapAnyTestByObjectType(Place + Middle + FVector(0.f, 0.f, 4.f), FQuat::Identity, LimanLeap::Solid, Roomy, Query))
 	{
 		return false;
 	}

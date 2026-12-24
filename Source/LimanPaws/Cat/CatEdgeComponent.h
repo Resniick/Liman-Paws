@@ -32,7 +32,7 @@ public:
 
 	/** Seconds until it jumps down onto the ground: at least, for every metre, and at most. */
 	UPROPERTY(EditAnywhere, Category = "Edge")
-	float NerveForDrop = 0.3f;
+	float NerveForDrop = 0.15f;
 
 	UPROPERTY(EditAnywhere, Category = "Edge")
 	float NervePerMetre = 0.3f;
@@ -61,6 +61,9 @@ public:
 	/** Whether there is water below the edge. */
 	bool IsAboveWater() const { return bWater; }
 
+	/** How much of a jump it is to the cat: about half for a small one, 1 for a wall or water. It crouches as deep as that. */
+	float GetRespect() const;
+
 	/** At the edge, and asked to go on. */
 	bool IsHesitating() const { return bHesitating; }
 
@@ -87,6 +90,7 @@ private:
 	float Left = 0.f;   // cm until the cat stands at the edge
 	float Drop = 0.f;   // cm
 	float Nerve = 0.f;
+	float Stuck = 0.f;  // seconds that something has kept it from walking along the edge
 	bool bWater = false;
 	bool bHesitating = false;
 };
