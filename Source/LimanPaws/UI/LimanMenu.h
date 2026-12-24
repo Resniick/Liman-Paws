@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 
+class FUpdater;
 class UCatControls;
 struct FKey;
 
@@ -12,7 +13,8 @@ enum class EMenuPage : uint8
 	ReplaceSave,
 	Paused,
 	Settings,
-	Controls
+	Controls,
+	Update
 };
 
 enum class EMenuInput : uint8
@@ -39,6 +41,9 @@ struct FMenuLine
 	/** What left (-1) and right (+1) do. */
 	TFunction<void(int32)> Adjust;
 
+	/** Draws a bar below, from 0 to 1. */
+	TFunction<float()> Progress;
+
 	bool CanSelect() const { return Choose || Adjust; }
 };
 
@@ -51,6 +56,8 @@ struct FMenuHost
 	TFunction<void()> QuitToTitle;
 	TFunction<void()> QuitToDesktop;
 	TFunction<void()> SettingsChanged;
+	TFunction<TSharedPtr<FUpdater>()> GetUpdater; // Null where the game cannot update itself.
+	TFunction<void()> OpenDownloads;              // the page with all versions
 };
 
 /** The pages of the menu and what each line does. Knows nothing about drawing; SLimanMenu does that. */
@@ -61,6 +68,9 @@ public:
 
 	/** Shows a page, forgetting where the player was before. None closes the menu. */
 	void Open(EMenuPage Page);
+
+	/** The updater found something, or got further. */
+	void HandleUpdate();
 
 	bool IsOpen() const { return Page != EMenuPage::None; }
 	EMenuPage GetPage() const { return Page; }
@@ -79,6 +89,11 @@ public:
 
 private:
 	void Show(EMenuPage NewPage);
+	void AddUpdateLines(const FUpdater& Updater);
+	TSharedPtr<FUpdater> GetUpdater() const { return Host.GetUpdater ? Host.GetUpdater() : nullptr; }
+
+	/** Tells the player once about a newer version, over the title. */
+	void OfferUpdate();
 
 	FMenuHost Host;
 	TWeakObjectPtr<const UCatControls> Controls;

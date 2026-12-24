@@ -1,4 +1,5 @@
 #include "Tests/CatGame.h"
+#include "Tests/UpdateGround.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -71,7 +72,8 @@ namespace
 		FTestMenu()
 		{
 			Setup({ [this] { return bHasSave; }, [this] { Asked += TEXT("continue "); }, [this] { Asked += TEXT("new "); }, [this] { Asked += TEXT("title "); },
-				[this] { Asked += TEXT("quit "); }, [this] { ++Changes; } }, Controls.Get());
+				[this] { Asked += TEXT("quit "); }, [this] { ++Changes; },
+				[this] { return Updater; }, [this] { Asked += TEXT("downloads "); } }, Controls.Get());
 		}
 
 		/** Moves to a line by its label, only with the buttons a player has. */
@@ -104,6 +106,7 @@ namespace
 		FString ValueHere() const { return GetLines().IsValidIndex(GetSelected()) && GetLines()[GetSelected()].Value ? GetLines()[GetSelected()].Value().ToString() : FString(); }
 
 		TStrongObjectPtr<UCatControls> Controls{ UCatControls::Create(GetTransientPackage()) };
+		TSharedPtr<FUpdater> Updater;
 		bool bHasSave = false;
 		FString Asked;
 		int32 Changes = 0;
@@ -475,6 +478,112 @@ bool FLookSettingsTest::RunTest(const FString& Parameters)
 	const FRotator Inverted = Turn();
 	TestEqual(TEXT("Inverted looks down"), Inverted.Pitch, -Fast.Pitch, 0.05);
 	TestEqual(TEXT("but still turns right"), Inverted.Yaw, Fast.Yaw, 0.05);
+	return true;
+}
+
+namespace
+{
+	/** A menu with an updater behind it. */
+	struct FUpdateMenu : FUpdaterGround
+	{
+		explicit FUpdateMenu(const TCHAR* Name)
+			: FUpdaterGround(Name)
+		{
+			Menu.bHasSave = true;
+			Menu.Updater = Updater;
+			Updater->OnChanged.AddLambda([this] { Menu.HandleUpdate(); });
+		}
+
+		FTestMenu Menu;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuUpdateOfferTest, "LimanPaws.UI.Menu.UpdateIsOfferedOnce", LimanTestFlags)
+bool FMenuUpdateOfferTest::RunTest(const FString& Parameters)
+{
+	FUpdateMenu Game(TEXT("MenuOffer"));
+	FTestMenu& Menu = Game.Menu;
+	Menu.Open(EMenuPage::Title);
+	TestEqual("The title is as always", Menu.Labels(), FString(TEXT("Continue, New Game, Settings, Controls, Quit")));
+	Menu.GoTo(TEXT("Settings"));
+	Game.Updater->Check();
+	TestEqual("A newer version is shown when it is found", Menu.GetPage(), EMenuPage::Update);
+	TestEqual("by name", Menu.GetHeading().ToString(), FString(TEXT("Version 1.1 is out")));
+	TestEqual("with its size and a choice", Menu.Labels(), FString(TEXT("1 MB to download. Your progress stays., Update now, Later")));
+	TestEqual("Someone who was just pressing a button starts nothing", Menu.LabelHere(), FString(TEXT("Later")));
+	Menu.Handle(EMenuInput::Choose);
+	TestEqual("Later leads back", Menu.GetPage(), EMenuPage::Title);
+	TestEqual("where the offer stays", Menu.Labels(), FString(TEXT("Continue, New Game, Settings, Controls, Update to 1.1, Quit")));
+	Menu.Open(EMenuPage::Title);
+	TestEqual("It is not pushed a second time", Menu.GetPage(), EMenuPage::Title);
+	Menu.Pick(TEXT("Update to 1.1"));
+	TestEqual("but can be opened", Menu.GetPage(), EMenuPage::Update);
+
+	FUpdateMenu Playing(TEXT("MenuPlaying"));
+	Playing.Menu.Open(EMenuPage::None);
+	Playing.Updater->Check();
+	TestEqual("Nobody is disturbed while playing", Playing.Menu.GetPage(), EMenuPage::None);
+	Playing.Menu.Open(EMenuPage::Paused);
+	TestEqual("or in a pause", Playing.Menu.GetPage(), EMenuPage::Paused);
+	Playing.Menu.Open(EMenuPage::Title);
+	TestEqual("The next title says it", Playing.Menu.GetPage(), EMenuPage::Update);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuUpdateProgressTest, "LimanPaws.UI.Menu.UpdateShowsProgressAndCanBeCancelled", LimanTestFlags)
+bool FMenuUpdateProgressTest::RunTest(const FString& Parameters)
+{
+	FUpdateMenu Game(TEXT("MenuProgress"));
+	FTestMenu& Menu = Game.Menu;
+	Menu.Open(EMenuPage::Title);
+	Game.Updater->Check();
+	Game.Trouble = 1; // So that it has to wait in the middle.
+	Menu.Pick(TEXT("Update now"));
+	TestEqual("The work begins", Menu.GetHeading().ToString(), FString(TEXT("Updating to 1.1")));
+	while (Game.Waiting.IsEmpty() && Game.Updater->IsWorking()) { FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread); FPlatformProcess::Sleep(0.002f); }
+	UTEST_EQUAL("It says what it does", Menu.Labels(), FString(TEXT("Downloading, Cancel")));
+	TestTrue("how far it is", Menu.GetLines()[0].Value().ToString().EndsWith(TEXT(" of 1 MB")));
+	TestTrue("and draws that", Menu.GetLines()[0].Progress && Menu.GetLines()[0].Progress() >= 0.f && Menu.GetLines()[0].Progress() < 1.f);
+	Menu.Handle(EMenuInput::Back);
+	TestTrue("Back cancels it", Menu.GetPage() == EMenuPage::Update && !Game.Updater->IsWorking());
+	TestEqual("and the choice is there again", Menu.LabelHere(), FString(TEXT("Later")));
+
+	Menu.Pick(TEXT("Update now"));
+	UTEST_TRUE("The second time it comes to an end", Game.Settle());
+	TestEqual("It is done", Game.Updater->GetState(), EUpdateState::Done);
+	TestEqual("There is nothing left to choose", Menu.Labels(), FString(TEXT("Starting the new version")));
+	Menu.Handle(EMenuInput::Down);
+	Menu.Handle(EMenuInput::Choose);
+	Menu.Handle(EMenuInput::Back);
+	TestEqual("and no way out before the game starts again", Menu.GetPage(), EMenuPage::Update);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMenuUpdateFailedTest, "LimanPaws.UI.Menu.UpdateSaysWhyItFailed", LimanTestFlags)
+bool FMenuUpdateFailedTest::RunTest(const FString& Parameters)
+{
+	FUpdateMenu Game(TEXT("MenuFailed"));
+	FTestMenu& Menu = Game.Menu;
+	Menu.Open(EMenuPage::Title);
+	Game.Updater->Check();
+	Game.Updater->GetFreeSpace = [] { return int64(0); };
+	Menu.Pick(TEXT("Update now"));
+	TestEqual("It did not work", Menu.GetHeading().ToString(), FString(TEXT("The update did not work")));
+	TestEqual("because of this", Menu.Labels(), FString(TEXT("There is not enough room on the disk., Try again, Open the download page, Later")));
+	Menu.Pick(TEXT("Open the download page"));
+	TestEqual("One can get it by hand", Menu.Asked, FString(TEXT("downloads ")));
+	Menu.Pick(TEXT("Later"));
+	TestEqual("or go on playing", Menu.GetPage(), EMenuPage::Title);
+	Game.Updater->GetFreeSpace = [] { return MAX_int64; };
+	Menu.Pick(TEXT("Update to 1.1"));
+	Menu.Pick(TEXT("Update now"));
+	TestTrue("Later it can work", Game.Settle() && Game.Updater->GetState() == EUpdateState::Done);
+
+	FUpdateMenu Other(TEXT("MenuByHand"));
+	FUpdateGround::Put(Other.Web / TEXT("latest/download/update.json"), TEXT("{\"version\":\"2.0\",\"format\":2}"));
+	Other.Menu.Open(EMenuPage::Title);
+	Other.Updater->Check();
+	TestEqual("A version for a newer updater", Other.Menu.Labels(), FString(TEXT("This one has to be downloaded by hand., Open the download page, Later")));
 	return true;
 }
 

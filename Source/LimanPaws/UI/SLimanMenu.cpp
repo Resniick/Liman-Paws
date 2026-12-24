@@ -1,6 +1,7 @@
 #include "UI/SLimanMenu.h"
 
 #include "Core/LimanPlayerController.h"
+#include "GeneralProjectSettings.h"
 #include "Rendering/DrawElements.h"
 #include "UI/LimanMenu.h"
 #include "UI/LimanStyle.h"
@@ -8,6 +9,7 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
+#include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -87,7 +89,12 @@ TSharedRef<SWidget> SLimanMenu::MakeTitle() const
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight() [ SNew(SBox).WidthOverride(88.f).HeightOverride(84.f) [ Paw ] ]
 		+ SVerticalBox::Slot().AutoHeight() [ SNew(STextBlock).Text(LOCTEXT("Name", "Liman Paws")).Font(LimanStyle::Font(62, true)).ColorAndOpacity(LimanStyle::Cream) ]
-		+ SVerticalBox::Slot().AutoHeight() [ SNew(STextBlock).Text(LOCTEXT("Subtitle", "One stray cat and a whole harbor to charm")).Font(LimanStyle::Font(17)).ColorAndOpacity(LimanStyle::Faded) ];
+		+ SVerticalBox::Slot().AutoHeight() [ SNew(STextBlock).Text(LOCTEXT("Subtitle", "One stray cat and a whole harbor to charm")).Font(LimanStyle::Font(17)).ColorAndOpacity(LimanStyle::Faded) ]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Text(FText::Format(LOCTEXT("Version", "Version {0}"), FText::AsCultureInvariant(GetDefault<UGeneralProjectSettings>()->ProjectVersion)))
+				.Font(LimanStyle::Font(13)).ColorAndOpacity(LimanStyle::Faded)
+		];
 }
 
 TSharedRef<SWidget> SLimanMenu::MakeLine(int32 Index, const FMenuLine& Line)
@@ -117,6 +124,21 @@ TSharedRef<SWidget> SLimanMenu::MakeLine(int32 Index, const FMenuLine& Line)
 		Row->AddSlot().AutoWidth().VAlign(VAlign_Center) [ MakeArrow(Index, 1) ];
 	}
 
+	TSharedRef<SWidget> Content = Row;
+	if (Line.Progress)
+	{
+		Content = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight() [ Row ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 14.f)
+			[
+				SNew(SBox).HeightOverride(12.f)
+				[
+					SNew(SProgressBar).Style(LimanStyle::Bar()).FillColorAndOpacity(LimanStyle::Gold)
+						.Percent_Lambda([Progress = Line.Progress] { return TOptional<float>(Progress()); })
+				]
+			];
+	}
+
 	const TSharedRef<SBorder> Border = SNew(SBorder)
 		.BorderImage_Lambda([this, Index, bReadOnly] { return !bReadOnly && IsSelected(Index) ? LimanStyle::Chosen() : FStyleDefaults::GetNoBrush(); })
 		.Padding(FMargin(18.f, bReadOnly ? 4.f : 8.f))
@@ -130,7 +152,7 @@ TSharedRef<SWidget> SLimanMenu::MakeLine(int32 Index, const FMenuLine& Line)
 			}
 			return FReply::Handled().SetUserFocus(AsShared());
 		})
-		[ Row ];
+		[ Content ];
 	Border->SetOnMouseEnter(FNoReplyPointerEventHandler::CreateLambda([this, Index](const FGeometry&, const FPointerEvent&)
 	{
 		if (FLimanMenu* Menu = GetMenu())

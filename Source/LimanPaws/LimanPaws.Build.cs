@@ -25,6 +25,8 @@ public class LimanPaws : ModuleRules
 			"AssetRegistry",
 			"EngineSettings",
 			"HairStrandsCore",
+			"HTTP",
+			"Json",
 			"RenderCore",
 			"RHI",
 			"Slate",

@@ -22,6 +22,8 @@
 #include "InputKeyEventArgs.h"
 #include "NPC/MissionGiver.h"
 #include "UI/LimanHud.h"
+#include "Update/UpdateSubsystem.h"
+#include "Update/Updater.h"
 
 namespace LimanTalkCamera
 {
@@ -64,7 +66,13 @@ void ALimanPlayerController::BeginPlay()
 	Host.QuitToTitle = [this] { Reopen(TEXT("")); };
 	Host.QuitToDesktop = [this] { UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); };
 	Host.SettingsChanged = [this] { GetGameInstance()->GetSubsystem<UMusicDirectorSubsystem>()->UpdateVolume(); };
+	Host.GetUpdater = [this] { return GetGameInstance()->GetSubsystem<UUpdateSubsystem>()->GetUpdater(); };
+	Host.OpenDownloads = [] { UUpdateSubsystem::OpenDownloads(); };
 	Menu.Setup(MoveTemp(Host), Controls);
+	if (const TSharedPtr<FUpdater> Updater = GetGameInstance()->GetSubsystem<UUpdateSubsystem>()->GetUpdater())
+	{
+		Updater->OnChanged.AddWeakLambda(this, [this] { Menu.HandleUpdate(); });
+	}
 	Menu.OnChanged.AddUObject(this, &ALimanPlayerController::UpdateFocus);
 	Conversation.OnChanged.AddUObject(this, &ALimanPlayerController::UpdateFocus);
 	Book.Setup({
@@ -77,6 +85,17 @@ void ALimanPlayerController::BeginPlay()
 		[this](FGameplayTag Mission) { return GetGameInstance()->GetSubsystem<UMissionSubsystem>()->Follow(Mission); } });
 	Book.OnChanged.AddUObject(this, &ALimanPlayerController::HandleBookChanged);
 	UpdateFocus();
+}
+
+void ALimanPlayerController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	// The updater lives longer than a level.
+	const UUpdateSubsystem* Updates = GetGameInstance() ? GetGameInstance()->GetSubsystem<UUpdateSubsystem>() : nullptr;
+	if (const TSharedPtr<FUpdater> Updater = Updates ? Updates->GetUpdater() : nullptr)
+	{
+		Updater->OnChanged.RemoveAll(this);
+	}
+	Super::EndPlay(Reason);
 }
 
 void ALimanPlayerController::PlayerTick(float DeltaTime)
@@ -114,6 +133,7 @@ void ALimanPlayerController::ShowTitle()
 {
 	LookFromTitleView();
 	Menu.Open(EMenuPage::Title);
+	GetGameInstance()->GetSubsystem<UUpdateSubsystem>()->Begin();
 }
 
 void ALimanPlayerController::LookFromTitleView()

@@ -3,6 +3,7 @@
 #include "Cat/CatControls.h"
 #include "Core/LimanSettings.h"
 #include "InputCoreTypes.h"
+#include "Update/Updater.h"
 
 #define LOCTEXT_NAMESPACE "Menu"
 
@@ -16,6 +17,12 @@ namespace LimanMenu
 	static FText Both(const FText& Keyboard, const FText& Gamepad)
 	{
 		return FText::Format(INVTEXT("{0} / {1}"), Keyboard, Gamepad);
+	}
+
+	/** A download is never said to be nothing. */
+	static FText Megabytes(int64 Bytes)
+	{
+		return FText::AsNumber(FMath::Max<int64>(1, FMath::DivideAndRoundUp<int64>(Bytes, 1'000'000)));
 	}
 
 	/** Moves a value by whole steps, without collecting rounding errors. */
@@ -35,6 +42,7 @@ void FLimanMenu::Open(EMenuPage NewPage)
 {
 	Before.Reset();
 	Show(NewPage);
+	OfferUpdate();
 }
 
 FText FLimanMenu::GetHeading() const
@@ -45,6 +53,19 @@ FText FLimanMenu::GetHeading() const
 	case EMenuPage::Paused: return LOCTEXT("PausedHeading", "Paused");
 	case EMenuPage::Settings: return LOCTEXT("SettingsHeading", "Settings");
 	case EMenuPage::Controls: return LOCTEXT("ControlsHeading", "Controls");
+	case EMenuPage::Update:
+		if (const TSharedPtr<FUpdater> Updater = GetUpdater())
+		{
+			const FText Version = FText::AsCultureInvariant(Updater->GetVersion());
+			switch (Updater->GetState())
+			{
+			case EUpdateState::Available:
+			case EUpdateState::ByHand: return FText::Format(LOCTEXT("IsOut", "Version {0} is out"), Version);
+			case EUpdateState::Failed: return LOCTEXT("UpdateFailed", "The update did not work");
+			default: return FText::Format(LOCTEXT("Updating", "Updating to {0}"), Version);
+			}
+		}
+		return FText::GetEmpty();
 	default: return FText::GetEmpty();
 	}
 }
@@ -65,6 +86,16 @@ void FLimanMenu::Handle(EMenuInput Input)
 	}
 	if (Input == EMenuInput::Back)
 	{
+		const TSharedPtr<FUpdater> Updater = Page == EMenuPage::Update ? GetUpdater() : nullptr;
+		if (Updater)
+		{
+			const bool bStopsWork = Updater->CanCancel();
+			Updater->Cancel(); // Also forgets what went wrong.
+			if (bStopsWork || (Updater->GetState() != EUpdateState::Available && Updater->GetState() != EUpdateState::ByHand))
+			{
+				return;
+			}
+		}
 		if (!Before.IsEmpty())
 		{
 			const TPair<EMenuPage, int32> Last = Before.Pop();
@@ -160,7 +191,18 @@ void FLimanMenu::Show(EMenuPage NewPage)
 		}
 		AddPage(LOCTEXT("Settings", "Settings"), EMenuPage::Settings);
 		AddPage(LOCTEXT("Controls", "Controls"), EMenuPage::Controls);
+		if (const TSharedPtr<FUpdater> Updater = GetUpdater(); Updater && Updater->GetState() != EUpdateState::None)
+		{
+			AddPage(FText::Format(LOCTEXT("UpdateTo", "Update to {0}"), FText::AsCultureInvariant(Updater->GetVersion())), EMenuPage::Update);
+		}
 		Add(LOCTEXT("Quit", "Quit"), Host.QuitToDesktop);
+		break;
+
+	case EMenuPage::Update:
+		if (const TSharedPtr<FUpdater> Updater = GetUpdater())
+		{
+			AddUpdateLines(*Updater);
+		}
 		break;
 
 	case EMenuPage::ReplaceSave:
@@ -236,6 +278,102 @@ void FLimanMenu::Show(EMenuPage NewPage)
 		++Selected;
 	}
 	OnChanged.Broadcast();
+}
+
+void FLimanMenu::HandleUpdate()
+{
+	if (Page == EMenuPage::Update)
+	{
+		Show(EMenuPage::Update);
+	}
+	else
+	{
+		OfferUpdate();
+	}
+}
+
+void FLimanMenu::OfferUpdate()
+{
+	const TSharedPtr<FUpdater> Updater = GetUpdater();
+	if (Page == EMenuPage::Title && Updater && !Updater->bSeen && (Updater->GetState() == EUpdateState::Available || Updater->GetState() == EUpdateState::ByHand))
+	{
+		Updater->bSeen = true;
+		Before.Emplace(Page, Selected);
+		Show(EMenuPage::Update);
+	}
+}
+
+void FLimanMenu::AddUpdateLines(const FUpdater& Updater)
+{
+	using namespace LimanMenu;
+	const auto Add = [this](const FText& Label, TFunction<void()> Choose) { Lines.Add({ Label, nullptr, MoveTemp(Choose), nullptr }); };
+	const auto Start = [this]
+	{
+		if (const TSharedPtr<FUpdater> Now = GetUpdater())
+		{
+			Now->Start();
+		}
+	};
+	const FText ByHand = LOCTEXT("ByHand", "Open the download page"), Later = LOCTEXT("Later", "Later");
+	const TFunction<void()> GoBack = [this] { Handle(EMenuInput::Back); };
+
+	switch (Updater.GetState())
+	{
+	case EUpdateState::Available:
+		Add(FText::Format(LOCTEXT("UpdateSize", "{0} MB to download. Your progress stays."), Megabytes(Updater.GetDownloadSize())), nullptr);
+		Add(LOCTEXT("UpdateNow", "Update now"), Start);
+		Add(Later, GoBack);
+		Selected = 2; // The page comes by itself, maybe while someone is pressing Continue.
+		break;
+
+	case EUpdateState::ByHand:
+		Add(LOCTEXT("NeedsHand", "This one has to be downloaded by hand."), nullptr);
+		Add(ByHand, Host.OpenDownloads);
+		Add(Later, GoBack);
+		Selected = 2;
+		break;
+
+	case EUpdateState::Preparing:
+		Lines.Add({ LOCTEXT("Preparing", "Getting ready"), nullptr, nullptr, nullptr, [] { return 0.f; } });
+		Add(LOCTEXT("Cancel", "Cancel"), GoBack);
+		break;
+
+	case EUpdateState::Downloading:
+		Lines.Add({ LOCTEXT("Downloading", "Downloading"),
+			[Weak = Updater.AsWeak()]
+			{
+				const TSharedPtr<const FUpdater> Now = Weak.Pin();
+				return Now ? FText::Format(LOCTEXT("SoFar", "{0} of {1} MB"), FText::AsNumber(Now->GetDownloaded() / 1'000'000), Megabytes(Now->GetDownloadSize())) : FText();
+			},
+			nullptr, nullptr,
+			[Weak = Updater.AsWeak()]
+			{
+				const TSharedPtr<const FUpdater> Now = Weak.Pin();
+				return Now ? float(double(Now->GetDownloaded()) / FMath::Max<int64>(1, Now->GetDownloadSize())) : 0.f;
+			} });
+		Add(LOCTEXT("Cancel", "Cancel"), GoBack);
+		break;
+
+	case EUpdateState::Installing:
+		Lines.Add({ LOCTEXT("Installing", "Putting it in place"), nullptr, nullptr, nullptr, [] { return 1.f; } });
+		break;
+
+	case EUpdateState::Done:
+		Lines.Add({ LOCTEXT("Restarting", "Starting the new version"), nullptr, nullptr, nullptr, [] { return 1.f; } });
+		break;
+
+	case EUpdateState::Failed:
+		Add(Updater.GetProblem() == EUpdateProblem::NoRoom ? LOCTEXT("NoRoom", "There is not enough room on the disk.")
+			: Updater.GetProblem() == EUpdateProblem::CannotWrite ? LOCTEXT("CannotWrite", "The game cannot change its own folder.")
+			: LOCTEXT("NoConnection", "The connection broke off."), nullptr);
+		Add(LOCTEXT("TryAgain", "Try again"), Start);
+		Add(ByHand, Host.OpenDownloads);
+		Add(Later, GoBack);
+		break;
+
+	default:
+		break;
+	}
 }
 
 #undef LOCTEXT_NAMESPACE

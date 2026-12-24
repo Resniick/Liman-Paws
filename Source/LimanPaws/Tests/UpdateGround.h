@@ -2,13 +2,14 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Async/TaskGraphInterfaces.h"
 #include "HAL/FileManager.h"
 #include "Math/RandomStream.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/Archive.h"
 #include "Tests/TestGame.h"
-#include "Update/UpdateInstaller.h"
+#include "Update/Updater.h"
 
 /** A folder with a game in it, version 1.0, and a website with version 1.1. The files are only bytes. */
 struct FUpdateGround
@@ -96,6 +97,70 @@ private:
 		Put(Folder / LimanUpdate::StartInside, *FString::Printf(TEXT("starts %s"), Version));
 		if (FCString::Strcmp(Version, TEXT("1.0")) == 0) { Put(Folder / TEXT("Gone.txt"), TEXT("only in 1.0")); }
 	}
+};
+
+/** The game at 1.0, with an updater and a website that can misbehave. */
+struct FUpdaterGround : FUpdateGround
+{
+	explicit FUpdaterGround(const TCHAR* Name)
+		: FUpdateGround(Name)
+	{
+		Put(Web / TEXT("latest/download/update.json"), *LimanUpdate::Describe(New));
+		FFileHelper::SaveArrayToFile(New.Save(), *(Web / TEXT("download/v1.1/LimanPaws-1.1.manifest")));
+		Reopen();
+	}
+
+	void Reopen()
+	{
+		Updater = MakeShared<FUpdater>(Old, Root, TEXT("web:"), [this](const FString& Url, int64 Offset, int64 Size, FUpdateAnswer Answer)
+		{
+			++Asked;
+			TArray<uint8> Bytes;
+			bool bWorked = bOnline && FFileHelper::LoadFileToArray(Bytes, *Url.Replace(TEXT("web:"), *Web), FILEREAD_Silent);
+			if (bWorked && Size > 0) { Bytes = Offset + Size <= Bytes.Num() ? TArray<uint8>(Bytes.GetData() + Offset, int32(Size)) : TArray<uint8>(); }
+			if (Size > 0 && Trouble > 0)
+			{
+				--Trouble;
+				if (Trouble % 2) { bWorked = false; } else if (bWorked) { Bytes[Bytes.Num() / 2] ^= 1; }
+			}
+			Answer(bWorked, bWorked ? Bytes : TArray<uint8>());
+		});
+		Updater->Later = [this](float Seconds, TFunction<void()> What) { Waited += Seconds; Waiting.Add(MoveTemp(What)); };
+		Updater->OnChanged.AddLambda([this] { States.Add(Updater->GetState()); });
+	}
+
+	/** Lets time pass until the updater has nothing more to do. */
+	bool Settle()
+	{
+		for (const double End = FPlatformTime::Seconds() + 30.; FPlatformTime::Seconds() < End;)
+		{
+			FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
+			for (TFunction<void()>& What : TArray<TFunction<void()>>(MoveTemp(Waiting))) { What(); }
+			if (!Updater->IsWorking()) { return true; }
+			FPlatformProcess::Sleep(0.002f);
+		}
+		return false;
+	}
+
+	/** What was cancelled is cleared away in the background. */
+	bool BecomesUntouched() const
+	{
+		for (int32 Try = 0; Try < 500 && !IsUntouched(); ++Try) { FPlatformProcess::Sleep(0.01f); }
+		return IsUntouched();
+	}
+
+	bool IsUntouched() const
+	{
+		return Read(Root / TEXT("LimanPaws.exe")) == TEXT("starts 1.0") && !Exists(Root / TEXT("Game-1.1")) && !Exists(Root / TEXT("Game-1.1.part"));
+	}
+
+	TSharedPtr<FUpdater> Updater;
+	TArray<EUpdateState> States;
+	TArray<TFunction<void()>> Waiting;
+	float Waited = 0.f; // s
+	int32 Asked = 0;
+	int32 Trouble = 0; // so many answers are missing or wrong
+	bool bOnline = true;
 };
 
 #endif

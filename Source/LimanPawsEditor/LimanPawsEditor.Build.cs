@@ -7,6 +7,6 @@ public class LimanPawsEditor : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "HairStrandsCore" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "MeshDescription" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "LimanPaws", "MeshDescription" });
 	}
 }

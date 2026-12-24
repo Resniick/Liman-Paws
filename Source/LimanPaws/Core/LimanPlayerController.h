@@ -36,6 +36,7 @@ public:
 	bool IsMenuOpen() const { return Menu.IsOpen(); }
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void PlayerTick(float DeltaTime) override;
 	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
