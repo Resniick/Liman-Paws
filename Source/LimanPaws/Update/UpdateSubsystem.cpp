@@ -8,6 +8,7 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "LimanPaws.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -105,8 +106,18 @@ void UUpdateSubsystem::HandleChanged()
 	}
 	const FString Start = Root / LimanUpdate::StartName;
 	UE_LOG(LogLimanPaws, Log, TEXT("Update: starting version %s"), *Updater->GetVersion());
-	FPlatformProcess::CreateProc(*Start, FCommandLine::GetOriginal(), true, false, false, nullptr, 0, *Root, nullptr);
-	FPlatformMisc::RequestExit(false);
+	FString Options = FCommandLine::GetOriginal();
+	Options.TrimStartInline();
+	Options.RemoveFromStart(FString(FApp::GetProjectName()) + TEXT(" ")); // LimanPaws.exe puts this in front every time.
+	FPlatformProcess::CreateProc(*Start, *Options, true, false, false, nullptr, 0, *Root, nullptr);
+	LeaveNow();
+}
+
+void UUpdateSubsystem::LeaveNow()
+{
+	// Unreal's own way out first prepares every graphics program still waiting in line, for minutes and without a window.
+	// Meanwhile a new version could not remove this one. Progress and settings are on disk as soon as they change.
+	FPlatformMisc::RequestExit(true);
 }
 
 void UUpdateSubsystem::OpenDownloads()

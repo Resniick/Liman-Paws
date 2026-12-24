@@ -101,6 +101,10 @@ if ($Zip) {
     if (-not (Test-Path -LiteralPath (Join-Path $licenses 'ROBOTO_License.txt'))) { Write-Host 'The font license is missing.'; exit 1 }
     Get-ChildItem -LiteralPath $game -Filter 'Manifest_*.txt' | Remove-Item # Lists for the packager, of no use to players.
 
+    # The list of files does not mention empty folders, so an update would leave them behind.
+    Get-ChildItem -LiteralPath $game -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending |
+        Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } | Remove-Item
+
     $updates = Join-Path $builds "Update-$version"
     if (Test-Path -LiteralPath $updates) { Remove-Item -LiteralPath $updates -Recurse -Force }
     & (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') "$root\LimanPaws.uproject" -run=MakeUpdate `

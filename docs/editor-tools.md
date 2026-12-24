@@ -105,6 +105,18 @@ functions exist that the finished game does not have.
 
 1. Set `ProjectVersion` in `Config/DefaultGame.ini`.
 2. Run `Tools/package.ps1 -Zip`. It builds the version for players, refuses parts that may not be passed on, adds the
-   license texts and makes `Builds/LimanPaws-<version>-win64.zip`.
+   license texts and makes `Builds/LimanPaws-<version>-win64.zip` for new players and `Builds/Update-<version>` with three
+   files for those who already have the game.
 3. Unzip it outside the project and play it: title, music, one pet, quit, start again, Continue.
-4. Tag the commit `v<version>`, push the tag, and publish the zip as a GitHub release.
+4. Tag the commit `v<version>`, push the tag, and publish the zip **and the three update files** as a GitHub release. From
+   that moment every copy of the game since 0.2.1 offers it. A pre-release is not offered to anyone, which is a way to try
+   one out first.
+
+The three files are `update.json` (which version is the newest), `.manifest` (its files and the pieces they are made of) and
+`.parts` (the pieces). Copies of the game that people already have must be able to read them. If their names or layout have
+to change, raise `Format` in `UpdateManifest.h`; older copies then offer that version as a download by hand. The way pieces
+are cut (`Split`) must not change either, or everyone downloads everything once.
+
+To try an update before it is published, serve the files on this computer as GitHub would
+(`/latest/download/update.json`, `/download/v<version>/…`, with support for `Range`) and start an older copy with
+`-UpdatePort=<port>`.

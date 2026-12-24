@@ -11,17 +11,22 @@ reason, own a hang glider.
 | ![The town seen from the sea](docs/pictures/town.jpg) | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 |---|---|---|
 
-**Status: 0.2.** One harbor, six people, and four missions from an old cat who wants a warm house before winter.
+**Status: 0.2.1.** One harbor, six people, and four missions from an old cat who wants a warm house before winter.
 Diving, the hang glider, other animals and larger missions come later; see the [roadmap](docs/roadmap.md).
 
 ## Playing it
 
 You need 64-bit Windows 10 or 11 and a graphics card that supports DirectX 12.
 
-1. Download `LimanPaws-0.2.0-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases).
+1. Download `LimanPaws-0.2.1-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases/latest).
+   The other files there are for the game itself.
 2. Right-click it, choose **Extract All**, and open the folder. Playing from inside the zip does not work. Coming from
-   an earlier version? Use a new folder; your progress comes along.
+   0.2.0 or earlier? Use a new folder, one last time; your progress comes along.
 3. Start `LimanPaws.exe`.
+
+**New versions** are offered on the title screen. Choose **Update now**, and the game downloads what has changed and starts
+again as the new version. For that it asks GitHub once per start which version is the newest. As with
+any download, GitHub then sees your internet address and which Windows you have. Without internet you simply play.
 
 **Windows may warn you** with a blue box, "Windows protected your PC". It does so for programs from people who have not
 paid for a signing certificate. If you downloaded the game from the page above, choose **More info** and then

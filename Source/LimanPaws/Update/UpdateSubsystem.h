@@ -22,6 +22,9 @@ public:
 	/** Null where the game cannot update itself. */
 	TSharedPtr<FUpdater> GetUpdater() const { return Updater; }
 
+	/** Ends the game at once. Only from the title, where nothing is going on. */
+	static void LeaveNow();
+
 	/** The page with all versions, for people. */
 	static void OpenDownloads();
 

@@ -64,7 +64,14 @@ void ALimanPlayerController::BeginPlay()
 	Host.Continue = [this] { Continue(); };
 	Host.NewGame = [this] { StartNewGame(); };
 	Host.QuitToTitle = [this] { Reopen(TEXT("")); };
-	Host.QuitToDesktop = [this] { UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); };
+	Host.QuitToDesktop = [this]
+	{
+#if WITH_EDITOR
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); // Only stops playing.
+#else
+		UUpdateSubsystem::LeaveNow();
+#endif
+	};
 	Host.SettingsChanged = [this] { GetGameInstance()->GetSubsystem<UMusicDirectorSubsystem>()->UpdateVolume(); };
 	Host.GetUpdater = [this] { return GetGameInstance()->GetSubsystem<UUpdateSubsystem>()->GetUpdater(); };
 	Host.OpenDownloads = [] { UUpdateSubsystem::OpenDownloads(); };

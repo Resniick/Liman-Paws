@@ -28,6 +28,11 @@ From what the author said after playing 0.1. See the
 7. A detailed harbor
 8. Release 0.2
 
+## 0.2.1: updates from inside the game
+
+The title offers a newer version, downloads what changed and starts it. See the
+[design](superpowers/specs/2026-12-24-updater-design.md).
+
 ## After 0.2
 
 - Climbing, balancing and aimed leaps

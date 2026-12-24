@@ -143,7 +143,7 @@ void FUpdater::Start()
 		return;
 	}
 	constexpr int64 Spare = 200'000'000; // bytes, so that Windows and saved games still have some
-	if (GetFreeSpace() < New.GetSize() + Spare * (New.GetSize() > Spare))
+	if (GetFreeSpace() < New.GetSize() + Spare)
 	{
 		SetState(EUpdateState::Failed, EUpdateProblem::NoRoom);
 		return;
