@@ -208,6 +208,18 @@ def shut_eye(dice, count):
     return shape.EYE + n * shape.EYE_RADIUS, n, paint.unit(d - n * np.sum(d * n, -1, keepdims=True))
 
 
+def bind_lids(cat):
+    """The rims of the eyes go along with the lids, and the skin around them gives."""
+    p = np.array([v.co for v in cat.data.vertices])
+    for lid, shares in zip(shape.LIDS, shape.lid_shares(p)):
+        groups = {side: cat.vertex_groups.new(name=lid + side) for side in ("_l", "_r")}
+        for i in np.flatnonzero(shares > 0.004):
+            for g in cat.data.vertices[i].groups:
+                g.weight *= 1 - shares[i]
+            groups["_l" if p[i, 1] > 0 else "_r"].add([int(i)], float(shares[i]), "REPLACE")
+        note(f"{lid} moves {np.count_nonzero(shares > 0.004)} points")
+
+
 def eyes():
     made = []
     for s in (1, -1):
@@ -366,7 +378,11 @@ if FACE:
     print("DONE")
     sys.exit(0)
 skeleton = rig.skeleton("CatRig", shape.bones())
+for bone in skeleton.data.bones:
+    if bone.name.startswith(shape.LIDS):
+        bone.use_deform = False  # They only move the skin around the eyes, which bind_lids gives them.
 rig.bind(cat, skeleton)
+bind_lids(cat)
 for thing in balls + [long_hairs]:
     rig.bind_whole(thing, skeleton, "head")
 note(f"bound to {len(skeleton.data.bones)} bones, {rig.loose_points(cat)} points without a bone")

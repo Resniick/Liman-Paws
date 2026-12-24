@@ -37,6 +37,8 @@ EYE = HEAD + (2.30, 1.80, 0.85)
 EYE_RADIUS = 1.10
 EYE_TILT = np.radians(17)          # the outer corner is the higher one
 EYE_WIDE, EYE_HIGH, EYE_LOW = 0.80, 0.44, 0.48  # half the opening's width, and how far the lids are from its middle
+LIDS = ("lid_up", "lid_low")
+LID_SKIN = 0.95                     # how far from the rim the skin still gives when an eye closes
 NOSE = np.array((5.24, 0, -1.12))
 MOUTH = [(5.22, 0.0, -1.98), (4.92, 0.62, -2.24), (4.22, 1.25, -2.32), (3.15, 1.98, -2.02)]  # the left half, from the middle
 
@@ -51,7 +53,21 @@ def bones():
         made += [(n + side, p + side if p in own else p, np.array(a) * flip, np.array(b) * flip) for n, p, a, b in LIMBS]
     for i in range(TAIL_BONES):
         made.append((f"tail{i + 1}", f"tail{i}" if i else "pelvis", TAIL_START + TAIL_STEP * i, TAIL_START + TAIL_STEP * (i + 1)))
+    for side, sign in (("_l", 1), ("_r", -1)):  # Lids turn around the middle of the eye, about a line along its opening.
+        eye = EYE * (1, sign, 1)
+        made += [(lid + side, "head", eye, eye + eye_axes(sign)[1] * EYE_WIDE) for lid in LIDS]
     return made
+
+
+def lid_shares(p):
+    """How much places on the skin go along with the upper and with the lower lid of the eye on their side: all of it at the rim,
+    less towards the corners, where the lids are joined, and nothing a little way off."""
+    u, v, gap = around_eye(p)
+    full = 1 - np.clip(np.abs(u / EYE_WIDE), 0, 1) ** 2.5
+    near = 1 - np.clip(gap / LID_SKIN, 0, 1)
+    share = full * near * near * (3 - 2 * near)
+    share = np.where(np.linalg.norm(np.stack((p[..., 0], np.abs(p[..., 1]), p[..., 2]), -1) - EYE, axis=-1) < 2.4, share, 0)
+    return np.where(v > -0.04, share, 0), np.where(v > -0.04, 0, share)
 
 
 def eye_direction(sign):

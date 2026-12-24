@@ -32,6 +32,18 @@ bool AWaterReturnVolume::IsBelow(const UWorld& World, const FVector& Place, cons
 	return false;
 }
 
+bool AWaterReturnVolume::Covers(const UWorld& World, const FVector& Place)
+{
+	for (TActorIterator<AWaterReturnVolume> It(&World); It; ++It)
+	{
+		if (It->Water->Bounds.GetBox().IsInsideOrOn(Place))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void AWaterReturnVolume::HandleEntered(UPrimitiveComponent* Component, AActor* Other, UPrimitiveComponent* OtherComponent, int32 BodyIndex, bool bFromSweep, const FHitResult& Hit)
 {
 	ACharacter* Character = Cast<ACharacter>(Other);

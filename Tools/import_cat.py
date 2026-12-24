@@ -185,6 +185,7 @@ liman_assets.blueprint(f"{FOLDER}/BP_Kaptan", unreal.MissionGiver, {
         "mesh": mesh, **grow("Kaptan", variant("MI_KaptanFur", hairs, textures={"Coat": old_coat})),
         "looks": {"Coat": variant("MI_KaptanCoat", coats, textures={"Coat": old_coat}), "Eye": variant(
             "MI_KaptanEye", eyes, numbers={"Shut": -1.0}, colors={"Lid": unreal.LinearColor(0.62, 0.45, 0.31, 1)})},
+        "left_eye_shut": True,
         "collar": liman_import.solid(os.path.join(FROM, "SM_KaptanScarf.fbx"), f"{FOLDER}/SM_KaptanScarf", scarf_material())},
 }, {"voice": voices("SW_KaptanMeow")[0]})
 unreal.log("import_cat done")

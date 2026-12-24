@@ -43,6 +43,13 @@ From what the author said after playing 0.2.1.
 4. Jumps that are prepared, and as high as what is ahead
 5. Stopping at the water's edge
 
+After playing that:
+
+6. A tail that hangs low and sways, and goes up to greet someone
+7. Standing still at the water's edge however the cat comes to it
+8. Longer and higher jumps, also down onto boats and back, with the boats moored closer
+9. Eyelids: half closed while purring, with slow blinks
+
 ## After 0.2
 
 - Climbing and balancing

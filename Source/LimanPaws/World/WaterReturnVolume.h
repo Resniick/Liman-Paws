@@ -28,6 +28,9 @@ public:
 	/** Whether something falling from a place would end up in water, with nothing solid in between. Look is left out of it. */
 	static bool IsBelow(const UWorld& World, const FVector& Place, const AActor* Look = nullptr);
 
+	/** Whether a place is under water. */
+	static bool Covers(const UWorld& World, const FVector& Place);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 private:

@@ -37,7 +37,9 @@ void UCatPoseComponent::BeginPlay()
 	Feet = GetRelativeLocation();
 	LastYaw = GetOwner()->GetActorRotation().Yaw;
 	LastHeight = GetOwner()->GetActorLocation().Z;
+	Tail = FCatTail(GetTypeHash(GetOwner()->GetFName()));
 	Input.Sit = bSits ? 1.f : 0.f;
+	Input.bLeftEyeShut = bLeftEyeShut;
 	Input.Time = FMath::Fmod(LastHeight * 0.37f + GetOwner()->GetActorLocation().X * 0.013f, 7.f); // Two cats must not breathe as one.
 	Apply(CatPose::Compute(Input));
 }
@@ -90,6 +92,11 @@ void UCatPoseComponent::TurnHead(float DeltaTime)
 		Wanted = FRotator(FMath::Clamp(float(To.Rotation().Pitch), -35.f, 50.f), 0.f, 0.f);
 		Quickness = 13.f;
 	}
+	else if (Edge && Edge->IsHesitating() && Leap && Leap->HasTarget())
+	{
+		const FVector To = GetComponentTransform().InverseTransformPosition(Leap->GetLanding()) - Shown.Bones[CatBone::head].GetLocation();
+		Wanted.Pitch = FMath::Clamp(float(To.Rotation().Pitch), -35.f, 50.f);
+	}
 	else if (Edge && Edge->GetNerve() > 0.f)
 	{
 		Wanted.Pitch = -34.f + 24.f * FMath::Square(Edge->GetNerve()); // Down at the water, and up again when it dares.
@@ -102,6 +109,19 @@ void UCatPoseComponent::TurnHead(float DeltaTime)
 		Wanted.Yaw = FMath::Clamp(Wanted.Yaw, -75.f, 75.f);
 	}
 	Input.Look = FMath::RInterpTo(Input.Look, Wanted, DeltaTime, Quickness);
+}
+
+void UCatPoseComponent::MoveTail(float DeltaTime)
+{
+	SinceMet += DeltaTime;
+	if (Behavior && SinceMet > 0.4f)
+	{
+		SinceMet = 0.f;
+		bGreeting = Behavior->FindPurrTarget() != nullptr;
+	}
+	Tail.Advance(DeltaTime, Input.TurnRate, bGreeting);
+	Input.TailRaise = Tail.Raise;
+	Input.TailSwing = Tail.Swing;
 }
 
 void UCatPoseComponent::FollowGround(float DeltaTime)
@@ -182,6 +202,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	const float Yaw = GetOwner()->GetActorRotation().Yaw;
 	Input.TurnRate = FMath::FInterpTo(Input.TurnRate, FRotator::NormalizeAxis(Yaw - LastYaw) / DeltaTime, DeltaTime, 8.f);
 	LastYaw = Yaw;
+	MoveTail(DeltaTime);
 	Input.Speed = FMath::FInterpTo(Input.Speed, float(Movement->Velocity.Size2D()), DeltaTime, 12.f);
 	Input.VerticalSpeed = bFalling ? Movement->Velocity.Z : 0.f;
 

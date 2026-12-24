@@ -125,6 +125,7 @@ bool FRubWalkerTest::RunTest(const FString& Parameters)
 	Game.Person->StrollPoints = { FVector(2500.f, 0.f, 0.f) };
 	Game.Purr(4.f);
 	TestTrue(FString::Printf(TEXT("The cat reaches the legs (%.1f cm away)"), Game.Gap()), Game.Gap() < 2.f);
+	TestTrue(TEXT("with its eyes half closed"), Game.Cat->GetPose()->GetPose().Lids > 0.3f);
 	const FVector Here = Game.Person->GetActorLocation();
 	Game.Purr(3.f);
 	TestTrue(TEXT("and the person stops for it"), FVector::Dist2D(Here, Game.Person->GetActorLocation()) < 5.f);

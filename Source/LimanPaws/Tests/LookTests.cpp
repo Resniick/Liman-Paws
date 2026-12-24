@@ -115,7 +115,52 @@ bool FCatLookTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// Real jumps, one row each: up a table, a hop, out of a sprint, and at the water when the player keeps pushing.
+// Eyes from open to closed, then a walk of some length from where the player sees it, and last someone to greet.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatMoodLookTest, "LimanVisual.CatMoods", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
+bool FCatMoodLookTest::RunTest(const FString& Parameters)
+{
+	FStudio Studio;
+	ACatCharacter* Cat = Studio.Add<ACatCharacter>(CatBlueprint, FVector(0.f, 0.f, 14.f));
+	UTEST_NOT_NULL("BP_Cat", Cat);
+	UCatPoseComponent* Body = Cat->FindComponentByClass<UCatPoseComponent>();
+	const FIntPoint Size(420, 340);
+	TArray<TArray<FColor>> Pictures;
+	for (const float Time : { -1.f, 0.f, 0.13f, 2.6f, 0.75f }) // awake, starting to close, half, content, closed
+	{
+		FCatPoseInput Mood;
+		Mood.Purr = Time < 0.f ? 0.f : 1.f;
+		Mood.Time = FMath::Max(Time, 0.f);
+		const FCatPose Pose = CatPose::Compute(Mood);
+		Body->Apply(Pose);
+		const FVector Head = Body->GetComponentTransform().TransformPosition(Pose.Bones[CatBone::head].GetLocation());
+		Pictures.Add(LimanSnapshot::Take(Studio.World, Head + FVector(62.f, -16.f, 2.f), Head + FVector(4.f, 0.f, 0.f), Size, 14.f));
+	}
+	FCatSteps Steps;
+	FCatTail Tail(3);
+	FTransform Ground = FTransform::Identity;
+	Steps.Stand(Ground);
+	FCatPoseInput In;
+	In.Speed = 100.f;
+	for (int32 Shot = 0; Shot < 15; ++Shot)
+	{
+		for (int32 Frame = 0; Frame < 67; ++Frame)
+		{
+			Ground.AddToTranslation(FVector(In.Speed / 60.f, 0.f, 0.f));
+			Steps.Advance(1.f / 60.f, Ground, FVector(In.Speed, 0.f, 0.f), 0.f, [](const FVector&) { return 0.f; });
+			Tail.Advance(1.f / 60.f, 0.f, Shot >= 13);
+			In.Time += 1.f / 60.f;
+		}
+		Steps.Tell(In, Ground);
+		In.TailRaise = Tail.Raise;
+		In.TailSwing = Tail.Swing;
+		Body->Apply(CatPose::Compute(In));
+		Pictures.Add(LimanSnapshot::Take(Studio.World, FVector(-150.f, Shot < 5 ? -170.f : -60.f, 62.f), FVector(-6.f, 0.f, 18.f), Size, 26.f));
+	}
+	TestTrue(TEXT("Saved/Pictures/CatMoods.png"), LimanSnapshot::SaveSheet(TEXT("CatMoods"), Pictures, Size, 5));
+	return true;
+}
+
+// Real jumps, one row each: up a table, a hop, out of a sprint, at the water when the player keeps pushing, and onto a boat.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatJumpLookTest, "LimanVisual.CatJumps", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
 bool FCatJumpLookTest::RunTest(const FString& Parameters)
 {
@@ -124,7 +169,8 @@ bool FCatJumpLookTest::RunTest(const FString& Parameters)
 		{ 71.f, false, false, 0.f, 0.13f, FVector(30.f, -330.f, 60.f) },
 		{ 0.f, false, false, 0.f, 0.11f, FVector(30.f, -330.f, 60.f) },
 		{ 0.f, false, true, 0.9f, 0.08f, FVector(60.f, -330.f, 45.f) },
-		{ 0.f, true, false, 1.f, 0.27f, FVector(20.f, -330.f, 50.f) }
+		{ 0.f, true, false, 1.f, 0.27f, FVector(20.f, -330.f, 50.f) },
+		{ 50.f, true, false, 1.2f, 0.16f, FVector(110.f, -620.f, 60.f) }
 	};
 	const FIntPoint Size(360, 300);
 	TArray<TArray<FColor>> Pictures;
@@ -132,7 +178,11 @@ bool FCatJumpLookTest::RunTest(const FString& Parameters)
 	{
 		FStudio Studio;
 		const UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial"));
-		if (Try.Table > 0.f)
+		if (Try.Table > 0.f && Try.bWater) // a boat, two metres off and lower than the quay
+		{
+			Studio.SpawnBox(FVector(400.f, 0.f, Try.Table / 2.f), FVector(200.f, 200.f, Try.Table))->GetStaticMeshComponent()->SetMaterial(0, const_cast<UMaterialInterface*>(Plain));
+		}
+		else if (Try.Table > 0.f)
 		{
 			Studio.SpawnBox(FVector(85.f, 0.f, Try.Table - 2.f), FVector(80.f, 90.f, 4.f))->GetStaticMeshComponent()->SetMaterial(0, const_cast<UMaterialInterface*>(Plain));
 		}
@@ -155,7 +205,7 @@ bool FCatJumpLookTest::RunTest(const FString& Parameters)
 		if (!Try.bWater) { Cat->Jump(); }
 		for (int32 Shot = 0; Shot < 10; ++Shot)
 		{
-			const FVector At = Here + (Try.bSprint ? FVector(110.f, 0.f, 30.f) : Try.bWater ? FVector(0.f, 0.f, 5.f) : FVector(35.f, 0.f, 45.f));
+			const FVector At = Here + (Try.bSprint ? FVector(110.f, 0.f, 30.f) : Try.bWater ? FVector(Try.Table > 0.f ? 110.f : 0.f, 0.f, 5.f) : FVector(35.f, 0.f, 45.f));
 			Pictures.Add(LimanSnapshot::Take(Studio.World, Here + Try.Camera + (Try.bSprint ? FVector(50.f, -120.f, 0.f) : FVector::ZeroVector), At, Size, 34.f));
 			Studio.Run(Try.Between, Push);
 		}

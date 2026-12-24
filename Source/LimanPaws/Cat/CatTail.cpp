@@ -1,0 +1,28 @@
+#include "Cat/CatTail.h"
+
+namespace LimanTail
+{
+	constexpr float Stiffness = 46.f; // 1/s²: it swings about once a second
+	constexpr float Damping = 4.2f;   // 1/s: and once or twice before it hangs still
+	constexpr float Furthest = 20.f;  // degrees
+	constexpr float HighestMood = 0.6f;
+}
+
+void FCatTail::Advance(float Seconds, float TurnRate, bool bGreeting)
+{
+	MoodLeft -= Seconds;
+	if (MoodLeft <= 0.f)
+	{
+		MoodLeft = Dice.FRandRange(2.5f, 7.f);
+		Mood = LimanTail::HighestMood * FMath::Square(Dice.FRand()); // Mostly low.
+	}
+	Raise = FMath::FInterpTo(Raise, bGreeting ? 1.f : Mood, Seconds, bGreeting ? 3.f : 1.3f);
+
+	const float Wanted = FMath::Clamp(TurnRate / 300.f, -1.f, 1.f) * LimanTail::Furthest;
+	for (float Left = FMath::Min(Seconds, 0.25f); Left > 0.f; Left -= 1.f / 120.f) // Small steps, so that a slow PC swings it alike.
+	{
+		const float Step = FMath::Min(Left, 1.f / 120.f);
+		SwingSpeed += ((Wanted - Swing) * LimanTail::Stiffness - SwingSpeed * LimanTail::Damping) * Step;
+		Swing += SwingSpeed * Step;
+	}
+}

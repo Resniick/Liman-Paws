@@ -4,6 +4,7 @@
 
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatEdgeComponent.h"
+#include "Cat/CatLeapComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/LimanSaveGame.h"
@@ -418,20 +419,24 @@ bool FHarborEdgeTest::RunTest(const FString& Parameters)
 	TArray<FSpot> Spots;
 	for (float Y = -4900.f; Y < 4900.f; Y += 700.f) { Spots.Add({ FVector(-1420.f, Y, 20.f), 180.f }); }
 	for (float X = -4500.f; X < -1800.f; X += 700.f) { Spots.Add({ FVector(X, -1100.f, 20.f), 90.f }); Spots.Add({ FVector(X, -1100.f, 20.f), -90.f }); }
-	int32 Stopped = 0, Jumped = 0;
-	FString Fell;
+	int32 Stopped = 0, Jumped = 0, Index = 0;
+	FString Fell, Slid;
 	const auto IsAshore = [&] { return Cat->GetCatMovement()->IsMovingOnGround() && Cat->GetActorLocation().Z > 0.f; };
 	for (const FSpot& Spot : Spots)
 	{
 		if (!Cat->TeleportTo(Spot.From, FRotator(0.f, Spot.Yaw, 0.f))) { continue; } // Something stands there.
-		Player->SetControlRotation(FRotator(0.f, Spot.Yaw, 0.f));
+		constexpr float Aslant[] = { 0.f, 25.f, -45.f, 12.f }; // Nobody holds the camera straight at the water.
+		Player->SetControlRotation(FRotator(0.f, Spot.Yaw + Aslant[Index++ % 4], 0.f));
 		Game.Run(0.4f, [] {}, 30.f);
 		if (!IsAshore()) { continue; }
 		Game.Key(EKeys::LeftShift, true);
 		Game.Key(EKeys::W, true);
 		for (int32 Frame = 0; Frame < 75 && !Cat->GetEdge()->IsHesitating() && IsAshore(); ++Frame) { Game.Run(1.f / 30.f, [] {}, 30.f); }
 		const bool bAtEdge = Cat->GetEdge()->IsHesitating();
-		Game.Run(0.5f, [] {}, 30.f);
+		Game.Run(0.2f, [] {}, 30.f);
+		const FVector Here = Cat->GetActorLocation();
+		Game.Run(0.4f, [] {}, 30.f);
+		if (bAtEdge && FVector::Dist2D(Here, Cat->GetActorLocation()) > 2.f) { Slid += Here.ToCompactString() + TEXT(" "); }
 		if (Cat->GetActorLocation().Z < 0.f && AWaterReturnVolume::IsBelow(World, Cat->GetActorLocation() + FVector(0.f, 0.f, 60.f), Cat)) { Fell += Cat->GetActorLocation().ToCompactString() + TEXT(" "); }
 		Stopped += bAtEdge && IsAshore();
 		if (bAtEdge && Jumped < 3) // Held on, it jumps. Three times is enough to know.
@@ -445,8 +450,57 @@ bool FHarborEdgeTest::RunTest(const FString& Parameters)
 	}
 	AddInfo(FString::Printf(TEXT("%d places tried, stopped at the water at %d"), Spots.Num(), Stopped));
 	TestEqual(TEXT("Places where it ran into the water without stopping"), Fell, FString());
+	TestEqual(TEXT("Places where it did not stand still at the edge"), Slid, FString());
 	TestTrue(FString::Printf(TEXT("It stopped at the water in most places (%d)"), Stopped), Stopped >= Spots.Num() / 2);
 	return TestEqual(TEXT("and jumped when pushed on"), Jumped, 3);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborBoatTest, "LimanPaws.World.Harbor.TheCatCanJumpToEveryBoatAndBack", LimanTestFlags)
+bool FHarborBoatTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Boats"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	const UWorld& World = *Game.Instance->GetWorld();
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
+	int32 Boats = 0;
+	for (const AStaticMeshActor* Boat : All<AStaticMeshActor>(Game))
+	{
+		const FVector Place = Boat->GetActorLocation();
+		const UStaticMesh* Mesh = Boat->GetStaticMeshComponent()->GetStaticMesh();
+		if (!Mesh || Mesh->GetName() != TEXT("SM_Boat") || Place.Z > -50.f) { continue; } // One is hauled out.
+		++Boats;
+		// From the quay, or from the pier if it lies beside that.
+		const bool bPier = Place.X < -2100.f;
+		const FVector From = bPier ? FVector(Place.X, -1100.f, 20.f) : FVector(-1440.f, Place.Y, 20.f);
+		const float Yaw = (Place - From).GetSafeNormal2D().Rotation().Yaw;
+		const auto Hold = [&](float Seconds) { Game.Key(EKeys::W, true); Game.Run(Seconds, [] {}, 30.f); Game.Key(EKeys::W, false); };
+		TestTrue(TEXT("There is room to start from"), Cat->TeleportTo(From, FRotator(0.f, Yaw, 0.f)));
+		Player->SetControlRotation(FRotator(0.f, Yaw, 0.f));
+		Game.Run(0.3f, [] {}, 30.f);
+		Game.Key(EKeys::W, true);
+		for (int32 Frame = 0; Frame < 150 && Cat->GetActorLocation().Z > 0.f && !Cat->GetLeap()->IsLeaping(); ++Frame) { Game.Run(1.f / 30.f, [] {}, 30.f); }
+		Game.Key(EKeys::W, false);
+		Game.Run(1.5f, [] {}, 30.f);
+		const auto IsDry = [&] { return Cat->GetCatMovement()->IsMovingOnGround() && !AWaterReturnVolume::Covers(World, Cat->GetActorLocation()); };
+		const FString What = FString::Printf(TEXT("The boat at %s: "), *Place.ToCompactString());
+		TestTrue(What + FString::Printf(TEXT("held on, the cat jumps aboard (it is at %s)"), *Cat->GetActorLocation().ToCompactString()),
+			IsDry() && Cat->GetActorLocation().Z < 0.f && Boat->GetComponentsBoundingBox().ExpandBy(10.f).IsInsideXY(Cat->GetActorLocation()));
+
+		Player->SetControlRotation(FRotator(0.f, Yaw + 180.f, 0.f));
+		int32 Jumps = 0;
+		for (; Jumps < 5 && Cat->GetActorLocation().Z < 0.f; ++Jumps) // First up on the rail, then ashore.
+		{
+			Hold(0.35f);
+			Game.Key(EKeys::SpaceBar, true);
+			Hold(0.1f);
+			Game.Key(EKeys::SpaceBar, false);
+			Game.Run(1.7f, [] {}, 30.f);
+		}
+		TestTrue(What + FString::Printf(TEXT("and back ashore in %d jumps (%s)"), Jumps, *Cat->GetActorLocation().ToCompactString()), IsDry() && Cat->GetActorLocation().Z > 0.f);
+	}
+	return TestEqual(TEXT("Boats in the water"), Boats, 5);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStoryTest, "LimanPaws.World.Harbor.StoryFromTheFirstLineToTheCatHouse", LimanTestFlags)

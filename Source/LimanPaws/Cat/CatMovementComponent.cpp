@@ -88,7 +88,7 @@ FRotator UCatMovementComponent::ComputeOrientToMovementRotation(const FRotator& 
 	{
 		return Leap->GetDirection().Rotation();
 	}
-	return Edge && Edge->IsHesitating() ? Edge->GetOut().Rotation() : Super::ComputeOrientToMovementRotation(CurrentRotation, DeltaTime, DeltaRotation);
+	return Edge && Edge->IsHesitating() ? (Leap && Leap->HasTarget() ? Leap->GetDirection() : Edge->GetOut()).Rotation() : Super::ComputeOrientToMovementRotation(CurrentRotation, DeltaTime, DeltaRotation);
 }
 
 void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -104,10 +104,21 @@ void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		{
 			Edge->Leave();
 		}
-		else if (Edge->Advance(DeltaTime, GetCurrentAcceleration(), !Behavior || !Behavior->GetTarget()))
+		else
 		{
-			Leap->Spring(Edge->GetOut(), LimanPlunge::PlungeHeight, LimanPlunge::PlungeSpeed);
-			Edge->Leave();
+			// While it makes up its mind, it looks for a boat to land on. Several times a second is enough.
+			SinceLook += DeltaTime;
+			if (Edge->IsHesitating() && (!bLooked || SinceLook > 0.2f))
+			{
+				Leap->Consider(GetCurrentAcceleration());
+				SinceLook = 0.f;
+			}
+			bLooked = Edge->IsHesitating();
+			if (Edge->Advance(DeltaTime, GetCurrentAcceleration(), !Behavior || !Behavior->GetTarget(), bLooked && Leap->HasTarget()))
+			{
+				Leap->Spring(Edge->GetOut(), LimanPlunge::PlungeHeight, LimanPlunge::PlungeSpeed);
+				Edge->Leave();
+			}
 		}
 	}
 	if (Stamina)

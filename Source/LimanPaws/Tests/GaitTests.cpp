@@ -4,6 +4,7 @@
 
 #include "Cat/CatPose.h"
 #include "Cat/CatSteps.h"
+#include "Cat/CatTail.h"
 
 namespace
 {
@@ -255,6 +256,8 @@ namespace
 			*Value = Random.FRand() < 0.5f ? 0.f : Random.FRand();
 		}
 		In.RubSide = Random.FRandRange(-1.f, 1.f);
+		In.TailRaise = Random.FRand();
+		In.TailSwing = Random.FRandRange(-30.f, 30.f);
 		return In;
 	}
 }
@@ -376,6 +379,125 @@ bool FGaitGroundTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("A standing cat has every paw on the ground"), float(Standing.Bones[Bone].GetLocation().Z), float(CatPose::Rest(Bone).Joint.Z), 0.1f);
 	}
 	return true;
+}
+
+namespace
+{
+	/** How steeply the tail points up from root to tip, in degrees, and how far to the side its tip is, in cm. */
+	FVector2f TailOf(const FCatPose& Pose)
+	{
+		const FVector Way = Pose.Bones[CatBone::tail8].GetLocation() - Pose.Bones[CatBone::tail1].GetLocation();
+		return FVector2f(FMath::RadiansToDegrees(FMath::Atan2(Way.Z, Way.Size2D())), Way.Y);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTailWalkTest, "LimanPaws.Cat.Tail.HangsLowAndMovesOnAWalk", LimanTestFlags)
+bool FTailWalkTest::RunTest(const FString& Parameters)
+{
+	FTreadmill Mill;
+	FCatTail Tail(3);
+	float Time = 0.f, Up = 0.f, Lowest = 90.f, Highest = -90.f, Quietest = 100.f, Fastest = 0.f;
+	float Left = 0.f, Right = 0.f, Window = 0.f, LastSide = 0.f;
+	Mill.Run(90.f, 100.f, [&]
+	{
+		Tail.Advance(FTreadmill::Step, 0.f, false);
+		FCatPoseInput In = Mill.Input(100.f);
+		In.Time = Time += FTreadmill::Step;
+		In.TailRaise = Tail.Raise;
+		In.TailSwing = Tail.Swing;
+		const FVector2f Now = TailOf(CatPose::Compute(In));
+		Up += Now.X > 45.f ? FTreadmill::Step : 0.f;
+		Lowest = FMath::Min(Lowest, Now.X);
+		Highest = FMath::Max(Highest, Now.X);
+		Fastest = FMath::Max(Fastest, Time > 0.1f ? FMath::Abs(Now.Y - LastSide) / FTreadmill::Step : 0.f);
+		LastSide = Now.Y;
+		Left = FMath::Min(Left, Now.Y);
+		Right = FMath::Max(Right, Now.Y);
+		if ((Window += FTreadmill::Step) > 3.f)
+		{
+			Quietest = FMath::Min(Quietest, Right - Left);
+			Left = Right = Now.Y;
+			Window = 0.f;
+		}
+	});
+	TestTrue(FString::Printf(TEXT("It seldom points up (%.0f of 90 s)"), Up), Up < 12.f);
+	TestTrue(FString::Printf(TEXT("It is not always as high (%.0f to %.0f degrees)"), Lowest, Highest), Highest - Lowest > 25.f && Lowest < 5.f);
+	TestTrue(FString::Printf(TEXT("The tip always sways (at least %.1f cm in 3 s)"), Quietest), Quietest > 5.f);
+	return TestTrue(FString::Printf(TEXT("without jerks (%.0f cm/s)"), Fastest), Fastest < 90.f);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTailGreetTest, "LimanPaws.Cat.Tail.GoesUpToGreetAndSwingsAfterTurns", LimanTestFlags)
+bool FTailGreetTest::RunTest(const FString& Parameters)
+{
+	for (const float FramesPerSecond : { 60.f, 10.f })
+	{
+		FCatTail Tail;
+		const auto Run = [&](float Seconds, float TurnRate, bool bGreeting, TFunctionRef<void()> Each)
+		{
+			for (int32 Frame = 0; Frame < FMath::RoundToInt(Seconds * FramesPerSecond); ++Frame) { Tail.Advance(1.f / FramesPerSecond, TurnRate, bGreeting); Each(); }
+		};
+		Run(1.5f, 0.f, true, [] {});
+		FCatPoseInput In;
+		In.TailRaise = Tail.Raise;
+		const float Steep = TailOf(CatPose::Compute(In)).X;
+		TestTrue(FString::Printf(TEXT("Up for someone it likes (%.0f degrees)"), Steep), Steep > 60.f);
+		Run(6.f, 0.f, false, [] {});
+		TestTrue(TEXT("and down again after"), Tail.Raise < 0.65f);
+
+		Run(1.f, 300.f, false, [] {});
+		TestTrue(FString::Printf(TEXT("In a turn it trails (%.0f degrees)"), Tail.Swing), Tail.Swing > 12.f && Tail.Swing < 32.f);
+		float Past = 0.f;
+		Run(4.f, 0.f, false, [&] { Past = FMath::Min(Past, Tail.Swing); });
+		TestTrue(FString::Printf(TEXT("then swings past (%.1f)"), Past), Past < -3.f);
+		TestEqual(TEXT("and comes to rest"), Tail.Swing, 0.f, 0.5f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLidsTest, "LimanPaws.Cat.Eyes.HalfClosedWhilePurring", LimanTestFlags)
+bool FLidsTest::RunTest(const FString& Parameters)
+{
+	const auto Watch = [](float Purr, float Gather)
+	{
+		FVector3f Seen(1.f, 0.f, 0.f); // most open, most closed, mean
+		for (int32 Frame = 0; Frame < 3600; ++Frame)
+		{
+			FCatPoseInput In;
+			In.Time = Frame / 60.f;
+			In.Purr = Purr;
+			In.Gather = Gather;
+			const float Lids = CatPose::Compute(In).Lids;
+			Seen = FVector3f(FMath::Min(Seen.X, Lids), FMath::Max(Seen.Y, Lids), Seen.Z + Lids / 3600.f);
+		}
+		return Seen;
+	};
+	const FVector3f Purring = Watch(1.f, 0.f), Awake = Watch(0.f, 0.f), Leaping = Watch(0.f, 1.f);
+	TestTrue(FString::Printf(TEXT("Purring it squints all the time (at least %.2f)"), Purring.X), Purring.X > 0.35f);
+	TestTrue(FString::Printf(TEXT("half closed, not asleep (%.2f)"), Purring.Z), Purring.Z < 0.75f);
+	TestTrue(TEXT("and slowly closes them now and then"), Purring.Y > 0.99f);
+	TestTrue(FString::Printf(TEXT("Otherwise they are open (%.3f)"), Awake.Z), Awake.X == 0.f && Awake.Z < 0.08f);
+	TestTrue(TEXT("and it blinks"), Awake.Y > 0.9f);
+
+	// The rims of both lids, in the middle of the opening, come together over the eyeball.
+	const auto Rim = [](int32 Lid, float Purr, float Time)
+	{
+		FCatPoseInput In;
+		In.Purr = Purr;
+		In.Time = Time;
+		const bool bUpper = Lid == CatBone::lid_up_l || Lid == CatBone::lid_up_r;
+		const FCatPose Pose = CatPose::Compute(In);
+		const FTransform Head = Pose.Bones[CatBone::head];
+		const FVector Turned = Head.GetRotation().Inverse().RotateVector(Pose.Bones[Lid].GetRotation().RotateVector(FVector(1.f, 0.f, bUpper ? 0.44f : -0.48f).GetSafeNormal()));
+		return float(Turned.Z);
+	};
+	constexpr float Shut = 0.75f; // seconds: in the middle of a slow blink
+	for (const bool bLeft : { true, false })
+	{
+		const int32 Up = bLeft ? CatBone::lid_up_l : CatBone::lid_up_r, Low = bLeft ? CatBone::lid_low_l : CatBone::lid_low_r;
+		TestTrue(TEXT("Open, the lids are apart"), Rim(Up, 0.f, Shut) - Rim(Low, 0.f, Shut) > 0.7f);
+		TestTrue(FString::Printf(TEXT("Closed, they meet (%.2f, %.2f)"), Rim(Up, 1.f, Shut), Rim(Low, 1.f, Shut)), FMath::Abs(Rim(Up, 1.f, Shut) - Rim(Low, 1.f, Shut)) < 0.12f);
+	}
+	return TestTrue(TEXT("but never while it aims for a jump"), Leaping.Y < 0.01f);
 }
 
 #endif

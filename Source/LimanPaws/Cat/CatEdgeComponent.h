@@ -26,11 +26,21 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Edge")
 	float Brake = 1300.f;
 
-	/** Takes away the part of a velocity that would carry the cat over the edge. Called by the cat's movement for every step it takes. */
+	/** Seconds until it jumps when there is something out there to land on, such as a boat. */
+	UPROPERTY(EditAnywhere, Category = "Edge")
+	float NerveForLanding = 0.8f;
+
+	/**
+	 * Keeps a velocity from carrying the cat over the edge. Pushed out over it, the cat stops altogether. Pushed along it,
+	 * it walks along. Called by the cat's movement for every step it takes.
+	 */
 	void Hold(FVector& Velocity, const FVector& Push, float Seconds);
 
-	/** Moves time forward. bPushed is whether the player, and not the cat's own plans, asks it to go on. Returns true when the cat dares to jump. */
-	bool Advance(float Seconds, const FVector& Push, bool bPushed);
+	/**
+	 * Moves time forward. bPushed is whether the player, and not the cat's own plans, asks it to go on, and bLanding whether
+	 * there is something out there to land on. Returns true when the cat dares to jump.
+	 */
+	bool Advance(float Seconds, const FVector& Push, bool bPushed, bool bLanding);
 
 	/** Forgets about the edge, for a cat that has left the ground. */
 	void Leave();
@@ -48,6 +58,9 @@ private:
 	/** Looks along a direction for the end of the ground above water. Returns how far a small ball rolls before it drops off, in cm, or a negative number. */
 	float FindEnd(const FVector& Along, float Furthest) const;
 	bool HasGround(const FVector& Place) const;
+
+	/** Whether a push means over the edge, rather than along it or away from it. */
+	bool IsOutward(const FVector& Push) const;
 
 	FVector Out = FVector::ZeroVector;
 	float Left = 0.f;   // cm until the cat stands at the edge

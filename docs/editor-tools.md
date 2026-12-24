@@ -109,6 +109,8 @@ screen (`r.DynamicRes` in `Config/DefaultEngine.ini`). When the look gets much h
 
 How the cat moves is decided by code, not by animation files. `CatSteps` puts each paw down and keeps it there,
 `CatPose` bends the body to suit, and `UPosedMeshComponent` shows it. The table of gaits is at the top of `CatPose.cpp`.
+`CatTail` gives the tail its moods. The eyelids are bones too: `lid_shares` in `cat_shape.py` says how much of the skin around
+the eyes goes along with them. `Tools/run-tests.ps1 -Filter LimanVisual.CatMoods -Render` takes pictures of both.
 
 ## Before every commit
 

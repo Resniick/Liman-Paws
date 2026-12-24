@@ -11,6 +11,8 @@ namespace LimanEdge
 	constexpr float Beyond = 12.f;   // cm past the edge where there has to be water
 	constexpr float Aside = 20.f;    // degrees between two looks, to see which way the edge runs
 	constexpr float AtEdge = 3.f;    // cm
+	constexpr float Outward = 0.42f; // cosine: a push within 65 degrees of straight out means out there
+	constexpr float StillOutward = 0.36f; // and within 69 once the cat stands there, so that it does not waver
 }
 
 bool UCatEdgeComponent::HasGround(const FVector& Place) const
@@ -44,6 +46,11 @@ float UCatEdgeComponent::FindEnd(const FVector& Along, float Furthest) const
 		return On;
 	}
 	return -1.f;
+}
+
+bool UCatEdgeComponent::IsOutward(const FVector& Push) const
+{
+	return !Out.IsZero() && FVector::DotProduct(Push.GetSafeNormal2D(), Out) > (bHesitating ? LimanEdge::StillOutward : LimanEdge::Outward);
 }
 
 void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Seconds)
@@ -85,17 +92,21 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 	}
 	Left = FMath::Max(Ahead * float(FVector::DotProduct(Along, Out)) - LimanEdge::Feeler - StandBack, 0.f);
 	const float Allowed = FMath::Min(FMath::Sqrt(2.f * Brake * Left), Left / FMath::Max(Seconds, 0.001f));
-	const float Over = FVector::DotProduct(Velocity, Out) - Allowed;
-	if (Over > 0.f)
+	const float Outward = FVector::DotProduct(Velocity, Out);
+	FVector Sideways = Velocity - Out * Outward;
+	if (IsOutward(Push))
 	{
-		Velocity -= Out * Over;
+		// It slows down altogether, rather than being led along the edge like a ball along a wall.
+		const float Going = Sideways.Size(), Share = Left < 0.5f ? 0.f : Outward > Allowed ? Allowed / Outward : 1.f;
+		Sideways = Sideways.GetClampedToMaxSize(FMath::Max(Going * Share, Going - 2.f * Brake * Seconds));
 	}
+	Velocity = Sideways + Out * FMath::Min(Outward, Allowed);
 }
 
-bool UCatEdgeComponent::Advance(float Seconds, const FVector& Push, bool bPushed)
+bool UCatEdgeComponent::Advance(float Seconds, const FVector& Push, bool bPushed, bool bLanding)
 {
-	bHesitating = bPushed && !Out.IsZero() && Left < LimanEdge::AtEdge && FVector::DotProduct(Push.GetSafeNormal2D(), Out) > 0.65f;
-	Nerve = FMath::Clamp(Nerve + (bHesitating ? Seconds / NerveSeconds : -Seconds * 3.f), 0.f, 1.f);
+	bHesitating = bPushed && Left < LimanEdge::AtEdge && IsOutward(Push);
+	Nerve = FMath::Clamp(Nerve + (bHesitating ? Seconds / (bLanding ? NerveForLanding : NerveSeconds) : -Seconds * 3.f), 0.f, 1.f);
 	return bHesitating && Nerve >= 1.f;
 }
 

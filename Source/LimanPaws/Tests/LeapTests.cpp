@@ -69,7 +69,8 @@ bool FLeapPlanTest::RunTest(const FString& Parameters)
 			const auto Height = [&](float Time) { return Leap.RiseSpeed * Time - Gravity * Time * Time / 2.f; };
 			TestEqual(TEXT("It lands at the height of the thing"), Height(Leap.Seconds), Rise, 0.1f);
 			TestEqual(TEXT("and on the spot"), Leap.Along(Leap.Seconds), Edge + 32.f, 0.1f);
-			TestEqual(TEXT("The top of the jump is just above it"), Height(Leap.RiseSpeed / Gravity), Rise + Clearance, 0.1f);
+			const float Top = Height(Leap.RiseSpeed / Gravity);
+			TestTrue(FString::Printf(TEXT("The top of the jump is just above it (%.0f)"), Top), Top > Rise + Clearance - 0.1f && Top < Rise + Clearance + 6.f);
 			float Last = 0.f;
 			bool bBumped = false, bBack = false;
 			for (float Time = 0.f; Time < Leap.Seconds; Time += 0.01f)
@@ -233,6 +234,11 @@ namespace
 	};
 }
 
+namespace
+{
+	float FeetAbove(const FQuay& Quay) { return Quay.Cat->GetActorLocation().Z - Quay.Cat->GetSimpleCollisionHalfHeight(); }
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeStopTest, "LimanPaws.Cat.Edge.StopsAboveWaterAndJumpsWhenPushedOn", LimanTestFlags)
 bool FEdgeStopTest::RunTest(const FString& Parameters)
 {
@@ -255,6 +261,33 @@ bool FEdgeStopTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(FString::Printf(TEXT("Pushed on, it jumps (%.0f cm up)"), Highest), Highest > 30.f);
 		TestTrue(FString::Printf(TEXT("clear of the wall (%.0f)"), Quay.Cat->GetActorLocation().X), Quay.Cat->GetActorLocation().X > 260.f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeSlantTest, "LimanPaws.Cat.Edge.StandsStillHoweverItComes", LimanTestFlags)
+bool FEdgeSlantTest::RunTest(const FString& Parameters)
+{
+	for (const float Slant : { 0.f, 15.f, -30.f, 45.f, -60.f }) // degrees from straight out
+	{
+		for (const bool bSprint : { false, true })
+		{
+			FQuay Quay;
+			Quay.Cat->GetCatMovement()->bWantsToSprint = bSprint;
+			const FVector Way = FVector::ForwardVector.RotateAngleAxis(Slant, FVector::UpVector);
+			Quay.WalkToEdge(Way);
+			const FString What = FString::Printf(TEXT("%s %.0f degrees aslant: "), bSprint ? TEXT("Sprinting") : TEXT("Walking"), Slant);
+			TestTrue(What + TEXT("it stops"), Quay.Cat->GetEdge()->IsHesitating() && Quay.IsAshore());
+			Quay.Walk(0.35f, Way);
+			const FVector From = Quay.Cat->GetActorLocation();
+			Quay.Walk(0.5f, Way);
+			const float Slid = FVector::Dist2D(From, Quay.Cat->GetActorLocation());
+			TestTrue(What + FString::Printf(TEXT("it stands still (%.1f cm in half a second)"), Slid), Slid < 1.f);
+			TestTrue(What + TEXT("it gets ready"), Quay.Cat->GetEdge()->GetNerve() > 0.4f && Quay.IsAshore());
+			TestTrue(What + TEXT("it faces the water"), Quay.Cat->GetActorForwardVector().X > 0.95f);
+			Quay.Walk(1.f, Way);
+			TestFalse(What + TEXT("then it jumps"), Quay.IsAshore());
+		}
 	}
 	return true;
 }
@@ -286,6 +319,79 @@ bool FEdgeAlongTest::RunTest(const FString& Parameters)
 	Quay.Walk(4.f, FVector(0.35f, 1.f, 0.f).GetSafeNormal());
 	TestTrue(TEXT("Mostly along the edge, it does not fall in"), Quay.IsAshore());
 	TestTrue(FString::Printf(TEXT("and gets on (%.0f cm in 4 s)"), Quay.Cat->GetActorLocation().Y - From), Quay.Cat->GetActorLocation().Y - From > 300.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeapBoatTest, "LimanPaws.Cat.Leap.AcrossWaterOntoABoatAndBack", LimanTestFlags)
+bool FLeapBoatTest::RunTest(const FString& Parameters)
+{
+	constexpr float Deck = -60.f;
+	const auto Moor = [](const FQuay& Quay, float Gap) { Quay.SpawnBox(FVector(200.f + Gap + 100.f, 0.f, Deck - 30.f), FVector(200.f, 400.f, 60.f)); };
+	const auto Jump = [](const FQuay& Quay, const FVector& Way)
+	{
+		Quay.Walk(0.3f, Way);
+		Quay.Cat->Jump();
+		Quay.Walk(0.2f, Way);
+		Quay.Run(1.6f);
+	};
+	for (const float Gap : { 60.f, 200.f, 290.f })
+	{
+		for (const bool bButton : { true, false })
+		{
+			FQuay Quay;
+			Moor(Quay, Gap);
+			const FString What = FString::Printf(TEXT("%.0f cm away, %s: "), Gap, bButton ? TEXT("asked to jump") : TEXT("pushed on"));
+			const FVector Way = FVector::ForwardVector.RotateAngleAxis(bButton ? 0.f : 14.f, FVector::UpVector);
+			Quay.WalkToEdge(Way);
+			TestTrue(What + TEXT("it stops first"), Quay.Cat->GetEdge()->IsHesitating());
+			if (bButton)
+			{
+				Jump(Quay, Way);
+			}
+			else
+			{
+				Quay.Walk(1.f, Way);
+				Quay.Run(1.2f);
+			}
+			TestEqual(What + TEXT("it stands on the boat"), FeetAbove(Quay), Deck, 3.f);
+			TestTrue(What + TEXT("dry"), Quay.Cat->GetCatMovement()->IsMovingOnGround());
+			Quay.WalkToEdge(FVector::BackwardVector);
+			Jump(Quay, FVector::BackwardVector);
+			TestEqual(What + TEXT("and it gets back"), FeetAbove(Quay), 0.f, 3.f);
+		}
+	}
+	FQuay Quay;
+	Moor(Quay, 420.f);
+	Quay.WalkToEdge();
+	Jump(Quay, FVector::ForwardVector);
+	TestTrue(TEXT("Too far is too far"), FeetAbove(Quay) < Deck - 10.f || Quay.Cat->GetActorLocation().X < 200.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeapFarTest, "LimanPaws.Cat.Leap.FurtherAndHigherTakesMorePreparation", LimanTestFlags)
+bool FLeapFarTest::RunTest(const FString& Parameters)
+{
+	struct FTry { float Away, Height; };
+	for (const FTry& Try : { FTry{ 200.f, 45.f }, FTry{ 200.f, 100.f }, FTry{ 60.f, 165.f }, FTry{ 150.f, 150.f } })
+	{
+		FCatGame Game;
+		AddTable(Game, Try.Away, Try.Height);
+		Game.Run(0.2f);
+		const FJumped Jumped = Jump(Game);
+		const FString What = FString::Printf(TEXT("%.0f cm high, %.0f cm away: "), Try.Height, Try.Away);
+		TestEqual(What + TEXT("the cat stands on top"), FeetHeight(Game), Try.Height, 3.f);
+		TestTrue(What + FString::Printf(TEXT("after gathering itself (%.2f s)"), Jumped.Gathered), Jumped.Gathered > 0.36f && Jumped.Gathered < 0.8f);
+	}
+	{
+		// From one roof to the next, with a lane between them.
+		FCatGame Game;
+		Game.SpawnBox(FVector(0.f, 0.f, 150.f), FVector(100.f, 100.f, 300.f));
+		Game.SpawnBox(FVector(230.f, 0.f, 145.f), FVector(100.f, 100.f, 290.f));
+		Game.Cat->TeleportTo(FVector(20.f, 0.f, 316.f), FRotator::ZeroRotator);
+		Game.Run(0.3f);
+		Jump(Game);
+		TestEqual(TEXT("Across a lane it lands on the next roof"), FeetHeight(Game), 290.f, 3.f);
+	}
 	return true;
 }
 

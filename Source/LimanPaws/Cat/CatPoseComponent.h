@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Cat/CatPose.h"
 #include "Cat/CatSteps.h"
+#include "Cat/CatTail.h"
 #include "Components/SceneComponent.h"
 #include "CatPoseComponent.generated.h"
 
@@ -41,6 +42,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	TMap<FName, TObjectPtr<UMaterialInterface>> Looks;
 
+	/** For a cat whose left eye is shut for good, as its material in Looks shows it. */
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	bool bLeftEyeShut = false;
+
 	/** Worn around the neck. Modelled around the joint of the bone neck1. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	TObjectPtr<UStaticMesh> Collar;
@@ -77,6 +82,9 @@ private:
 	/** Turns the head towards whoever it should look at. */
 	void TurnHead(float DeltaTime);
 
+	/** Swings the tail, and raises it for people close by. */
+	void MoveTail(float DeltaTime);
+
 	/** Tilts with the ground, and evens out the jolt of a stair. */
 	void FollowGround(float DeltaTime);
 
@@ -105,6 +113,9 @@ private:
 	FCatPose Shown;
 	FCatPoseInput Input;
 	FCatSteps Steps;
+	FCatTail Tail;
+	float SinceMet = 0.f; // seconds since it looked for someone to greet
+	bool bGreeting = false;
 	FVector Feet = FVector::ZeroVector; // relative to the owner
 	float LastYaw = 0.f;
 	float LastHeight = 0.f;

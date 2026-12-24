@@ -4,7 +4,8 @@
 
 /**
  * One jump, worked out before the cat leaves the ground. Places are where the feet are, in cm.
- * Going up onto something, the cat first rises past the edge and only then moves in over it.
+ * Going up onto something close, the cat first rises past the edge and only then moves in over it. The further it goes, the
+ * higher the arc.
  */
 struct LIMANPAWS_API FCatLeap
 {
@@ -16,7 +17,7 @@ struct LIMANPAWS_API FCatLeap
 	float EdgeAt = 0.f;                         // cm along the ground that may not be passed before EdgeClear
 	float EdgeClear = 0.f;                      // seconds until the feet are above the edge
 
-	/** Up onto a place. Edge is how far away the edge in front of it is, and Clearance how far above it the feet pass. */
+	/** Onto a place, higher or lower. Edge is how far away the edge in front of it is, and Clearance how far above both ends the feet pass at least. */
 	static FCatLeap Onto(const FVector& Feet, const FVector& Landing, float Edge, float Clearance, float Gravity);
 
 	/** To wherever it ends: this high and this fast. */

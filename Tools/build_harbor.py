@@ -268,7 +268,8 @@ def waterfront():
         put("Bench", -1180, y, QUAY, yaw=180, folder="Waterfront")
     for y in (-4400, -1900, 200, 2300, 4100):
         put("Lamp", -1250, y, QUAY, folder="Waterfront")
-    for x, y, yaw, dye in ((-2000, -4300, 82, "#2f6d8c"), (-2050, -2400, 96, "#c4483a"), (-2400, -480, 4, "#4c8f6a"), (-3600, -1720, -3, "#e0b04a"), (-2000, 2700, 88, "#c4483a")):
+    # Moored two metres off, as far as a cat likes to leap.
+    for x, y, yaw, dye in ((-1870, -4300, 82, "#2f6d8c"), (-1890, -2400, 96, "#c4483a"), (-2400, -585, 4, "#4c8f6a"), (-3600, -1615, -3, "#e0b04a"), (-1870, 2700, 88, "#c4483a")):
         put("Boat", x, y, SEA - 38, yaw=yaw, dye=dye, folder="Waterfront")
     for x, y, yaw in ((-1330, -4520, 20), (-1310, -2820, 200), (-1320, 3050, 75), (-4820, -760, 120)):
         put("NetPile", x, y, QUAY, yaw=yaw, folder="Waterfront")

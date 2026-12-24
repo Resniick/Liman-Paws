@@ -3,9 +3,9 @@
 FCatLeap FCatLeap::Onto(const FVector& Feet, const FVector& Landing, float Edge, float Clearance, float Gravity)
 {
 	const FVector Way = Landing - Feet;
-	const float Rise = FMath::Max(float(Way.Z), 0.f);
-	const float ToTop = FMath::Sqrt(2.f * (Rise + Clearance) / Gravity);
-	const float FromTop = FMath::Sqrt(2.f * Clearance / Gravity);
+	const float Top = FMath::Max(float(Way.Z), 0.f) + FMath::Max(Clearance, 0.14f * float(Way.Size2D()));
+	const float ToTop = FMath::Sqrt(2.f * Top / Gravity);
+	const float FromTop = FMath::Sqrt(2.f * (Top - float(Way.Z)) / Gravity);
 
 	FCatLeap Leap;
 	Leap.Start = Feet;
@@ -14,7 +14,7 @@ FCatLeap FCatLeap::Onto(const FVector& Feet, const FVector& Landing, float Edge,
 	Leap.Seconds = ToTop + FromTop;
 	Leap.Distance = Way.Size2D();
 	Leap.EdgeAt = FMath::Clamp(Edge, 0.f, Leap.Distance);
-	Leap.EdgeClear = ToTop - FromTop; // Falling back to the edge takes as long as rising from it to the top.
+	Leap.EdgeClear = FMath::Max(ToTop - FromTop, 0.f); // Falling back to the edge takes as long as rising from it to the top.
 	return Leap;
 }
 

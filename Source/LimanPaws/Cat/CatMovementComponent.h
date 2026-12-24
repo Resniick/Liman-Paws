@@ -68,4 +68,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCatEdgeComponent> Edge;
+
+	float SinceLook = 0.f; // seconds since the cat at the edge looked for something to land on
+	bool bLooked = false;
 };

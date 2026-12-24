@@ -212,9 +212,26 @@ FCatGait CatPose::GaitAt(float Speed)
 	return { V[0], V[1], { V[2], V[3], V[4], V[5] }, V[6], { V[7], V[8] }, V[9], V[10], V[11] };
 }
 
+float CatPose::LidsAt(const FCatPoseInput& In)
+{
+	/** Closed for a moment every so many seconds: 0 to 1 and back. */
+	const auto Blink = [&](float Every, float Shift, float Seconds)
+	{
+		const float Now = FMath::Fmod(In.Time + Shift, Every);
+		return Now < Seconds ? FMath::Min(FMath::Sin(Now / Seconds * UE_PI) * 1.5f, 1.f) : 0.f;
+	};
+	const float Busy = FMath::Max3(In.Gather, In.Crouch, In.Air); // It needs its eyes.
+	const float Content = FMath::Max3(In.Purr, In.Loaf * 0.8f, In.Groom * 0.8f) * (1.f - Busy);
+	const float Half = 0.56f + 0.07f * Wave(In.Time * 0.8f);
+	const float Slow = FMath::Max(Blink(6.1f, 0.f, 1.5f), Blink(13.7f, 5.f, 2.2f));
+	const float Quick = FMath::Max(Blink(5.9f, 1.f, 0.2f), Blink(8.3f, 3.f, 0.2f)) * (1.f - Busy);
+	return FMath::Max(Content * FMath::Lerp(Half, 1.f, Slow), Quick);
+}
+
 FCatPose CatPose::Compute(const FCatPoseInput& In)
 {
 	FBody Body;
+	Body.Pose.Lids = LidsAt(In);
 	const FCatGait Gait = GaitAt(In.Speed);
 	const float Ground = 1.f - In.Air;
 	const float Seated = FMath::Max(In.Groom, In.Sit);
@@ -275,6 +292,15 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Body.Hang(neck2, neck1, FQuat::Slerp(Level * Turn(Carry * 0.8f), Face, 0.4f));
 	Body.Hang(head, neck2, Face);
 	Body.Hang(jaw, head, Face * Turn(-6.f * In.Groom * (0.5f + 0.5f * Wave(In.Time * 7.f))));
+	// The lids turn around the eyeball until the rims meet, a little below the middle. The lower one leads: a cat that only
+	// lowers the upper one looks cross.
+	for (const int32 Lid : { lid_up_l, lid_low_l, lid_up_r, lid_low_r })
+	{
+		const bool bLeft = Lid == lid_up_l || Lid == lid_low_l, bUpper = Lid == lid_up_l || Lid == lid_up_r;
+		const FVector Opening = (RestBones[Lid].End - RestBones[Lid].Joint).GetSafeNormal();
+		const float Closing = (bUpper ? -31.f * FMath::Pow(Body.Pose.Lids, 1.5f) : 22.f * FMath::Pow(Body.Pose.Lids, 0.7f)) * (bLeft ? 1.f : -1.f) * (bLeft && In.bLeftEyeShut ? 0.f : 1.f);
+		Body.Hang(Lid, head, Face * FQuat(Opening, FMath::DegreesToRadians(Closing)));
+	}
 	for (const int32 Ear : { ear_l, ear_r })
 	{
 		const float Side = FMath::Sign(RestBones[Ear].Joint.Y);
@@ -357,15 +383,22 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		Body.Reach(Leg, Ball, Foot, Toes, Floor);
 	}
 
-	// Tail: up with a hook when out for a walk, streaming behind in a gallop, low when prowling, wrapped round when resting.
+	// Tail: low with the tip up when out for a walk, or straight up to greet someone. Streaming behind in a gallop, low when
+	// prowling, wrapped round when resting.
 	struct FTail { float Base, Curl, Hook, Wrap; };
 	const auto Blend = [](FTail& Tail, const FTail& To, float Share)
 	{
 		Tail = { FMath::Lerp(Tail.Base, To.Base, Share), FMath::Lerp(Tail.Curl, To.Curl, Share), FMath::Lerp(Tail.Hook, To.Hook, Share), FMath::Lerp(Tail.Wrap, To.Wrap, Share) };
 	};
-	FTail Tail = { 18.f, -7.f, 13.f, 0.f };
-	Blend(Tail, { 58.f, 5.f, 24.f, 0.f }, Walk);
-	Blend(Tail, { 38.f, 3.f, 10.f, 0.f }, Trot);
+	const auto Between = [&](const FTail& Low, const FTail& High)
+	{
+		FTail Made = Low;
+		Blend(Made, High, In.TailRaise);
+		return Made;
+	};
+	FTail Tail = Between({ 10.f, -10.f, 15.f, 0.f }, { 66.f, 4.f, 14.f, 0.f });
+	Blend(Tail, Between({ 4.f, -5.f, 15.f, 0.f }, { 62.f, 5.f, 17.f, 0.f }), Walk);
+	Blend(Tail, Between({ 14.f, -3.f, 8.f, 0.f }, { 40.f, 2.f, 9.f, 0.f }), Trot);
 	Blend(Tail, { 6.f, 3.f, 5.f, 0.f }, Gallop);
 	Blend(Tail, { -22.f, 2.f, 9.f, 0.f }, In.Crouch);
 	Blend(Tail, { -6.f, 3.f, 8.f, 0.f }, Gather);
@@ -373,7 +406,8 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Blend(Tail, { 80.f, 2.f, 20.f, 0.f }, In.Purr * (1.f - Still));
 	Blend(Tail, { -32.f, 4.f, 2.f, 25.f }, Still);
 	const FQuat Seat = FQuat::Slerp(FQuat::Identity, Body.Turned(pelvis), 0.45f * (1.f - Still));
-	float Height = Tail.Base, Sideways = Tail.Wrap * 0.6f - Bend * 0.4f;
+	const float Swing = In.TailSwing * (1.f - Still), Loose = (1.f - 0.8f * Gallop) * (1.f - 0.85f * Still);
+	float Height = Tail.Base, Sideways = Tail.Wrap * 0.6f - Swing * 0.5f;
 	FVector Before = Body.Turned(pelvis).RotateVector(RestBones[tail1].End - RestBones[tail1].Joint).GetSafeNormal();
 	FQuat Twist = Body.Turned(pelvis);
 	for (int32 Segment = 0; Segment < 8; ++Segment)
@@ -384,12 +418,15 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		{
 			Height += Segment < 5 ? Tail.Curl : Tail.Hook;
 			Height += Gallop * 9.f * Wave(S * UE_TWO_PI - Segment * 0.7f);
-			Sideways += Tail.Wrap - Bend * 0.12f + Lean * 9.f * Tip; // the tip curls round the leg
+			Sideways += Tail.Wrap - Swing * 0.28f + Lean * 9.f * Tip; // the tip curls round the leg
 		}
-		const float Lazy = Wave(In.Time * 1.5f - Segment * 0.55f) * (3.f + 14.f * Tip) * (1.f - 0.8f * Gallop) * (1.f - 0.85f * Still);
+		// Waves run down the tail: a slow one of its own, sometimes more and sometimes less, and one from the hips with every step.
+		const float Lazy = Wave(In.Time * 1.5f - Segment * 0.55f) * (4.f + 20.f * Tip) * (0.7f + 0.3f * Wave(In.Time * 0.31f)) * Loose;
+		const float Flick = 26.f * Tip * Tip * FMath::Pow(FMath::Max(Wave(In.Time * 0.83f), 0.f), 12.f) * Wave(In.Time * 7.f) * (1.f - Gallop); // the tip, now and then
 		const float Twitch = FMath::Max(In.Crouch, Gather) * Tip * Tip * 22.f * Wave(In.Time * 6.f) + In.Purr * (1.f - Still) * 3.f * Wave(In.Time * 34.f + Segment);
-		const float Hips = Walk * -6.f * Crest(S, 0.1f + Segment * 0.05f);
-		const float A = FMath::DegreesToRadians(Height), B = FMath::DegreesToRadians(Sideways + Lazy + Twitch + Hips);
+		const float Hips = (Walk * -(6.f + 11.f * Tip) + Trot * -5.f) * Crest(S, 0.1f + Segment * 0.07f);
+		const float Bob = (Walk * 3.f + Trot * 4.f) * Crest(S, 0.1f + Segment * 0.05f, 2.f) + 7.f * Tip * Wave(In.Time * 0.9f - Segment * 0.45f) * Loose;
+		const float A = FMath::DegreesToRadians(Height + Bob), B = FMath::DegreesToRadians(Sideways + Lazy + Flick + Twitch + Hips);
 		FVector Along = Seat.RotateVector(FVector(-FMath::Cos(A) * FMath::Cos(B), FMath::Cos(A) * FMath::Sin(B) + FMath::Sin(A) * FMath::Sin(B) * 0.6f, FMath::Sin(A))).GetSafeNormal();
 		const FVector At = Segment == 0 ? Body.Carry(pelvis, RestBones[tail1].Joint) : Body.Carry(Bone - 1, RestBones[Bone].Joint);
 		if (In.Air < 1.f)
