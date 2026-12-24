@@ -319,7 +319,7 @@ def square():
 PEOPLE = [
     # name, on screen, place, walks to, grumpy
     ("Ayse", "Ayşe", (980, -2300, QUAY), [(0, -700), (0, 600)], False),
-    ("Kemal", "Kemal", (-4880, -1050, QUAY), [(0, -330), (0, 330)], True),
+    ("Kemal", "Kemal", (-4880, -1050, QUAY), [(0, -190), (0, 170)], True),
     ("Elif", "Elif", (-900, 2400, QUAY), [(0, -900), (0, 900)], False),
     ("Osman", "Osman", (2850, -2100, TERRACE), [(0, -200), (150, 100)], True),
     ("Zeynep", "Zeynep", (-900, -3700, QUAY), [(0, -1100), (0, 1100)], False),

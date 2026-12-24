@@ -4,6 +4,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "CatMovementComponent.generated.h"
 
+class UCatBalanceComponent;
 class UCatBehaviorComponent;
 class UCatEdgeComponent;
 class UCatLeapComponent;
@@ -25,6 +26,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	float WalkSpeed = 100.f;
 
+	/** A cat with somewhere to go. */
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	float BriskSpeed = 165.f;
+
 	/** As fast as a tired cat goes while the sprint button is held. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	float TrotSpeed = 240.f;
@@ -40,6 +45,7 @@ public:
 	/** Set from the controls. */
 	bool bWantsToSprint = false;
 	bool bWantsToStalk = false;
+	bool bWantsToHurry = false; // a brisk walk instead of a stroll
 
 	/** How fast the person walks whose legs the cat wants to rub against, in cm/s. */
 	float LegSpeed = 0.f;
@@ -68,6 +74,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCatEdgeComponent> Edge;
+
+	UPROPERTY()
+	TObjectPtr<UCatBalanceComponent> Balance;
 
 	float SinceLook = 0.f; // seconds since the cat at the edge looked for something to land on
 	bool bLooked = false;

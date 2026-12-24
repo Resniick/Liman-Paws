@@ -8,6 +8,8 @@ namespace
 	constexpr float UnderTheJoint[2] = { 0.6f, 2.f }; // cm: legs swing around the shoulder and hip, a little ahead of where a standing paw is
 	constexpr float LongestStep = 1.f / 60.f; // seconds: a sprinting cat has its paws down for less than one slow frame
 	constexpr float MovedByForce = 60.f;            // cm the cat can only have come by being moved there
+	constexpr float FurthestHold = 16.f;            // cm a paw is put beside its place to find something to stand on
+	constexpr float PawInside = 2.f;                // cm between an edge and the middle of a paw, if there is that much
 
 	/** From one point to another with a given pace at both ends. */
 	FVector Swing(const FVector& From, const FVector& To, const FVector& Pace, float T)
@@ -16,18 +18,66 @@ namespace
 	}
 }
 
+FVector FCatSteps::Stance(int32 Index) const
+{
+	FVector Place = CatPose::StandingPaw(Index);
+	Place.Y = FMath::Clamp(Place.Y, -Widest, Widest);
+	return Place;
+}
+
+FVector FCatSteps::FindHold(FCatPaw& Paw, const FVector& Place, FCatGroundAt GroundAt)
+{
+	if (const TOptional<float> Height = GroundAt(Place))
+	{
+		return FVector(Place.X, Place.Y, *Height);
+	}
+	if (FVector::DistSquared(Place, Paw.Sought) < 1.f && (Paw.Hold == Paw.Sought || GroundAt(Paw.Hold))) // Someone may have put a foot there since.
+	{
+		return Paw.Hold;
+	}
+	Paw.Sought = Place;
+	Paw.Hold = Place; // Nothing anywhere near: it hangs.
+	for (float Away = 1.f; Away <= FurthestHold; Away += 1.5f)
+	{
+		const int32 Turns = Away < 4.f ? 12 : 20;
+		for (int32 Turn = 0; Turn < Turns; ++Turn)
+		{
+			const FVector Way = FVector::ForwardVector.RotateAngleAxis(360.f * Turn / Turns, FVector::UpVector);
+			FVector Found = Place + Way * Away;
+			TOptional<float> Height = GroundAt(Found);
+			if (!Height)
+			{
+				continue;
+			}
+			for (float Further = 0.4f; Further <= PawInside; Further += 0.4f) // Not on the very edge.
+			{
+				const TOptional<float> There = GroundAt(Place + Way * (Away + Further));
+				if (!There)
+				{
+					break;
+				}
+				Found = Place + Way * (Away + Further);
+				Height = There;
+			}
+			Paw.Hold = FVector(Found.X, Found.Y, *Height);
+			return Paw.Hold;
+		}
+	}
+	return Paw.Hold;
+}
+
 void FCatSteps::Stand(const FTransform& Body)
 {
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
 		Paws[Index] = FCatPaw();
-		Paws[Index].Place = Body.TransformPosition(CatPose::StandingPaw(Index));
+		Paws[Index].Place = Body.TransformPosition(Stance(Index));
 	}
 	Last = Body;
 	bStanding = bLanding = true;
 }
 
-void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, TFunctionRef<float(const FVector&)> GroundAt)
+void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, FCatGroundAt GroundAt)
 {
 	const FTransform From = Last;
 	if (!bStanding || FVector::Dist(From.GetLocation(), Body.GetLocation()) > Velocity.Size() * DeltaTime * 1.5f + MovedByForce)
@@ -37,7 +87,12 @@ void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& 
 	}
 	if (bLanding)
 	{
-		for (FCatPaw& Paw : Paws) { Paw.Place.Z = GroundAt(Paw.Place); }
+		for (FCatPaw& Paw : Paws)
+		{
+			const FVector Hold = FindHold(Paw, Paw.Place, GroundAt);
+			Paw.Shift = (Hold - Paw.Place) * FVector(1.f, 1.f, 0.f);
+			Paw.Place = Hold;
+		}
 		bLanding = false;
 	}
 	const int32 Parts = FMath::Clamp(FMath::CeilToInt(DeltaTime / LongestStep - 0.01f), 1, 60);
@@ -50,7 +105,7 @@ void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& 
 	Last = Body;
 }
 
-void FCatSteps::Step(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, TFunctionRef<float(const FVector&)> GroundAt)
+void FCatSteps::Step(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, FCatGroundAt GroundAt)
 {
 	const FVector Along = Body.InverseTransformVectorNoScale(Velocity) * FVector(1.f, 1.f, 0.f);
 	const float Speed = Along.Size();
@@ -75,12 +130,12 @@ void FCatSteps::Step(float DeltaTime, const FTransform& Body, const FVector& Vel
 			continue;
 		}
 		const FVector Local = Body.InverseTransformPosition(Paw.Place);
-		const float Off = FVector::Dist2D(Local, CatPose::StandingPaw(Index));
+		const float Off = bMoving ? FVector::Dist2D(Local, Stance(Index)) : FVector::Dist(Paw.Place, FindHold(Paw, Body.TransformPosition(Stance(Index)), GroundAt));
 		if (bMoving)
 		{
 			// Its turn to step, or left too far behind by a sharp turn.
 			const float Phase = FMath::Frac(Stride - Gait.Lands[Index]);
-			if ((Phase >= Gait.Down && Phase < Gait.Down + Swinging * 0.5f) || Off > Reach.Size() + 7.f)
+			if ((Phase >= Gait.Down && Phase < Gait.Down + Swinging * 0.5f) || Off > Reach.Size() + Paw.Shift.Size2D() + 7.f)
 			{
 				Paw.bDown = false;
 				Paw.Air = 0.f;
@@ -109,16 +164,22 @@ void FCatSteps::Step(float DeltaTime, const FTransform& Body, const FVector& Vel
 			continue;
 		}
 		Paw.Air = FMath::Min(Paw.Air + DeltaTime / StepSeconds, 1.f);
-		const FVector Standing = CatPose::StandingPaw(Index);
-		FVector Landing = Standing;
-		Landing.Y = FMath::Sign(Standing.Y) * Gait.Width[Index / 2];
+		FVector Landing = Stance(Index);
+		Landing.Y = FMath::Sign(CatPose::StandingPaw(Index).Y) * FMath::Min(Gait.Width[Index / 2], Widest);
 		Landing = Turning.RotateVector(Landing) + Reach + (bMoving ? Along / Speed * UnderTheJoint[Index / 2] : FVector::ZeroVector);
+		// Where that will be once the cat has got there. Without ground, the paw goes to the closest place that has some.
+		const float Left = (1.f - Paw.Air) * StepSeconds;
+		const FVector Touch = Body.TransformPosition(Landing) + Velocity * FVector(Left, Left, 0.f);
+		const FVector Hold = FindHold(Paw, Touch, GroundAt);
+		Paw.Shift += ((Hold - Touch) * FVector(1.f, 1.f, 0.f) - Paw.Shift) * FMath::Min(DeltaTime / FMath::Max(Left, DeltaTime), 1.f);
+		Landing += Body.InverseTransformVectorNoScale(Paw.Shift);
+		Landing.Z = 0.f;
 		// The ground passes backwards under the cat: a paw leaves it and meets it at about that pace.
 		const FVector Pace = -Reach * (1.1f * FMath::Min(1.f, StepSeconds * Gait.Strides / FMath::Max(Gait.Down, 0.1f)));
 		FVector Local = Swing(Paw.From, Landing, Pace, Paw.Air);
 		Local.Z = 0.f;
 		Paw.Place = Body.TransformPosition(Local);
-		const float Ground = GroundAt(Paw.Place);
+		const float Ground = GroundAt(Paw.Place).Get(Hold.Z);
 		const float Lift = bMoving ? Gait.Lift : 1.2f;
 		if (Paw.Air >= 1.f)
 		{
@@ -141,4 +202,11 @@ void FCatSteps::Tell(FCatPoseInput& Input, const FTransform& Body) const
 		Input.Paws[Index] = Body.InverseTransformPosition(Paws[Index].Place);
 		Input.PawAir[Index] = Paws[Index].bDown ? 0.f : Paws[Index].Air;
 	}
+	FVector Fronts = FVector::ZeroVector, Hinds = FVector::ZeroVector;
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		(Index < 2 ? Fronts : Hinds) += Body.InverseTransformVectorNoScale(Paws[Index].Shift) / 2.f;
+	}
+	Input.Bunch = FMath::Clamp(float(Hinds.X - Fronts.X) / 20.f, 0.f, 1.f);
+	Input.Over = FVector2D(Fronts + Hinds).GetClampedToMaxSize(16.f) * 0.4f;
 }

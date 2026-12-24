@@ -37,6 +37,8 @@ bool FCatSpeedTest::RunTest(const FString& Parameters)
 	FCatGame Game;
 	UCatMovementComponent* Movement = Game.Cat->GetCatMovement();
 	TestEqual(TEXT("A slow walk, unless told otherwise"), Game.SpeedAfterRunning(1.f), 100.f, 5.f);
+	Movement->bWantsToHurry = true;
+	TestEqual(TEXT("A brisk walk"), Game.SpeedAfterRunning(1.f), 165.f, 5.f);
 	Movement->bWantsToSprint = true;
 	TestEqual(TEXT("Sprint"), Game.SpeedAfterRunning(1.f), 420.f, 5.f);
 	Movement->bWantsToSprint = false;

@@ -47,8 +47,15 @@ struct FCatPoseInput
 	float Swipe = 0.f;
 	float Squash = 0.f;        // landing after a jump
 	float Gather = 0.f;        // getting ready to jump: low, with the weight on the hind legs
+	float Balance = 0.f;       // on something narrow
+	float Bunch = 0.f;         // the paws stand closer together than usual, for want of room
+	FVector2D Over = FVector2D::ZeroVector; // cm the body moves to stay above them
 	float TailRaise = 0.15f;   // see FCatTail
 	float TailSwing = 0.f;     // degrees
+	float TailAside = 0.f;     // degrees to the right, out of the way of something
+	float TailLower = 0.f;     // degrees down, for the same reason
+	float HeadAside = 0.f;     // degrees to the right, out of the way of a leg
+	float HeadLower = 0.f;     // degrees down, out of the way of an arm
 	float RubSide = 0.f;       // -1 to 1: leaning against someone to the left or right
 	bool bLeftEyeShut = false; // for good, as its material shows. The lids leave it alone.
 	FRotator Look = FRotator::ZeroRotator; // where the head points, relative to the body

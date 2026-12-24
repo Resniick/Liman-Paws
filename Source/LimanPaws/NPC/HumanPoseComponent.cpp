@@ -24,14 +24,32 @@ void UHumanPoseComponent::BeginPlay()
 	Input.Front = Front;
 	UntilBlink = FMath::FRandRange(0.5f, 5.f);
 	Apply(HumanPose::Compute(Input));
-	ShowLegs();
+	ShowBody();
 }
 
-void UHumanPoseComponent::ShowLegs() const
+void UHumanPoseComponent::ShowBody() const
 {
 	constexpr float Shin = 14.f; // cm above the ground, as high as a cat's side
 	if (UCatInterestComponent* Interest = GetOwner()->FindComponentByClass<UCatInterestComponent>())
 	{
+		namespace B = HumanBone; // The cat has bones of the same names.
+		struct FPart { int32 From; int32 To; float Radius; }; // joints, and cm with clothes on
+		static const FPart Parts[] = { { B::pelvis, B::chest, 17.f }, { B::chest, B::neck, 15.f }, { B::neck, B::head, 10.f }, { B::thigh_l, B::shin_l, 9.5f }, { B::thigh_r, B::shin_r, 9.5f }, { B::shin_l, B::foot_l, 7.f }, { B::shin_r, B::foot_r, 7.f },
+			{ B::upperarm_l, B::forearm_l, 6.5f }, { B::upperarm_r, B::forearm_r, 6.5f }, { B::forearm_l, B::hand_l, 5.f }, { B::forearm_r, B::hand_r, 5.f } };
+		const FTransform& Ground = GetComponentTransform();
+		const float Size = float(GetComponentScale().X);
+		Interest->Body.Reset();
+		for (const FPart& Part : Parts)
+		{
+			const float Belly = Part.From == B::pelvis ? Front : 0.f;
+			Interest->Body.Add({ Ground.TransformPosition(Shown.Bones[Part.From].GetLocation()), Ground.TransformPosition(Shown.Bones[Part.To].GetLocation()), (Part.Radius + Belly) * Size });
+		}
+		Interest->Shoes.Reset();
+		for (const TPair<int32, int32>& Shoe : { TPair<int32, int32>(B::foot_l, B::toes_l), TPair<int32, int32>(B::foot_r, B::toes_r) })
+		{
+			const FVector Toes = Shown.Bones[Shoe.Value].TransformPosition(HumanPose::Rest(Shoe.Value).End - HumanPose::Rest(Shoe.Value).Joint);
+			Interest->Shoes.Add({ Ground.TransformPosition(Shown.Bones[Shoe.Key].GetLocation()), Ground.TransformPosition(Toes), 4.6f * Size });
+		}
 		Interest->Legs.Reset();
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
@@ -128,6 +146,35 @@ void UHumanPoseComponent::Apply(const FHumanPose& Pose)
 	Shown = Pose;
 }
 
+void UHumanPoseComponent::PressClothes(float DeltaTime)
+{
+	constexpr float Near = 110.f;                        // cm
+	constexpr int32 WayAt = 4 * UCatPoseComponent::Balls; // where cloth_material in Tools/import_people.py reads it
+	const ACatCharacter* Cat = Cast<ACatCharacter>(Person->GetMoodTrust()->GetCat());
+	if (!Cat || FVector::Dist(Cat->GetActorLocation(), Person->GetActorLocation()) > Near)
+	{
+		if (!Pressed.IsZero())
+		{
+			Pressed = FVector::ZeroVector;
+			Body->SetCustomPrimitiveDataVector4(WayAt, FVector4(0.f, 0.f, 0.f, 0.f));
+		}
+		return;
+	}
+	if (Pressed.IsZero())
+	{
+		AddTickPrerequisiteComponent(Cat->GetPose()); // The clothes and the hand meet the cat where it is in this frame.
+	}
+	FVector Out;
+	UCatInterestComponent::GapToLegs(*GetOwner(), Cat->GetActorLocation(), Out);
+	Pressed = Pressed.IsZero() ? Out : FMath::VInterpTo(Pressed, Out, DeltaTime, 12.f).GetSafeNormal(UE_SMALL_NUMBER, Out);
+	const TStaticArray<FVector4, UCatPoseComponent::Balls> Balls = Cat->GetPose()->GetBalls();
+	for (int32 Index = 0; Index < UCatPoseComponent::Balls; ++Index)
+	{
+		Body->SetCustomPrimitiveDataVector4(4 * Index, Balls[Index]);
+	}
+	Body->SetCustomPrimitiveDataVector4(WayAt, FVector4(Pressed.X, Pressed.Y, GetComponentLocation().Z, Input.Pet));
+}
+
 FVector UHumanPoseComponent::GetHand(int32 Side) const
 {
 	return GetComponentTransform().TransformPosition(HumanPose::Palm(Shown, Side));
@@ -154,5 +201,6 @@ void UHumanPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	constexpr float HairsSeen = 900.f; // cm
 	Body->ShowHairs(HairsSeen);
 	Apply(HumanPose::Compute(Input));
-	ShowLegs();
+	ShowBody();
+	PressClothes(DeltaTime);
 }

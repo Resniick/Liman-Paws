@@ -59,6 +59,43 @@ namespace
 			return Nearest;
 		}
 
+		/** How far the outer half of the tail is from the person, in cm. Below zero it is inside. */
+		float TailGap() const
+		{
+			const TStaticArray<FVector4, UCatPoseComponent::Balls> Balls = Cat->GetPose()->GetBalls();
+			float Nearest = 1000.f;
+			for (int32 Ball = UCatPoseComponent::Balls - 2; Ball < UCatPoseComponent::Balls; ++Ball)
+			{
+				FVector Out;
+				Nearest = FMath::Min(Nearest, UCatInterestComponent::GapTo(Person->FindComponentByClass<UCatInterestComponent>()->Body, FVector(Balls[Ball]), Out));
+			}
+			return Nearest;
+		}
+
+		/** How far the cheeks and nose are from the person, in cm. A little below zero they press into the clothes. */
+		float HeadGap() const
+		{
+			const UCatPoseComponent& Pose = *Cat->GetPose();
+			const FCatBoneRest& Rest = CatPose::Rest(CatBone::head);
+			const FVector Nose = Pose.GetComponentTransform().TransformPosition(Pose.GetPose().Bones[CatBone::head].TransformPosition(Rest.End - Rest.Joint));
+			const FVector4 Ball = Pose.GetBalls()[0];
+			const TConstArrayView<FCatBodyPart> Body = Person->FindComponentByClass<UCatInterestComponent>()->Body;
+			FVector Out;
+			return FMath::Min(UCatInterestComponent::GapTo(Body, FVector(Ball), Out) - float(Ball.W), UCatInterestComponent::GapTo(Body, Nose, Out));
+		}
+
+		/** How many of the paws on the ground stand in a shoe. */
+		int32 PawsInShoes() const
+		{
+			int32 Found = 0;
+			for (const FCatPaw& Paw : Cat->GetPose()->GetSteps().Paws)
+			{
+				FVector Out;
+				Found += Paw.bDown && UCatInterestComponent::GapTo(Person->FindComponentByClass<UCatInterestComponent>()->Shoes, Paw.Place + FVector(0.f, 0.f, 3.f), Out) < 0.f;
+			}
+			return Found;
+		}
+
 		float PersonYaw() const { return Person->GetActorRotation().Yaw; }
 
 		AHumanCharacter* Person;
@@ -84,6 +121,42 @@ bool FRubTouchTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("The flank stays against a leg (widest gap %.1f cm)"), Widest), Widest < 2.f);
 	TestTrue(FString::Printf(TEXT("without going into it (deepest %.1f cm)"), Deepest), Deepest > -1.5f);
 	TestTrue(FString::Printf(TEXT("all the way round (%.0f degrees)"), Walked), Walked > 360.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRubTailTest, "LimanPaws.Cat.Rub.StaysOutOfPeople", LimanTestFlags)
+bool FRubTailTest::RunTest(const FString& Parameters)
+{
+	for (const int32 Chance : { 0, 3, 8 }) // The tail has moods, and hands start somewhere else in their rhythm.
+	{
+		FMath::RandInit(Chance * 7919);
+		FRubGame Game;
+		const auto Watch = [&](const TCHAR* When, float Seconds)
+		{
+			int32 Frames = 0, Inside = 0, Trodden = 0, Hidden = 0, Touching = 0;
+			float Deepest = 1000.f, Buried = 1000.f;
+			Game.Purr(Seconds, [&]
+			{
+				++Frames;
+				const float Head = Game.HeadGap(), Tail = Game.TailGap();
+				Buried = FMath::Min(Buried, Head);
+				Hidden += Head < -1.5f;
+				Touching += Head > -1.5f && Head < 1.5f;
+				Deepest = FMath::Min(Deepest, Tail);
+				Inside += Tail < -0.5f;
+				Trodden += Game.PawsInShoes();
+			});
+			TestTrue(FString::Printf(TEXT("%s: the tail stays outside (%.0f %% of the time inside, deepest %.1f cm)"), When, 100.f * Inside / Frames, -Deepest), Inside < 0.03f * Frames && Deepest > -3.f);
+			TestTrue(FString::Printf(TEXT("%s: the head stays outside (%.0f %% of the time inside, deepest %.1f cm)"), When, 100.f * Hidden / Frames, -Buried), Hidden < 0.03f * Frames && Buried > -3.f);
+			TestTrue(FString::Printf(TEXT("%s: but a cheek goes along the legs (%.0f %% of the time)"), When, 100.f * Touching / Frames), Touching > 0.06f * Frames);
+			TestTrue(FString::Printf(TEXT("%s: and no paw is in a shoe (%.1f %%)"), When, 25.f * Trodden / Frames), Trodden < 0.02f * Frames);
+		};
+		Game.Purr(3.f);
+		Watch(TEXT("Rubbing"), 6.f);
+		UTEST_TRUE("The cat is petted", Game.PurrUntilPetted());
+		Game.Purr(0.8f);
+		Watch(TEXT("Petted"), Game.Person->PetSeconds - 1.f);
+	}
 	return true;
 }
 

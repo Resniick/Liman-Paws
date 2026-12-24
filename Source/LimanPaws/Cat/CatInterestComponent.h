@@ -12,6 +12,14 @@ enum class ECatInterest : uint8
 	Rival
 };
 
+/** A part of someone's body where it is right now, in the world, as thick as the clothes on it. */
+struct FCatBodyPart
+{
+	FVector From;
+	FVector To;
+	float Radius; // cm
+};
+
 /** Put on anything a cat would notice. Lets the cat react to things without knowing what they are. */
 UCLASS(ClassGroup = "Cat", meta = (BlueprintSpawnableComponent))
 class LIMANPAWS_API UCatInterestComponent : public UActorComponent
@@ -31,6 +39,13 @@ public:
 	 * all of the legs. Works for anything a cat can rub against, also without legs.
 	 */
 	static float GapToLegs(const AActor& Who, const FVector& From, FVector& Out);
+
+	/** What a tail should not go into, and what paws should not step on. Whoever has a body keeps these up to date. */
+	TArray<FCatBodyPart, TInlineAllocator<12>> Body;
+	TArray<FCatBodyPart, TInlineAllocator<2>> Shoes;
+
+	/** How far a place is from the nearest of some parts, in cm, and which way is out of it. Very large without any. */
+	static float GapTo(TConstArrayView<FCatBodyPart> Parts, const FVector& From, FVector& Out);
 
 	/** The nearest actor of a kind within reach, or null. Distance is measured along the ground. */
 	static AActor* FindNearest(const UWorld* World, ECatInterest Kind, const FVector& From, float Radius);

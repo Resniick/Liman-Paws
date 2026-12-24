@@ -1,5 +1,6 @@
 #include "Cat/CatMovementComponent.h"
 
+#include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatEdgeComponent.h"
 #include "Cat/CatLeapComponent.h"
@@ -23,6 +24,9 @@ UCatMovementComponent::UCatMovementComponent()
 
 	MaxStepHeight = 14.f;
 	SetWalkableFloorAngle(50.f);
+	// Something has to be under the middle of the cat, give or take 3 cm. Otherwise it would stand on air beside a rail.
+	PerchRadiusThreshold = 9.f;
+	PerchAdditionalHeight = 6.f;
 
 	bOrientRotationToMovement = true;
 	RotationRate = FRotator(0.f, 600.f, 0.f);
@@ -35,7 +39,7 @@ UCatMovementComponent::UCatMovementComponent()
 
 bool UCatMovementComponent::IsSprinting() const
 {
-	return bWantsToSprint && IsMovingOnGround() && !GetCurrentAcceleration().IsNearlyZero()
+	return bWantsToSprint && IsMovingOnGround() && !(Balance && Balance->IsBalancing()) && !GetCurrentAcceleration().IsNearlyZero()
 		&& (!Stamina || Stamina->CanSprint());
 }
 
@@ -45,7 +49,8 @@ float UCatMovementComponent::GetMaxSpeed() const
 	{
 		return Behavior->bAtTarget ? RubSpeed : WalkSpeed + LegSpeed;
 	}
-	return IsSprinting() ? SprintSpeed : bWantsToSprint ? TrotSpeed : bWantsToStalk ? StalkSpeed : WalkSpeed;
+	const float Speed = IsSprinting() ? SprintSpeed : bWantsToSprint ? TrotSpeed : bWantsToStalk ? StalkSpeed : bWantsToHurry ? BriskSpeed : WalkSpeed;
+	return Balance && Balance->IsBalancing() ? FMath::Min(Speed, bWantsToSprint || bWantsToHurry ? Balance->HurriedPace : Balance->Pace) : Speed;
 }
 
 void UCatMovementComponent::BeginPlay()
@@ -55,6 +60,7 @@ void UCatMovementComponent::BeginPlay()
 	Behavior = GetOwner()->FindComponentByClass<UCatBehaviorComponent>();
 	Leap = GetOwner()->FindComponentByClass<UCatLeapComponent>();
 	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
+	Balance = GetOwner()->FindComponentByClass<UCatBalanceComponent>();
 }
 
 void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
@@ -62,13 +68,35 @@ void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool b
 	const bool bGathering = Leap && Leap->IsGathering();
 	if (bGathering && !Leap->IsOnTheRun() && IsMovingOnGround())
 	{
-		Velocity = FMath::VInterpTo(Velocity, Leap->GetDrift(), DeltaTime, 14.f);
+		Velocity = FMath::VInterpTo(Velocity, Balance && Balance->IsBalancing() ? FVector::ZeroVector : Leap->GetDrift(), DeltaTime, 14.f);
 		return;
 	}
 	Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
-	if (Edge && !bGathering && IsMovingOnGround())
+	if (bGathering || !IsMovingOnGround())
 	{
-		Edge->Hold(Velocity, Acceleration, DeltaTime);
+		return;
+	}
+	if (Balance)
+	{
+		if (Behavior && Behavior->GetTarget())
+		{
+			Balance->Leave(); // Busy with someone's legs.
+		}
+		else
+		{
+			Balance->Lead(Velocity, Acceleration, GetMaxSpeed() * ComputeAnalogInputModifier(), DeltaTime);
+		}
+	}
+	if (Edge)
+	{
+		if (Balance && Balance->IsUnderWay())
+		{
+			Edge->Leave(); // Water on both sides, but not ahead.
+		}
+		else
+		{
+			Edge->Hold(Velocity, Balance ? Balance->Turn(Acceleration) : Acceleration, DeltaTime);
+		}
 	}
 }
 
@@ -88,7 +116,12 @@ FRotator UCatMovementComponent::ComputeOrientToMovementRotation(const FRotator& 
 	{
 		return Leap->GetDirection().Rotation();
 	}
-	return Edge && Edge->IsHesitating() ? (Leap && Leap->HasTarget() ? Leap->GetDirection() : Edge->GetOut()).Rotation() : Super::ComputeOrientToMovementRotation(CurrentRotation, DeltaTime, DeltaRotation);
+	const bool bHesitating = Edge && Edge->IsHesitating();
+	if (Balance && Balance->IsBalancing() && !bHesitating)
+	{
+		return Balance->Face(CurrentRotation, Acceleration, DeltaTime);
+	}
+	return bHesitating ? (Leap && Leap->HasTarget() ? Leap->GetDirection() : Edge->GetOut()).Rotation() : Super::ComputeOrientToMovementRotation(CurrentRotation, DeltaTime, DeltaRotation);
 }
 
 void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -98,6 +131,10 @@ void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		Leap->Advance(DeltaTime);
 	}
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (Balance && !IsMovingOnGround())
+	{
+		Balance->Leave();
+	}
 	if (Edge && Leap)
 	{
 		if (!IsMovingOnGround() || Leap->IsGathering())

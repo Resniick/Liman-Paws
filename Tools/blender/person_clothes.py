@@ -152,6 +152,7 @@ def hem(made, which=None, deep=1.0, thick=0.34):
     along = p[e[:, 1]] - p[e[:, 0]]
     along /= np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
     third -= along * (third * along).sum(1, keepdims=True)
+    tall = np.maximum(np.linalg.norm(third, axis=1), 1e-6)[:, None]
     third /= np.maximum(np.linalg.norm(third, axis=1, keepdims=True), 1e-6)
     into = np.zeros_like(p)                                             # from the edge towards the rest of the cloth
     np.add.at(into, e[:, 0], third)
@@ -175,14 +176,10 @@ def hem(made, which=None, deep=1.0, thick=0.34):
         layer.uv.foreach_get("vector", uv)
         uv = uv.reshape(-1, 3, 2)
         ua, ub, uc = (uv[sides[:, 0], (sides[:, 1] + k) % 3] for k in range(3))
-        long = np.maximum(np.linalg.norm(ub - ua, axis=1, keepdims=True), 1e-9)
-        way = (ub - ua) / long
-        inward = uc - (ua + ub) / 2
-        inward -= way * (inward * way).sum(1, keepdims=True)
-        inward /= np.maximum(np.linalg.norm(inward, axis=1, keepdims=True), 1e-9)
-        inward *= long / np.maximum(np.linalg.norm(p[b] - p[a], axis=1, keepdims=True), 1e-6)   # for each cm
-        one, two = inward * thick, inward * (thick + deep)
-        layers.append((layer.name, np.concatenate((uv.reshape(-1, 2), np.stack((ub, ua, ua + one, ub + one), 1).reshape(-1, 2), np.stack((ub + one, ua + one, ua + two, ub + two), 1).reshape(-1, 2)))))
+        # Never beyond the triangle that is folded: next to it in the picture may be another garment.
+        one, two = np.minimum(thick / tall, 0.3), np.minimum((thick + deep) / tall, 0.9)
+        layers.append((layer.name, np.concatenate((uv.reshape(-1, 2), np.stack((ub, ua, ua + (uc - ua) * one, ub + (uc - ub) * one), 1).reshape(-1, 2),
+                                                   np.stack((ub + (uc - ub) * one, ua + (uc - ua) * one, ua + (uc - ua) * two, ub + (uc - ub) * two), 1).reshape(-1, 2)))))
     mesh.clear_geometry()
     mesh.from_pydata(new.tolist(), [], faces.tolist() + quads.tolist())
     for name, uv in layers:

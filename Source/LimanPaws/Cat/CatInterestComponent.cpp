@@ -57,6 +57,22 @@ float UCatInterestComponent::GapToLegs(const AActor& Who, const FVector& From, F
 	return float(FVector::Dist(Here, Nearest)) - Radius;
 }
 
+float UCatInterestComponent::GapTo(TConstArrayView<FCatBodyPart> Parts, const FVector& From, FVector& Out)
+{
+	float Smallest = TNumericLimits<float>::Max();
+	for (const FCatBodyPart& Part : Parts)
+	{
+		const FVector Away = From - FMath::ClosestPointOnSegment(From, Part.From, Part.To);
+		const float Gap = float(Away.Size()) - Part.Radius;
+		if (Gap < Smallest)
+		{
+			Smallest = Gap;
+			Out = Away.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		}
+	}
+	return Smallest;
+}
+
 void UCatInterestComponent::OnRegister()
 {
 	Super::OnRegister();

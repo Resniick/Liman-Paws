@@ -58,6 +58,8 @@ UCatControls* UCatControls::Create(UObject* Outer)
 	Controls->Jump = Button(TEXT("Jump"), EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom);
 	Controls->Sprint = Button(TEXT("Sprint"), EKeys::LeftShift, EKeys::Gamepad_RightTrigger);
 	Controls->Stalk = Button(TEXT("Stalk"), EKeys::LeftControl, EKeys::Gamepad_FaceButton_Right);
+	Controls->Hurry = Action(TEXT("Hurry"));
+	Mapping->MapKey(Controls->Hurry, EKeys::C);
 	Controls->Meow = Button(TEXT("Meow"), EKeys::E, EKeys::Gamepad_FaceButton_Left);
 	Controls->Purr = Button(TEXT("Purr"), EKeys::F, EKeys::Gamepad_FaceButton_Top);
 	Controls->Interact = Button(TEXT("Interact"), EKeys::T, EKeys::Gamepad_LeftShoulder);

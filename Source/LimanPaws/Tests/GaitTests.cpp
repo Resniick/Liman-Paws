@@ -58,7 +58,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGaitSlideTest, "LimanPaws.Cat.Gait.PawsDoNotSl
 bool FGaitSlideTest::RunTest(const FString& Parameters)
 {
 	struct FRun { float Speed, TurnRate; };
-	for (const FRun& Run : { FRun{ 30.f, 0.f }, FRun{ 60.f, 0.f }, FRun{ 100.f, 0.f }, FRun{ 100.f, 90.f }, FRun{ 200.f, 0.f }, FRun{ 240.f, 0.f }, FRun{ 340.f, 0.f }, FRun{ 420.f, 0.f } })
+	for (const FRun& Run : { FRun{ 30.f, 0.f }, FRun{ 60.f, 0.f }, FRun{ 100.f, 0.f }, FRun{ 100.f, 90.f }, FRun{ 165.f, 0.f }, FRun{ 200.f, 0.f }, FRun{ 240.f, 0.f }, FRun{ 340.f, 0.f }, FRun{ 420.f, 0.f } })
 	{
 		FTreadmill Mill;
 		Mill.Run(2.f, Run.Speed, [] {}, Run.TurnRate);

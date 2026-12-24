@@ -245,6 +245,7 @@ void FLimanMenu::Show(EMenuPage NewPage)
 
 	case EMenuPage::Controls:
 		AddKey(LOCTEXT("Move", "Walk"), LOCTEXT("MoveKeys", "W A S D / Left stick"));
+		AddKey(LOCTEXT("Hurry", "Walk faster or slower"), LOCTEXT("HurryKeys", "C / Push the stick further"));
 		AddKey(LOCTEXT("Look", "Look around"), LOCTEXT("LookKeys", "Mouse / Right stick"));
 		if (const UCatControls* Cat = Controls.Get())
 		{

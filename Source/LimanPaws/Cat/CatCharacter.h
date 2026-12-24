@@ -5,6 +5,7 @@
 #include "CatCharacter.generated.h"
 
 class UCameraComponent;
+class UCatBalanceComponent;
 class UCatBehaviorComponent;
 class UCatControls;
 class UCatEdgeComponent;
@@ -68,6 +69,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatEdgeComponent> Edge;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cat")
+	TObjectPtr<UCatBalanceComponent> Balance;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatPoseComponent> Pose;

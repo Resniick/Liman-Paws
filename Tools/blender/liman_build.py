@@ -80,6 +80,33 @@ class Build:
     def solid(self, low, high):
         self.hull([(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])])
 
+    def bar(self, a, b, radius):
+        """Something solid and thin from one place to another."""
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        along = (b - a) / np.linalg.norm(b - a)
+        side = np.cross(along, (0, 0, 1) if abs(along[2]) < 0.9 else (1, 0, 0)); side /= np.linalg.norm(side)
+        up = np.cross(side, along)
+        self.hull([end + (side * np.cos(t) + up * np.sin(t)) * radius for end in (a, b) for t in np.arange(8) * np.pi / 4 + np.pi / 8])
+
+    def drum(self, profile, at=(0, 0, 0), detail=10, squash=(1, 1)):
+        """Something solid turned on a lathe: from each (radius, height) to the next."""
+        t = np.arange(detail) * 2 * np.pi / detail
+        ring = lambda r, z: [(at[0] + r * np.cos(k) * squash[0], at[1] + r * np.sin(k) * squash[1], at[2] + z) for k in t]
+        for low, top in zip(profile, profile[1:]):
+            self.hull(ring(*low) + ring(*top))
+
+    def hoop(self, inner, outer, high, at=(0, 0, 0), detail=8):
+        """Something solid lying round an open middle, such as a coil of rope."""
+        t = np.arange(detail + 1) * 2 * np.pi / detail
+        for a, b in zip(t, t[1:]):
+            self.hull([(at[0] + r * np.cos(k), at[1] + r * np.sin(k), at[2] + z) for r in (inner, outer) for k in (a, b) for z in (0, high)])
+
+    def covering(self, points, thick=4.0):
+        """Something thin and solid, such as an awning, from rows of places on top of it."""
+        points = np.asarray(points, float)
+        for a, b in zip(points, points[1:]):
+            self.hull([(*q[:2], q[2] - low) for row in (a, b) for q in row for low in (0, thick)])
+
     # ---- Shapes
 
     def box(self, slot, color, size, at=(0, 0, 0), yaw=0.0, pitch=0.0, roll=0.0, edge=0.5, grain=None, solid=False, own=None, taper=(1, 1)):

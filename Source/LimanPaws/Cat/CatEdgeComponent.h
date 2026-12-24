@@ -59,11 +59,15 @@ private:
 	float FindEnd(const FVector& Along, float Furthest) const;
 	bool HasGround(const FVector& Place) const;
 
+	/** Whether a cat that runs off here as fast as it came would end up in the water, past whatever lies at the foot of the wall. */
+	bool FallsIntoWater(const FVector& From, const FVector& Along) const;
+
 	/** Whether a push means over the edge, rather than along it or away from it. */
 	bool IsOutward(const FVector& Push) const;
 
 	FVector Out = FVector::ZeroVector;
 	float Left = 0.f;   // cm until the cat stands at the edge
+	float Rush = 0.f;   // cm/s: how fast it came to this edge. Braking does not make the drop any safer.
 	float Nerve = 0.f;
 	bool bHesitating = false;
 };

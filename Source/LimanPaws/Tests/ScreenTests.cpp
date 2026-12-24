@@ -3,7 +3,11 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "AssetCompilingManager.h"
+#include "Cat/CatBalanceComponent.h"
+#include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatCharacter.h"
+#include "Cat/CatMovementComponent.h"
+#include "Cat/CatPoseComponent.h"
 #include "Core/GameEventSubsystem.h"
 #include "Core/LimanPlayerController.h"
 #include "Core/LimanSaveGame.h"
@@ -196,7 +200,7 @@ bool FCatCloseTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-/** The cat walking, prowling and sprinting with real keys, seen from the side it passes and from behind as the player does. */
+/** The cat walking, walking fast, prowling and sprinting with real keys, seen from the side it passes and from behind as the player does. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatMovesTest, "LimanScreen.CatMoves", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
 bool FCatMovesTest::RunTest(const FString& Parameters)
 {
@@ -248,7 +252,7 @@ bool FCatMovesTest::RunTest(const FString& Parameters)
 				Press(EKeys::W, false);
 				if (Also.IsValid()) { Press(Also, false); }
 			});
-			if (Also == EKeys::LeftControl) // Prowling stays on until the key is pressed again.
+			if (Also == EKeys::LeftControl || Also == EKeys::C) // These stay on until the key is pressed again.
 			{
 				Later(0.1f, [=] { Press(Also, true); });
 				Later(0.1f, [=] { Press(Also, false); });
@@ -256,6 +260,7 @@ bool FCatMovesTest::RunTest(const FString& Parameters)
 		}
 	};
 	Run(TEXT("Walk"), FKey(), 1.5f, 0.12f);
+	Run(TEXT("Brisk"), EKeys::C, 1.5f, 0.1f);
 	Run(TEXT("Prowl"), EKeys::LeftControl, 1.5f, 0.2f);
 	Run(TEXT("Sprint"), EKeys::LeftShift, 0.9f, 0.1f);
 	return true;
@@ -296,6 +301,127 @@ bool FRubScreenTest::RunTest(const FString& Parameters)
 		Player()->SetViewTarget(Player()->GetPawn());
 	});
 	Picture(0.3f, TEXT("Pet6.png"));
+	return true;
+}
+
+/** The cat on narrow things: how it stands there, and how it walks. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBalanceScreenTest, "LimanScreen.Balance", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FBalanceScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, []
+	{
+		SkipStory();
+		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
+	});
+	/** Places are relative to the piece. The cat is dropped from a little above, facing Yaw, and walks towards Way. */
+	struct FSpot { const TCHAR* Name; const TCHAR* Piece; FVector At; float Yaw; float Way; FVector Eye; float Rest = 0.f; };
+	static const FSpot Spots[] = {
+		{ TEXT("BenchBack"), TEXT("SM_Bench"), FVector(37.5f, -40.f, 95.f), 0.f, 90.f, FVector(-110.f, 60.f, 40.f) },
+		{ TEXT("BenchLoaf"), TEXT("SM_Bench"), FVector(37.5f, -40.f, 95.f), 0.f, 90.f, FVector(-110.f, 60.f, 40.f), 11.f },
+		{ TEXT("BenchSeat"), TEXT("SM_Bench"), FVector(-22.f, 40.f, 48.f), 180.f, 270.f, FVector(-110.f, 80.f, 35.f) },
+		{ TEXT("BoatRail"), TEXT("SM_Boat"), FVector(-30.f, 106.f, 73.f), 90.f, 0.f, FVector(90.f, 110.f, 40.f) },
+		{ TEXT("BoatThwart"), TEXT("SM_Boat"), FVector(60.f, 30.f, 66.f), 0.f, 270.f, FVector(110.f, 90.f, 60.f) },
+		{ TEXT("Bollard"), TEXT("SM_Bollard"), FVector(2.f, 3.f, 60.f), 40.f, 40.f, FVector(100.f, -90.f, 30.f) }
+	};
+	for (const FSpot& Spot : Spots)
+	{
+		Later(0.f, [this, &Spot]
+		{
+			for (TActorIterator<AStaticMeshActor> It(PlayedWorld()); It; ++It)
+			{
+				const UStaticMesh* Mesh = It->GetStaticMeshComponent()->GetStaticMesh();
+				if (Mesh && Mesh->GetName() == Spot.Piece)
+				{
+					const FTransform& There = It->GetActorTransform();
+					ACatCharacter* Cat = CastChecked<ACatCharacter>(Player()->GetPawn());
+					Cat->GetBehavior()->StopAction();
+					Cat->SetActorLocationAndRotation(There.TransformPosition(Spot.At + FVector(0.f, 0.f, 16.f)), FRotator(0.f, There.Rotator().Yaw + Spot.Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+					Player()->SetControlRotation(FRotator(0.f, There.Rotator().Yaw + Spot.Way, 0.f));
+					ACameraActor* Eye = CastChecked<ACameraActor>(Player()->GetViewTarget());
+					const FVector From = There.TransformPosition(Spot.At + Spot.Eye), At = There.TransformPosition(Spot.At + FVector(0.f, 0.f, 8.f));
+					Eye->SetActorLocationAndRotation(From, (At - From).Rotation());
+					Eye->GetCameraComponent()->SetFieldOfView(38.f);
+					return;
+				}
+			}
+			AddError(FString::Printf(TEXT("There is no %s in the harbor"), Spot.Piece));
+		});
+		Picture(0.25f, FString::Printf(TEXT("%s1.png"), Spot.Name), false);
+		Picture(1.2f + Spot.Rest, FString::Printf(TEXT("%s2.png"), Spot.Name), false);
+		Later(0.f, [this, &Spot]
+		{
+			const ACatCharacter* Cat = CastChecked<ACatCharacter>(Player()->GetPawn());
+			const UCatPoseComponent* Pose = Cat->GetPose();
+			const float Feet = Cat->GetActorLocation().Z - Cat->GetSimpleCollisionHalfHeight();
+			AddInfo(FString::Printf(TEXT("%s: feet at %.1f, body at %.1f, back %.1f above, turned %s, falling %d, action %d, balancing %d, width %.1f"), Spot.Name, Feet, Pose->GetComponentLocation().Z,
+				Pose->GetBackSpot(0.5f).Z - Feet, *Pose->GetComponentRotation().ToCompactString(), Cat->GetCatMovement()->IsFalling(), int32(Cat->GetBehavior()->GetCurrentAction()), Cat->FindComponentByClass<UCatBalanceComponent>()->IsBalancing(), Cat->FindComponentByClass<UCatBalanceComponent>()->GetWidth()));
+			for (int32 Paw = 0; Paw < 4; ++Paw)
+			{
+				// Drawn, planned, and what there is to see under the drawn one.
+				static const int32 Bones[4] = { CatBone::fingers_l, CatBone::fingers_r, CatBone::toes_l, CatBone::toes_r };
+				const FVector Drawn = Pose->GetComponentTransform().TransformPosition(Pose->GetPose().Bones[Bones[Paw]].GetLocation());
+				const FVector Planned = Pose->GetSteps().Paws[Paw].Place;
+				FHitResult Hit;
+				const FCollisionQueryParams Query(NAME_None, true, Cat);
+				const bool bGround = PlayedWorld()->LineTraceSingleByObjectType(Hit, Drawn + FVector(0.f, 0.f, 5.f), Drawn - FVector(0.f, 0.f, 8.f), FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+				AddInfo(FString::Printf(TEXT("paw %d drawn %s planned %s, %.1f above the ground, down %d"), Paw, *(Drawn - Cat->GetActorLocation()).ToCompactString(), *(Planned - Cat->GetActorLocation()).ToCompactString(), bGround ? Drawn.Z - Hit.ImpactPoint.Z : -99.f, Pose->GetSteps().Paws[Paw].bDown));
+				TestTrue(FString::Printf(TEXT("%s: something is right under paw %d"), Spot.Name, Paw), bGround && FMath::Abs(Drawn.Z - Hit.ImpactPoint.Z) < 3.f);
+			}
+		});
+		Later(0.f, [] { Press(EKeys::W, true); });
+		Picture(0.35f, FString::Printf(TEXT("%s3.png"), Spot.Name), false);
+		Picture(0.2f, FString::Printf(TEXT("%s4.png"), Spot.Name), false);
+		Later(0.f, [] { Press(EKeys::W, false); });
+	}
+	return true;
+}
+
+/** The cat rubbing against everyone, and their clothes giving way to it. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClothesScreenTest, "LimanScreen.Clothes", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FClothesScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, []
+	{
+		SkipStory();
+		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
+	});
+	for (const TCHAR* Name : { TEXT("Ayse"), TEXT("Zeynep"), TEXT("Deniz"), TEXT("Kemal"), TEXT("Osman"), TEXT("Elif") })
+	{
+		Later(0.f, [Name] { Visit(Name, 75.f); });
+		Later(0.3f, [] { Press(EKeys::E, true); });
+		Later(0.1f, []
+		{
+			Press(EKeys::E, false);
+			Press(EKeys::F, true);
+		});
+		for (int32 Shot = 1; Shot <= 8; ++Shot) // Three standing, and the others petting the cat, from more and more in front of it.
+		{
+			Later(Shot == 1 ? 1.f : Shot == 4 ? 1.6f : 0.6f, [Name, Shot]
+			{
+				for (TActorIterator<AHumanCharacter> It(PlayedWorld()); It; ++It)
+				{
+					if (It->GetMoodTrust()->PersonId == Name)
+					{
+						// From the side where the cat is.
+						const FVector Feet = It->GetActorLocation() - FVector(0.f, 0.f, 90.f), Cat = Player()->GetPawn()->GetActorLocation();
+						const FVector Away = (Cat - Feet).GetSafeNormal2D().RotateAngleAxis(Shot < 4 ? 35.f : 35.f * (Shot - 6), FVector::UpVector);
+						const FVector From = Feet + Away * 170.f + FVector(0.f, 0.f, 62.f);
+						ACameraActor* Eye = CastChecked<ACameraActor>(Player()->GetViewTarget());
+						Eye->SetActorLocationAndRotation(From, (FMath::Lerp(Feet, Cat, 0.6f) + FVector(0.f, 0.f, 16.f) - From).Rotation());
+						Eye->GetCameraComponent()->SetFieldOfView(36.f);
+					}
+				}
+			});
+			Picture(0.2f, FString::Printf(TEXT("Clothes%s%d.png"), Name, Shot), false); // A moment for the picture to settle.
+		}
+		Later(0.f, [] { Press(EKeys::F, false); });
+	}
 	return true;
 }
 

@@ -275,6 +275,26 @@ bool FHarborTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("%s walks where the cat can follow"), *Person->DisplayName.ToString()),
 				Walk.Reaches(Person->GetActorLocation() + Point - FVector(0.f, 0.f, 90.f), 60.f, 60.f));
 		}
+		// Nothing lies on their way that they would step onto, above the cat.
+		for (int32 Index = 0; Index < Person->StrollPoints.Num(); ++Index)
+		{
+			const FVector From = Person->StrollPoints[Index], To = Person->StrollPoints[(Index + 1) % Person->StrollPoints.Num()];
+			const FVector Aside = (To - From).GetSafeNormal2D().RotateAngleAxis(90.f, FVector::UpVector);
+			float Highest = 0.f;
+			for (float Along = 0.f; Along <= 1.f; Along += 0.02f)
+			{
+				for (const float Off : { -30.f, -15.f, 0.f, 15.f, 30.f })
+				{
+					FHitResult Hit;
+					const FVector Foot = Person->GetActorLocation() - FVector(0.f, 0.f, 90.f) + FMath::Lerp(From, To, Along) + Aside * Off;
+					if (Game.Instance->GetWorld()->LineTraceSingleByObjectType(Hit, Foot + FVector(0.f, 0.f, 80.f), Foot - FVector(0.f, 0.f, 60.f), FCollisionObjectQueryParams(ECC_WorldStatic)))
+					{
+						Highest = FMath::Max(Highest, float(Hit.ImpactPoint.Z - Foot.Z));
+					}
+				}
+			}
+			TestTrue(FString::Printf(TEXT("Nothing lies in the way of %s (%.0f cm high)"), *Person->DisplayName.ToString(), Highest), Highest < 6.f);
+		}
 	}
 	for (const ATrinketPickup* Trinket : Trinkets)
 	{

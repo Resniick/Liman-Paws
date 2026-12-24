@@ -7,6 +7,7 @@
 #include "Components/SceneComponent.h"
 #include "CatPoseComponent.generated.h"
 
+class UCatBalanceComponent;
 class UCatBehaviorComponent;
 class UCatEdgeComponent;
 class UCatLeapComponent;
@@ -64,11 +65,18 @@ public:
 
 	const FCatPose& GetPose() const { return Shown; }
 
+	/** Where the paws are, or are going. */
+	const FCatSteps& GetSteps() const { return Steps; }
+
 	/** Half the width of the body, fur pressed flat, in cm. */
 	static constexpr float Flank = 6.f;
 
 	/** A place on top of the back, in the world: 0 is at the neck, 1 at the root of the tail. */
 	FVector GetBackSpot(float Along) const;
+
+	/** The room it takes up: balls along the body and the tail, in the world, each with its radius in cm. */
+	static constexpr int32 Balls = 8;
+	TStaticArray<FVector4, Balls> GetBalls() const;
 
 	UPosedMeshComponent* GetBody() const { return Body; }
 
@@ -85,11 +93,14 @@ private:
 	/** Swings the tail, and raises it for people close by. */
 	void MoveTail(float DeltaTime);
 
+	/** Its cheek goes against legs, but its head not into them. */
+	void KeepHeadOut(float DeltaTime);
+
 	/** Tilts with the ground, and evens out the jolt of a stair. */
 	void FollowGround(float DeltaTime);
 
-	/** How high the ground is under a paw. */
-	float GroundUnder(const FVector& Place) const;
+	/** How high the ground is under a paw, if there is any. */
+	TOptional<float> GroundUnder(const FVector& Place) const;
 
 	UPROPERTY()
 	TObjectPtr<UPosedMeshComponent> Body;
@@ -109,13 +120,17 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCatEdgeComponent> Edge;
 
+	UPROPERTY()
+	TObjectPtr<UCatBalanceComponent> Balance;
+
 	TWeakObjectPtr<const AActor> LookingAt;
 	FCatPose Shown;
 	FCatPoseInput Input;
 	FCatSteps Steps;
 	FCatTail Tail;
 	float SinceMet = 0.f; // seconds since it looked for someone to greet
-	bool bGreeting = false;
+	float HeadSpeed = 0.f; // degrees a second to the right, out of the way of a leg
+	TWeakObjectPtr<AActor> Near; // someone close enough to greet, and to keep tail and paws out of
 	FVector Feet = FVector::ZeroVector; // relative to the owner
 	float LastYaw = 0.f;
 	float LastHeight = 0.f;

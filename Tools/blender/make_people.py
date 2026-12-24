@@ -1,8 +1,9 @@
 """Makes the people of the harbor: skinned bodies with faces, hands and draped clothes, their textures, and their hair.
 Output goes to Saved/Blender/People.
 
-Run with: Tools/run-blender.ps1 -Script Tools/blender/make_people.py [names] [dress] [look] [draft]
+Run with: Tools/run-blender.ps1 -Script Tools/blender/make_people.py [names] [dress] [look] [draft] [unpainted]
 Without names it makes all six. Clothes are draped once and kept; "dress" drapes them again. "look" takes pictures.
+"unpainted" keeps the textures there are, which is much faster when only the meshes change.
 Several people can be made at the same time, each in a Blender of its own.
 """
 import os
@@ -10,9 +11,10 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh
 import bpy
 import numpy as np
-from mathutils import kdtree
+from mathutils import bvhtree, kdtree
 
 import liman_paint as paint
 import liman_rig as rig
@@ -43,6 +45,8 @@ PIECES = {"head": (18000, 1.0), "hand": (4600, 0.72), "top": (9000, 0.85), "legs
           "buttons": (900, 1.0), "shoes": (3200, 1.5), "socks": (700, 0.9), "hair": (6000, 0.8)}
 WOVEN = {"legs": 0.5, "skirt": 0.5, "scarf": 0.5, "vest": 0.5, "apron": 0.5, "strap": 0.5, "collar": 0.5, "cap": 0.5, "top": 0.5, "socks": 1.0}
 KNITTED = ("Kemal", "Elif")
+# What is worn over what, from the outside in. Pressed clothes stay in this order. Whatever is not here never gives way.
+OVER = {"apron": 0, "strap": 0, "vest": 1, "scarf": 1, "top": 2, "collar": 2, "roll": 2, "buttons": 2, "legs": 3, "skirt": 3, "socks": 4, "shoes": 4}
 SEWN = ("top", "legs", "skirt", "scarf", "vest", "apron")
 NECKS = {"Ayse": 6.6, "Kemal": 6.7, "Elif": 8.0, "Osman": 6.6, "Zeynep": 6.0, "Deniz": 8.0}  # how wide the hole for the neck is
 
@@ -321,7 +325,81 @@ def clothes(name, look, body, head):
                 low = (step(108, 99, part.points[:, 2]) * (1 - wear.on_arm(part.known["before"])))[:, None]
                 part.weights = part.weights * (1 - low) + from_below(part, [p for p in parts if p.kind in ("legs", "skirt")][-1]) * low
         parts.append(part)
+    for part in parts:
+        part.known["tucked"] = tucked(part, parts)
+    for part in parts:
+        part.known["covered"] = covered(part, parts)
     return parts
+
+
+def tucked(part, parts, room=0.9):
+    """Where the points of a piece go to stay inside the trousers: boots are wider than some legs. `room` is in cm."""
+    p = part.points.astype(np.float64)
+    legs = [other for other in parts if other.kind == "legs"]
+    if part.kind not in ("shoes", "socks") or not legs:
+        return p
+    mesh = legs[0].thing.data
+    mesh.calc_loop_triangles()
+    tree = bvhtree.BVHTree.FromPolygons(legs[0].points.tolist(), [tuple(t.vertices) for t in mesh.loop_triangles])
+    hem = legs[0].points[:, 2].min()
+    for i in np.flatnonzero(p[:, 2] > hem):
+        firm = min((p[i, 2] - hem) / 2, 1)                         # Below the hem a shoe is as wide as it likes.
+        for _ in range(3):
+            at, out, _, _ = tree.find_nearest(p[i].tolist())
+            away, out = p[i] - at, np.array(out)
+            deep = away @ out
+            if np.linalg.norm(away - deep * out) > 0.3:            # The nearest is the hem: this is in front of it, not under it.
+                break
+            p[i] -= out * max(deep + room, 0) * firm
+    return p
+
+
+def covered(part, parts):
+    """How many garments hang over each point of a piece: whole numbers, and running out near the edge of what covers it."""
+    count = np.zeros(len(part.points))
+    if part.kind not in ("vest", "top", "legs", "skirt", "socks", "shoes"):
+        return count
+    out = normals_of(part.thing.data)
+    for other in parts:
+        if other.kind in SEWN and OVER[other.kind] < OVER[part.kind]:
+            mesh = other.thing.data
+            mesh.calc_loop_triangles()
+            tree = bvhtree.BVHTree.FromPolygons(other.points.tolist(), [tuple(t.vertices) for t in mesh.loop_triangles])
+            hit = np.array([tree.ray_cast((p - 0.3 * n).tolist(), n.tolist(), 8)[0] is not None for p, n in zip(part.known["tucked"], out)], float)
+            near = 2 * smooth(part.thing.data, hit[:, None], 8)[:, 0]
+            # Trousers, and shirts at the hips, go on being thin a few cm below a hem: when someone crouches, that part swings up under it.
+            beyond = 1 if part.kind in ("legs", "skirt") else step(112, 100, part.points[:, 2]) if part.kind == "top" else 0
+            count += np.clip(near - 1 + beyond, 0, 1)
+    rim = np.unique(wear.open_edges(part.thing.data))
+    count[rim[count[rim] < 0.3]] = 0                               # These edges are folded, and a fold goes where its cloth goes.
+    return np.minimum(count, 2)
+
+
+def out_of_sight(part, room=6):
+    """Which points are so far in under other cloth that nobody ever sees them. `room` is in cm, for looking up under a hem."""
+    under = part.known["covered"] > 0.99
+    if part.kind not in ("top", "legs", "skirt") or under.all() or not under.any():
+        return np.zeros(len(under), bool)
+    p = part.known["tucked"]                                       # The pieces are one mesh by now, so ask what was noted.
+    # A few points on the rim of a waistband look past what covers them. Only those among others like them count.
+    around, _ = nearest(p[~under], p, 8)
+    seen = p[~under][(~under)[around].mean(1) > 0.5]
+    if not len(seen):
+        return under
+    index, _ = nearest(p, seen, 1)
+    return under & (np.linalg.norm(p - seen[np.asarray(index).reshape(len(p), -1)[:, 0]], axis=1) > room)
+
+
+def leave_out(mesh, hidden):
+    """Takes away the faces between hidden points. When someone crouches, what is over them crumples, and they would come through."""
+    made = bmesh.new()
+    made.from_mesh(mesh)
+    made.verts.ensure_lookup_table()
+    gone = [f for f in made.faces if all(hidden[v.index] for v in f.verts)]
+    bmesh.ops.delete(made, geom=gone, context="FACES")
+    made.to_mesh(mesh)
+    made.free()
+    return len(gone)
 
 
 def unwrap(part):
@@ -458,6 +536,32 @@ def paint_skin(name, look, made, whose, parts, fields):
 
 def paint_cloth(name, look, made, whose, parts):
     mesh = made.data
+    corners = np.empty(len(mesh.loops), np.int32)
+    mesh.loops.foreach_get("vertex_index", corners)
+    corners = corners.reshape(-1, 3)
+    if "unpainted" not in sys.argv:
+        paint_threads(name, look, mesh, whose, parts)
+
+    # A second set of coordinates runs with the threads, for the weave that the game lays over the cloth. One unit is 10 cm.
+    at, around = np.zeros((len(whose), 2)), np.ones(len(whose))
+    for i, part in enumerate(parts):
+        at[whose == i], around[whose == i], _, _ = fabric(part.kind, part.known["before"])
+    flat = at[corners]
+    turn = np.round((flat[:, :, 0] - flat[:, :1, 0]) / around[corners[:, 0]][:, None])
+    flat[:, :, 0] -= turn * around[corners[:, 0]][:, None]
+    layer = mesh.uv_layers.new(name="Threads")
+    layer.uv.foreach_set("vector", (flat / 10).astype(np.float32).ravel())
+
+    # A third set says which layer this is, from the outside in, and whether it gives way: 0 if not, otherwise 1 and how many cover it.
+    worn = sorted({OVER[part.kind] for part in parts if part.kind in OVER})
+    order = np.concatenate([np.stack((np.full(len(part.known["covered"]), worn.index(OVER[part.kind])), 1 + part.known["covered"]), 1) if part.kind in OVER
+                            else np.zeros((len(part.known["covered"]), 2)) for part in parts]).astype(np.float32)
+    layer = mesh.uv_layers.new(name="Order")
+    layer.uv.foreach_set("vector", order[corners].ravel())
+    mesh.uv_layers.active_index = 0
+
+
+def paint_threads(name, look, mesh, whose, parts):
     t = paint.Texels(mesh, TEXTURE)
     known = {k: np.concatenate([part.known[k] for part in parts]) for k in ("before", "facing", "fold")}
     before, facing, fold = (t.point_values(known[k]) for k in ("before", "facing", "fold"))
@@ -476,18 +580,6 @@ def paint_cloth(name, look, made, whose, parts):
         woven[mine] = 1.0 if part.kind == "top" and name in KNITTED else WOVEN.get(part.kind, 0.0)
     bumps = Bumps(mesh, t)
     painted(name, "Cloth", t, c, rough, bumps.map(n, height, 0.03), woven, np.clip(1 - 0.5 * np.clip(fold, 0, 1), 0, 1))
-
-    # A second set of coordinates runs with the threads, for the weave that the game lays over the cloth. One unit is 10 cm.
-    corners = t.corners
-    at, around = np.zeros((len(whose), 2)), np.ones(len(whose))
-    for i, part in enumerate(parts):
-        at[whose == i], around[whose == i], _, _ = fabric(part.kind, part.known["before"])
-    flat = at[corners]
-    turn = np.round((flat[:, :, 0] - flat[:, :1, 0]) / around[corners[:, 0]][:, None])
-    flat[:, :, 0] -= turn * around[corners[:, 0]][:, None]
-    layer = mesh.uv_layers.new(name="Threads")
-    layer.uv.foreach_set("vector", (flat / 10).astype(np.float32).ravel())
-    mesh.uv_layers.active_index = 0
     note(f"clothes painted, {bumps.dense:.0f} texels per cm")
 
 
@@ -507,6 +599,7 @@ def eyes(look):
         ball_.data.transform(__import__("mathutils").Matrix.Translation(shape.eye_place(s, look)))
         ball_.data.shade_smooth()
         ball_.data.uv_layers.new(name="Threads")
+        ball_.data.uv_layers.new(name="Order")
         ball_.data.uv_layers[0].name = "Painted"
         made.append((ball_, "eye" + side))
     return made
@@ -585,13 +678,19 @@ def make(name):
         np.concatenate((root, np.ones((len(lines), 1)), lines.reshape(len(lines), -1)), 1).astype(np.float32).tofile(file)
     note(f"{len(lines)} hairs of {lines.shape[1]} points")
     skin, whose, table = together("Skin", naked)
-    paint_skin(name, look, skin, whose, naked, fields)
+    if "unpainted" not in sys.argv:
+        paint_skin(name, look, skin, whose, naked, fields)
     skin.data.uv_layers.new(name="Threads")
+    skin.data.uv_layers.new(name="Order").uv.foreach_set("vector", np.zeros(2 * len(skin.data.loops), np.float32))
     give(skin, table, skeleton)
     cloth, whose, table = together("Cloth", dressed)
     paint_cloth(name, look, cloth, whose, dressed)
-    sewn = np.array([part.kind in SEWN for part in dressed])
-    give(cloth, table[wear.hem(cloth, sewn[whose])], skeleton)
+    wear.move_to(cloth.data, np.concatenate([part.known["tucked"] for part in dressed]))
+    # Nobody sees an edge under something else, and a fold there would come out through it.
+    sewn = np.concatenate([(part.known["covered"] < 0.3) & (part.kind in SEWN) for part in dressed])
+    whence = wear.hem(cloth, sewn)
+    give(cloth, table[whence], skeleton)
+    note(f"{leave_out(cloth.data, np.concatenate([out_of_sight(part) for part in dressed])[whence])} triangles left out under other cloth")
     balls = eyes(look)
     for ball_, bone in balls:
         rig.bind_whole(ball_, skeleton, bone)

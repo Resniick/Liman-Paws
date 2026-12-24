@@ -412,4 +412,35 @@ bool FEdgeOtherTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeBoulderTest, "LimanPaws.Cat.Edge.DoesNotRunPastABoulderIntoTheWater", LimanTestFlags)
+bool FEdgeBoulderTest::RunTest(const FString& Parameters)
+{
+	for (const float FramesPerSecond : { 60.f, 30.f, 15.f })
+	{
+		for (const bool bSprint : { false, true })
+		{
+			FQuay Quay;
+			Quay.SpawnBox(FVector(240.f, 0.f, -90.f), FVector(60.f, 300.f, 60.f)); // At the foot of the wall, its top 30 cm above the water.
+			Quay.Cat->GetCatMovement()->bWantsToSprint = bSprint;
+			const FString What = FString::Printf(TEXT("%s at %.0f frames a second: "), bSprint ? TEXT("Sprinting") : TEXT("Walking"), FramesPerSecond);
+			if (bSprint)
+			{
+				Quay.WalkToEdge(FVector::ForwardVector, FramesPerSecond);
+				TestTrue(What + TEXT("it would fly past the boulder, so it stops"), Quay.Cat->GetEdge()->IsHesitating() && Quay.IsAshore());
+				Quay.Walk(0.2f, FVector::ForwardVector, FramesPerSecond);
+				const FVector From = Quay.Cat->GetActorLocation();
+				Quay.Walk(0.4f, FVector::ForwardVector, FramesPerSecond);
+				TestTrue(What + TEXT("and stands still"), Quay.IsAshore() && FVector::Dist2D(From, Quay.Cat->GetActorLocation()) < 1.f);
+			}
+			else
+			{
+				Quay.Walk(3.f, FVector::ForwardVector, FramesPerSecond);
+				TestEqual(What + TEXT("it steps down onto the boulder"), FeetAbove(Quay), -60.f, 3.f);
+				TestTrue(What + TEXT("and stays on it"), Quay.Cat->GetCatMovement()->IsMovingOnGround());
+			}
+		}
+	}
+	return true;
+}
+
 #endif

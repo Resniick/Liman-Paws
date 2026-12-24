@@ -55,7 +55,7 @@ def stairs(steps=24, rise=12.5, run=35):
             b.box("Trim", paint("#c9bca3", b.dice.uniform(0.86, 1.05)), (long / 8 * np.hypot(1, rise / run) - 1, 50, 11), (a, s * 320, a * rise / run + 31), pitch=np.degrees(np.arctan2(rise, run)), edge=2.0, own=True)
         b.hull([(x, s * 320 + y, z) for y in (-25, 25) for x, z in ((0, 0), (long, 0), (long, high + 43), (0, 43))])
     for i in range(steps):
-        b.solid((run * i, -300, i * rise - (12 if i else 0)), (long, 300, (i + 1) * rise))
+        b.solid((run * i, -300, i * rise - (12 if i else 0)), (long + 6, 300, (i + 1) * rise))
     return b
 
 
@@ -76,7 +76,7 @@ def parapet():
 def pier():
     b = Build("SM_PierPiece")
     for i in range(16):
-        b.box("Wood", wood(b, GREY_WOOD, 0.82, 1.15), (23.2, 400 + (i * 5) % 3 * 7 + b.dice.uniform(-3, 3), 8), (-187.5 + i * 25, b.dice.uniform(-2, 2), -8.2 + b.dice.uniform(-0.35, 0.1)), yaw=b.dice.uniform(-0.35, 0.35), edge=0.9, grain="y")
+        b.box("Wood", wood(b, GREY_WOOD, 0.82, 1.15), (23.2, 402 + (i * 5) % 3 * 3 + b.dice.uniform(-1, 1), 8), (-187.5 + i * 25, b.dice.uniform(-2, 2), -8.2 + b.dice.uniform(-0.35, 0.1)), yaw=b.dice.uniform(-0.35, 0.35), edge=0.9, grain="y")
         for y in (-168, -162, 162, 168):
             b.lathe("Iron", "#5a4436", [(1.1, -0.2), (1.0, 0.35), (0, 0.5)], (-187.5 + i * 25 + b.dice.uniform(-6, 6), y, -0.2), detail=6)
     for s in (-1, 1):
@@ -98,11 +98,11 @@ def rocks():
     for i in range(9):
         r = b.dice.uniform(38, 92)
         x, y = b.dice.uniform(-90, 40), -260 + i * 65 + b.dice.uniform(-20, 20)
-        boulder(b, (x, y, b.dice.uniform(-30, 5) - (90 - r) * 0.3), (r * b.dice.uniform(0.9, 1.3), r, r * b.dice.uniform(0.6, 0.85)))
+        boulder(b, (x, y, b.dice.uniform(-30, 5) - (90 - r) * 0.3), (r * b.dice.uniform(0.9, 1.3), r, r * b.dice.uniform(0.6, 0.85)), solid=True)
     return b
 
 
-def boulder(b, at, size, slot="Rock", detail=22, color=WHITE):
+def boulder(b, at, size, slot="Rock", detail=22, color=WHITE, solid=False):
     v, u = np.meshgrid(np.linspace(0, np.pi, detail // 2 + 1), np.linspace(0, 2 * np.pi, detail + 1), indexing="ij")
     d = np.stack((np.sin(v) * np.cos(u), np.sin(v) * np.sin(u), np.cos(v)), -1)
     r = np.ones(u.shape)
@@ -116,6 +116,8 @@ def boulder(b, at, size, slot="Rock", detail=22, color=WHITE):
     i, k = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing="ij")
     faces = np.stack((i * cols + k, i * cols + k + 1, (i + 1) * cols + k + 1, (i + 1) * cols + k), -1).reshape(-1, 4)
     wide = max(size) * 3 / 100
+    if solid:
+        b.hull(np.concatenate((p[1:-1, :-1].reshape(-1, 3), p[[0, -1], 0])) + np.asarray(at))
     b.add(slot, color, p.reshape(-1, 3), unit(n).reshape(-1, 3), (np.stack((u / 6.28 * wide * 2, v / 3.14 * wide), -1) + b.dice.uniform(0, 4, 2)).reshape(-1, 2), faces, at)
 
 
@@ -146,7 +148,12 @@ def bench():
         b.tube("Iron", DARK, [(-20, y, 43), (-24, y, 58), (-18, y, 65), (6, y, 65), (30, y, 62)], 1.8, 8)
         for x in (-22, 34):
             b.lathe("Iron", DARK, [(5, 0), (5, 1.4), (2.4, 3), (0, 3)], (x, y, 0), detail=10)
-    b.solid((-25, -95, 0), (26, 95, 47)); b.solid((26, -95, 0), (42, 95, 97))
+    for s in (-1, 1):                                             # A cat can walk below it.
+        y = s * 78
+        b.bar((-21.5, y, 0), (-22, y, 43), 3); b.bar((34, y, 0), (24, y, 43), 3)
+        b.bar((-22, y, 65), (30, y, 63), 2); b.bar((-20, y, 43), (-23, y, 65), 2)
+    b.solid((-23.5, -95, 43), (25, 95, 47))
+    b.hull([(x + dx, y, z) for x, z in ((28.5, 54.5), (37.5, 93.5)) for dx in (-1.8, 1.8) for y in (-95, 95)])
     return b
 
 
@@ -162,7 +169,7 @@ def lamp():
         b.tube("Iron", DARK, [(9.8 * c, 9.8 * s, 330), (16 * c, 16 * s, 368)], 0.9, 6)
     b.lathe("Iron", DARK, [(0, 328), (11, 328), (11, 331), (0, 331)], detail=6, sharp=10)
     b.lathe("Iron", DARK, [(18, 367), (19.5, 368), (18.5, 371), (8, 383), (5, 386), (5, 389), (2, 392), (2.6, 396), (0, 401)], detail=6, sharp=10)
-    b.solid((-15, -15, 0), (15, 15, 60)); b.solid((-6, -6, 60), (6, 6, 390))
+    b.drum([(17.4, 0), (17.4, 7.5)]); b.drum([(13.4, 7), (13, 27)]); b.drum([(12, 27), (7, 34)]); b.drum([(7.4, 33), (7, 55)]); b.drum([(5.4, 55), (4.4, 330)]); b.drum([(11, 328), (18.6, 370), (5, 386)])
     return b
 
 
@@ -194,8 +201,10 @@ def fish_crate(name="SM_FishCrate"):
             b.box("Paint", paint("#3f7f8f", b.dice.uniform(0.85, 1.1)), (70, 2, 10), (0, 22 * s, 1 + i * 11), edge=0.4)
             b.box("Paint", paint("#3f7f8f", b.dice.uniform(0.85, 1.1)), (2, 42, 10), (34 * s, 0, 1 + i * 11), edge=0.4)
     b.box("Wood", BARE, (68, 42, 2), (0, 0, 0))
-    heap(b, (0, 0, 2), (30, 18, 26))
-    b.solid((-35, -23, 0), (35, 23, 22))
+    heap(b, (0, 0, 2), (32, 20, 26))
+    b.solid((-35, -23, 0), (35, 23, 2))
+    for s in (-1, 1):
+        b.solid((-35, 22 * s - 1.2, 0), (35, 22 * s + 1.2, 22)); b.solid((34 * s - 1.2, -23, 0), (34 * s + 1.2, 23, 22))
     return b
 
 
@@ -207,6 +216,8 @@ def heap(b, at, size, floats=5):
     for k in (1.0, 0.86):
         p = np.stack((np.sin(v) * np.cos(u) * r * size[0] * k, np.sin(v) * np.sin(u) * r * size[1] * k, np.cos(v) ** 0.8 * size[2] * k * (1 + 0.12 * np.sin(4 * u + a[2]) * np.sin(v))), -1) + at
         b.sheet("Net", WHITE if k == 1 else (0.45, 0.45, 0.45, 1), p, 0)
+        for i in range(0, 24, 2) if k == 1 else ():               # solid lump by lump
+            b.hull(np.concatenate((p[:, i:i + 3].reshape(-1, 3), [at, np.asarray(at) + (0, 0, size[2])])))
     b.lathe("Net", (0.25, 0.25, 0.25, 1), [(size[0] * 0.8, 0), (size[0] * 0.62, size[2] * 0.5), (0, size[2] * 0.8)], at, detail=14, squash=(1, size[1] / size[0]))
     for i in range(floats):
         t = b.dice.uniform(0, 6.28); w = b.dice.uniform(0.5, 1.2)
@@ -218,7 +229,7 @@ def net_pile():
     heap(b, (0, 0, 0), (62, 48, 34), 12)
     t = np.linspace(0, 1, 40)
     b.tube("Cloth", "#c8b48a", np.stack((58 + 26 * np.cos(t * 25) * (1 - 0.3 * t), 40 + 26 * np.sin(t * 25) * (1 - 0.3 * t), 1.6 + 6 * t), 1), 1.5, 7)
-    b.hull([(x * 50, y * 38, z) for x in (-1, 1) for y in (-1, 1) for z in (0, 14)] + [(x * 26, y * 20, 28) for x in (-1, 1) for y in (-1, 1)])
+    b.hoop(16, 27, 6, (58, 40, 0))
     return b
 
 
@@ -246,12 +257,14 @@ def boat_stand():
         b.box("Wood", wood(b, GREY_WOOD), (22, 250, 24), (x, 0, 0), edge=1.2, grain="y")
         for s in (-1, 1):
             b.box("Wood", wood(b, GREY_WOOD), (11, 11, 84), (x, s * 114, 24), edge=0.8, grain="z")
-            b.tube("Wood", BARE, [(x, s * 121, 88), (x, s * 160, 1)], 4, 8)
-            b.box("Wood", wood(b), (18, 26, 10), (x, s * 52, 24), edge=0.8, grain="y")
+            b.solid((x - 5.5, s * 114 - 5.5, 24), (x + 5.5, s * 114 + 5.5, 108))
+            b.tube("Wood", BARE, [(x, s * 121, 88), (x, s * 160, 1)], 4, 8).bar((x, s * 121, 88), (x, s * 160, 1), 4)
+            b.box("Wood", wood(b), (18, 26, 10), (x, s * 52, 24), edge=0.8, grain="y", solid=True)
         b.hull([(x + dx, dy, z) for dx in (-11, 11) for dy in (-125, 125) for z in (0, 24)])
     for x, y, color, high in ((-40, 176, "#8c3226", 21), (-8, 192, "#f1ece0", 17), (30, 170, "#2f6d8c", 21)):
         b.lathe("Iron", "#8d9294", [(0, 0), (9.5, 0), (10, 1), (10, high), (10.6, high + 0.6), (9.4, high + 0.6), (9.2, high - 3)], (x, y, 0), detail=20)
         b.lathe("Enamel", color, [(9.3, high - 4), (0, high - 4)], (x, y, 0), detail=20)
+        b.drum([(10.4, 0), (10.4, high - 2)], (x, y, 0))
         b.lathe("Enamel", color, [(10.15, high * 0.45), (10.15, high * 0.8)], (x, y, 0), detail=20)     # the label
     b.box("Wood", BARE, (3, 24, 1.6), (-8, 189, 17.8), yaw=24, edge=0.4)                                  # a brush across the can
     b.box("Cloth", "#d9c9a0", (3.4, 7, 2.4), (-14.2, 203, 17.4), yaw=24, edge=0.5)
@@ -299,6 +312,7 @@ def boat():
             a = np.linspace(0, 2 * np.pi, 15)
             b.tube("Iron", "#26282a", np.stack((ring_at[0] + 15 * np.cos(a), 0 * a + ring_at[1], ring_at[2] + 15 * np.sin(a)), 1), 5, 8, close=False)
             b.tube("Cloth", "#c8b48a", [rail[i] + (0, 0, 2), ring_at + (0, 0, 15)], 1.1, 6)
+            b.hull([ring_at + (19.5 * np.cos(q), w, 19.5 * np.sin(q)) for q in np.arange(12) * np.pi / 6 for w in (-4.5, 4.5)])
     deck = 44
     inside = np.stack((x[2:-2], beam[2:-2] * 0.86), 1)
     for y in np.arange(-88, 89, 16):
@@ -306,10 +320,23 @@ def boat():
         if ok.sum() > 1:
             a, c = inside[ok][0, 0], inside[ok][-1, 0]
             b.box("Wood", wood(b, GREY_WOOD), (c - a, 15.2, 3), ((a + c) / 2, y, deck - 3), edge=0.5)
-    b.box("Paint", "#f1ece0", (60, 150, 4), (232, 0, 78), edge=1, taper=(1, 1))
+    # Below the boards, up to the sides, so that no gap is left at either end.
+    height = np.clip((deck - keel) / (sheer - keel), 0, 1) ** (1 / 1.7)
+    wide = beam * 0.955 * np.sin(height * np.pi / 2) ** 0.72
+    b.add("Wood", paint(GREY_WOOD, 0.7), [(x[i], s_ * wide[i], deck - 0.7) for i in range(33) for s_ in (-1, 1)], [(0, 0, 1)] * 66, [(x[i] / 100, s_ * wide[i] / 100) for i in range(33) for s_ in (-1, 1)], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(32)])
+    level = np.unique(np.concatenate((keel[0] + (sheer[0] - keel[0]) * up, (40, sheer[0] - 9))))
+    half = beam[0] * np.interp(level, keel[0] + (sheer[0] - keel[0]) * up, out)
+    for off, way in ((0, -1), (2.5, 1)):                          # The stern is cut off straight, and painted like the sides.
+        for (z0, z1), (y0, y1) in zip(zip(level, level[1:]), zip(half, half[1:])):
+            color = paint("#cfd9d2") if way > 0 else paint("#8c3226") if z1 <= 40 else DYED if z0 >= sheer[0] - 9 else paint("#f1ece0")
+            q = [(-y0, z0), (y0, z0), (y1, z1), (-y1, z1)]
+            b.add("Paint", color, [(x[0] + off, y, z) for y, z in q], [(way, 0, 0)] * 4, [(y / 100, z / 100) for y, z in q], [(0, 1, 2, 3)])
+    b.tube("Wood", BARE, [(x[0], -beam[0] * 0.985, sheer[0] + 1), (x[0], beam[0] * 0.985, sheer[0] + 1)], 4.2, 8)
+    b.solid((x[0] - 4, -beam[0], deck - 5), (x[0] + 4, beam[0], sheer[0] + 5))
+    b.box("Paint", "#f1ece0", (60, 150, 4), (232, 0, 78), edge=1, taper=(1, 1), solid=True)
     for i, px in enumerate((60, 150)):
         w = np.interp(px, x, beam) * 1.86
-        b.box("Wood", wood(b), (24, w, 4), (px, 0, 60), edge=0.8)
+        b.box("Wood", wood(b), (24, w, 4), (px, 0, 60), edge=0.8, solid=True)
     # Cabin
     cx = -120
     b.box("Paint", "#f1ece0", (118, 116, 58), (cx, 0, deck), edge=1.5, grain="x")
@@ -322,7 +349,7 @@ def boat():
         b.add("Glass", WHITE, [(cx + s_ * 55, -54, deck + 58), (cx + s_ * 55, 54, deck + 58), (cx + s_ * 55, 54, deck + 108), (cx + s_ * 55, -54, deck + 108)], [(s_, 0, 0)] * 4, [(0.8, 0), (1, 0), (1, 1), (0.8, 1)], [(0, 1, 2, 3)])
     b.box("Paint", DYED, (146, 138, 7), (cx + 4, 0, deck + 108), edge=2.5, grain="x")
     b.box("Paint", "#f1ece0", (150, 142, 3), (cx + 4, 0, deck + 106), edge=1.0, grain="x")
-    b.tube("Wood", BARE, [(cx + 40, 0, deck + 112), (cx + 40, 0, deck + 262)], 3.4, 8)
+    b.tube("Wood", BARE, [(cx + 40, 0, deck + 112), (cx + 40, 0, deck + 262)], 3.4, 8).bar((cx + 40, 0, deck + 112), (cx + 40, 0, deck + 262), 3.4)
     b.tube("Iron", "#8d9294", [(cx + 40, -34, deck + 214), (cx + 40, 34, deck + 214)], 1.2, 6)
     for a, c in (((318, 0, 112), (cx + 40, 0, deck + 256)), ((-300, 0, 84), (cx + 40, 0, deck + 256))):
         b.rope("Iron", "#6d7274", a, c, 5, 0.6)
@@ -331,16 +358,20 @@ def boat():
         b.sheet("Cloth", ("#c4483a", "#e0b04a", "#efe6d2")[i % 3], [[q + (-9, 0, -4), q + (9, 0, 5)], [q + (-1, 2, -21), q + (1, 2, -21)]], 0.4)
     a = np.linspace(0, 2 * np.pi, 21)
     b.tube("Enamel", "#e2622f", np.stack((cx + 24 * np.cos(a), 0 * a - 60.5, deck + 30 + 24 * np.sin(a)), 1), 5.5, 10, close=False)
+    b.hull([(cx + 29 * np.cos(q), w, deck + 30 + 29 * np.sin(q)) for q in np.arange(12) * np.pi / 6 for w in (-65, -57)])
     heap(b, (205, 0, deck), (62, 44, 34), 9)
-    b.box("Paint", "#3f7f8f", (62, 44, 20), (105, -36, deck), edge=0.8)
+    b.box("Paint", "#3f7f8f", (62, 44, 20), (105, -36, deck), edge=0.8, solid=True)
     coil(b, (20, 38, deck), 20)
-    b.tube("Wood", BARE, [(-40, 78, 72), (240, 40, 98)], 2.6, 8)
-    b.tube("Wood", BARE, [(-316, 0, 40), (-316, 0, 96)], 4, 8)
-    b.hull([(x[i], s_ * beam[i] * k, z) for i in range(0, 33, 2) for s_ in (-1, 1) for k, z in ((0.35, keel[i] + 2), (0.9, deck - 2), (0.98, deck))])
-    for i in range(1, 32, 5):                                     # the sides, to stand on
-        j = min(i + 5, 31)
+    b.tube("Wood", BARE, [(-40, 78, 72), (240, 40, 98)], 2.6, 8).bar((-40, 78, 72), (240, 40, 98), 2.6)
+    b.tube("Wood", BARE, [(-316, 0, 40), (-316, 0, 96)], 4, 8).bar((-316, 0, 40), (-316, 0, 96), 4)
+    b.hull([(x[i], s_ * w, z) for i in range(0, 33, 2) for s_ in (-1, 1) for w, z in ((0.35 * beam[i], keel[i] + 2), (wide[i], deck - 6), (wide[i], deck))])
+    side = np.stack((x, beam * 0.985), 1)
+    aside = unit(np.stack((-np.gradient(side[:, 1]), np.gradient(side[:, 0])), 1))
+    for i in range(32):                                           # the sides, with a rail on top that is wide enough for paws
         for s_ in (-1, 1):
-            b.hull([(x[k], s_ * beam[k] * w, z) for k in (i, j) for w in (0.90, 1.0) for z in (deck - 4, sheer[k] + 4)])
+            top = [(*(side[k] + aside[k] * w), sheer[k] + 5) for k in (i, i + 1) for w in (-4, 4)]
+            low = [(*((x[k], wide[k]) + aside[k] * w), deck - 5) for k in (i, i + 1) for w in (-1, 4)]
+            b.hull([(px, s_ * max(y, 0), z) for px, y, z in top + low])
     b.solid((cx - 60, -58, deck), (cx + 60, 58, deck + 108)); b.solid((cx - 68, -69, deck + 106), (cx + 77, 69, deck + 115))
     return b
 
@@ -349,13 +380,13 @@ def coil(b, at, radius, color="#c8b48a", thick=2.2):
     t = np.linspace(0, 1, 170)
     a, layer = t * 2 * np.pi * 9, np.floor(t * 3)
     r = radius - (t * 9 % 3) * thick * 1.9
+    b.hoop(radius - thick * 5.7, radius + thick, thick * 5.2, at)
     b.tube("Cloth", color, np.stack((at[0] + r * np.cos(a), at[1] + r * np.sin(a), at[2] + thick + layer * thick * 1.7), 1), thick, 7)
 
 
 def rope_coil():
     b = Build("SM_RopeCoil")
     coil(b, (0, 0, 0), 27)
-    b.solid((-24, -24, 0), (24, 24, 11))
     return b
 
 
@@ -402,20 +433,29 @@ def stall():
             tray.box("Wood", wood(b), (76, 1.6, 13), (0, 22 * s, 0), edge=0.4).box("Wood", wood(b), (1.6, 45, 13), (37.5 * s, 0, 0), edge=0.4)
         step = 2 * r * (1.0 if kind != "aubergine" else 1.0)
         long = r * 4.3 if kind == "aubergine" else step
+        lies = [[], []]
         for layer in range(2):
             for px in np.arange(-35 + long / 2 + layer * long / 2, 36 - long / 2, long):
                 for py in np.arange(-20 + r + layer * r, 21 - r, step):
-                    fruit(tray, kind, (px + b.dice.uniform(-0.5, 0.5), py + b.dice.uniform(-0.5, 0.5), 3 + r * (0.8 if kind == "tomato" else 0.95) + layer * r * 1.45), r)
+                    lies[layer].append(np.array((px + b.dice.uniform(-0.5, 0.5), py + b.dice.uniform(-0.5, 0.5), 3 + r * (0.8 if kind == "tomato" else 0.95) + layer * r * 1.45)))
+                    fruit(tray, kind, tuple(lies[layer][-1]), r)
         sign = Build("price")
         sign.box("Paint", "#23302b", (0.8, 15, 10), (0, 0, 12), edge=0.3).box("Wood", BARE, (0.8, 1, 13), (0.4, 0, 0), edge=0.1)
         tray.put(sign, (-30, 6, 10), pitch=12)
+        tray.solid((-38, -22.5, 0), (38, 22.5, 3))
+        for s in (-1, 1):
+            tray.solid((-38, 22 * s - 1, 0), (38, 22 * s + 1, 13)); tray.solid((37.5 * s - 1, -22.5, 0), (37.5 * s + 1, 22.5, 13))
+        ball = np.array([(np.sin(v) * np.cos(u), np.sin(v) * np.sin(u), np.cos(v)) for v in (0.05, 0.8, 1.6) for u in np.arange(6) * np.pi / 3]) * r
+        for layer in lies if r < 6 else [[q] for layer in lies for q in layer]:  # Small fruit lies close enough to walk on. Melons do not.
+            if layer:
+                tray.hull([q + p for q in layer for p in (ball if len(layer) == 1 else ball[::2])])
         b.put(tray, (-8, y, 93), pitch=slope)
     for i in range(3):                                            # more below
-        b.box("Wood", wood(b), (50, 60, 26), (6, -76 + i * 74, 29), edge=0.6)
+        b.box("Wood", wood(b), (50, 60, 26), (6, -76 + i * 74, 29), edge=0.6, solid=True)
     for y in (-60, 60):
         b.tube("Iron", DARK, [(20, y, 224), (20, y, 196)], 0.4, 5)
         b.lathe("Glow", "#ffdf9e", [(0, -6), (3.4, -4), (4.4, 0), (2, 5), (1.6, 8)], (20, y, 188), detail=12)
-        b.lathe("Iron", DARK, [(11, 4), (3, 10), (2, 13), (0, 13)], (20, y, 186), detail=16)
+        b.lathe("Iron", DARK, [(11, 4), (3, 10), (2, 13), (0, 13)], (20, y, 186), detail=16).drum([(11, 4), (3, 10)], (20, y, 186))
     # Hanging bunches: garlic, peppers, dried aubergines
     for i in range(7):
         y, c = -96 + i * 32, ("#a8241a", "#e6dfd0", "#4a2032")[i % 3]
@@ -428,8 +468,11 @@ def stall():
     b.put(cover, (66, 0, 238), yaw=180)
     for x, z in ((44, 232), (-44, 206)):
         b.box("Wood", wood(b), (6, 250, 6), (x, 0, z - 10))
-    b.solid((-48, -124, 0), (48, 124, 88)); b.solid((-46, -122, 88), (30, 122, 112))
-    b.hull([(66, y, 238) for y in (-131, 131)] + [(66, y, 232) for y in (-131, 131)] + [(-93, y, z) for y in (-131, 131) for z in (190, 196)] + [(0, y, 221) for y in (-131, 131)])
+    # The shelf below is open towards the seller: a good place to hide.
+    b.solid((-49, -125, 72), (49, 125, 84)); b.solid((-48, -120, 20), (48, 120, 29)); b.solid((-49, -118, 14), (-45.5, 118, 73))
+    for x in (-44, 44):
+        for y in (-118, 118):
+            b.solid((x - 4, y - 4, 0), (x + 4, y + 4, 232 if x > 0 else 206))
     return b
 
 
@@ -658,11 +701,13 @@ def cat_house():
         b.box("Paint", TRIM, (6.6, 47, 5), (-51, y, 54), edge=0.7)
         seat = Build("seat")
         seat.put(cushion(), scale=0.72, color="#c9583f" if s < 0 else "#e0b04a", solid=False)
+        seat.drum([(26, 0), (25, 5.6)])
         b.put(seat, (6, y, 13), yaw=15 * s)
         v, u = np.meshgrid(np.linspace(0, 1, 12), np.linspace(-1, 1, 9), indexing="ij")   # a blanket over it, hanging out of the door
         x = 14 - 74 * v
         z = np.interp(x, (-60, -55, -50, -30, 14), (6, 12.4, 14.4, 17.8, 19.2)) + 0.5 * np.sin(u * 8 + 6 * v)
         b.sheet("Wool", "#dccfb4" if s < 0 else "#7f9a8a", np.stack((x, y + u * (15 + 2 * np.sin(v * 6)), z), -1), 0.7)
+        b.covering(np.stack((x, y + u * 16, z), -1)[3:11:2, ::8], 3)
         for i in range(4):                                        # the gable
             skin((92 - i * 26, 2.6, 9.7), (0, 72 * s, 73 + i * 10))
         for k in (-1, 1):
@@ -672,7 +717,9 @@ def cat_house():
         b.solid((-52, y0, 9), (-48, y1, 73))
     b.solid((-52, -72, 53), (-48, 72, 73))
     b.solid((-80, -74, 9), (56, 74, 13))
-    b.hull([(x, y, z) for y in (-87, 87) for x, z in ((-76, 66), (76, 66), (0, 123), (-70, 62), (70, 62), (0, 112))])
+    for s in (-1, 1):
+        b.hull([(x * s, y, z) for y in (-87, 87) for x, z in ((79, 70), (0, 127.5), (77, 64), (0, 116))])
+    b.drum([(10.5, 0), (10.5, 4.5)], (-70, 0, 13))
     k = np.tan(np.radians(36))
     for s in (-1, 1):
         n = Build("tiles")
@@ -721,7 +768,7 @@ def fountain():
             side.box("Trim", TRIM, (5, wide - 24, 4), (150.5, 0, z), edge=0.8)
         side.solid((124, -wide / 2, 0), (155, wide / 2, 58))
         b.put(side, yaw=a)
-    b.lathe("Tiles", (0.6, 0.85, 0.9, 1), [(0, 12), (130, 12), (130, 50)], detail=8, sharp=10)
+    b.lathe("Tiles", (0.6, 0.85, 0.9, 1), [(0, 39.5), (130, 39.5), (130, 50)], detail=8, sharp=10)
     b.inside_out()
     b.lathe("Water", WHITE, [(130, 46), (100, 46), (70, 46), (45, 46), (20, 46)], detail=32)
     b.lathe("Trim", STONE, [(34, 10), (34, 20), (26, 26), (20, 40), (17, 70), (19, 92), (25, 98), (17, 103), (30, 112), (58, 122), (66, 130), (66.5, 134), (63, 135), (50, 127), (24, 122), (0, 121)], detail=32, sharp=40)
@@ -734,7 +781,8 @@ def fountain():
         r = 66 + 26 * t
         b.tube("Fall", WHITE, np.stack((r * np.cos(a), r * np.sin(a), 135 - 89 * t ** 2), 1), 1.0 + 0.5 * t, 7)
     a = np.linspace(0, 2 * np.pi, 9)[:-1] + np.pi / 8
-    b.hull([(130 * np.cos(t), 130 * np.sin(t), z) for t in a for z in (0, 46)]); b.hull([(65 * np.cos(t), 65 * np.sin(t), z) for t in a for z in (112, 135)]); b.hull([(20 * np.cos(t), 20 * np.sin(t), z) for t in a for z in (40, 115)])
+    b.hull([(136 * np.cos(t), 136 * np.sin(t), z) for t in a for z in (0, 40)])  # A cat that goes in gets wet paws, and no more than that.
+    b.drum([(20, 40), (17, 60), (17, 103), (30, 112), (58, 122), (67.5, 132), (67.5, 135)], detail=16); b.drum([(12, 134), (10, 158), (2, 177)])
     return b
 
 
@@ -751,6 +799,7 @@ def ice_cream_cart():
         v, u = np.meshgrid(np.linspace(0, np.pi / 2, 8), np.linspace(0, 2 * np.pi, 21), indexing="ij")
         r = 13 * (1 + 0.10 * np.sin(u * 3 + i) * np.sin(v) + 0.05 * np.sin(u * 8 + 4 * v))
         p = np.stack((np.sin(v) * np.cos(u) * r, y + np.sin(v) * np.sin(u) * r, 100 + np.cos(v) * r * 0.75), -1)
+        b.drum([(14, 0), (10, 6.5), (5, 9.5)], (0, y, 100))
         n = len(b.parts); b.sheet("Fruit", c, p, 0)
         slot, q, m, uv, col, f = b.parts[n]
         if m[0, 2] < 0 or m[len(m) // 2, 2] < 0:
@@ -771,7 +820,7 @@ def ice_cream_cart():
             b.tube("Paint", "#c9583f", [(-20, y, 28), (-20 + 23 * np.cos(t), y, 28 + 23 * np.sin(t))], 0.9, 6)
         b.lathe("Brass", GOLD, [(0, -5), (4, -5), (4, 5), (0, 5)], (-20, y, 28), roll=90, detail=14)
         b.box("Wood", BARE, (5, 5, 34), (32, 66 * s, 0), edge=0.8)
-    b.tube("Iron", "#8d9294", [(30, 0, 96), (30, 0, 292)], 2.0, 10)
+    b.tube("Iron", "#8d9294", [(30, 0, 96), (30, 0, 292)], 2.0, 10).bar((30, 0, 96), (30, 0, 292), 2)
     colors, n = ("#d9654f", "#efe3c8"), 8
     for i in range(n):                                            # umbrella
         a0, a1 = i * 2 * np.pi / n, (i + 1) * 2 * np.pi / n
@@ -779,7 +828,9 @@ def ice_cream_cart():
         a = a0 + (a1 - a0) * u
         sag = 1 - 0.07 * np.sin(u * np.pi) * r
         z = 290 - 46 * r ** 1.4 - 5 * np.sin(u * np.pi) * r
-        b.sheet("Cloth", colors[i % 2], np.stack((30 + 112 * r * sag * np.cos(a), 112 * r * sag * np.sin(a), z), -1), 0.4)
+        shade = np.stack((30 + 112 * r * sag * np.cos(a), 112 * r * sag * np.sin(a), z), -1)
+        b.sheet("Cloth", colors[i % 2], shade, 0.4)
+        b.covering(shade[::2, [0, 3, 6, 8]], 3)
         e = np.linspace(0, 1, 7)
         rim = np.stack((30 + 112 * (1 - 0.07 * np.sin(e * np.pi)) * np.cos(a0 + (a1 - a0) * e), 112 * (1 - 0.07 * np.sin(e * np.pi)) * np.sin(a0 + (a1 - a0) * e), 244 - 5 * np.sin(e * np.pi)), 1)
         b.sheet("Cloth", colors[(i + 1) % 2], np.stack((rim, rim - (0, 0, 14) - np.stack((0 * e, 0 * e, 3 * np.sin(e * np.pi)), 1))), 0.4)
@@ -811,6 +862,8 @@ def branch(b, a, direction, long, radius, depth, tips, slot="Bark", droop=0.0, c
         p.append(p[-1] + d * long / count)
     p = np.array(p)
     b.tube(slot, color, p, np.linspace(radius, radius * 0.62, len(p)), max(5, min(14, int(radius * 0.6) + 4)), close=False)
+    for q, w in zip(p, p[1:]) if radius > 12 else ():             # thick enough to climb on
+        b.bar(q, w, radius * 0.9)
     if depth == 0:
         tips += [(q, d) for q in p[2:]]
         return
@@ -831,6 +884,10 @@ def plane_tree():
     n *= np.sign((n[..., :2] * p[..., :2]).sum())
     i, k = np.meshgrid(np.arange(13), np.arange(28), indexing="ij")
     b.add("Bark", WHITE, p.reshape(-1, 3), n.reshape(-1, 3), np.stack((np.repeat(a[None], 14, 0) * 0.5, np.repeat(t[:, None], 29, 1) * 4), -1).reshape(-1, 2), np.stack((i * 29 + k, i * 29 + k + 1, (i + 1) * 29 + k + 1, (i + 1) * 29 + k), -1).reshape(-1, 4))
+    for i in range(2, 13, 2):                                     # the trunk, and the hollows between its roots
+        b.hull(p[i:i + 3, :-1].reshape(-1, 3))
+    for i in range(0, 28, 2):
+        b.hull(np.concatenate((p[:3, i:i + 3].reshape(-1, 3), [(0, 0, p[0, 0, 2]), (0, 0, p[2, 0, 2])])))
     tips = []
     for i in range(7):
         a = i * 2 * np.pi / 7 + b.dice.uniform(-0.2, 0.2)
@@ -860,6 +917,7 @@ def plane_tree():
         side.solid((98, -37, 0), (138, 37, 42))
         b.put(side, yaw=a)
     b.lathe("Sand", "#6b5640", [(108, 26), (60, 30), (30, 33)], detail=20)
+    b.drum([(108, 10), (108, 26), (60, 30), (30, 33)], detail=20)
     return b
 
 

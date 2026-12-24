@@ -1,7 +1,9 @@
 #include "Cat/CatPoseComponent.h"
 
+#include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatEdgeComponent.h"
+#include "Cat/CatInterestComponent.h"
 #include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -30,6 +32,7 @@ void UCatPoseComponent::BeginPlay()
 	Behavior = GetOwner()->FindComponentByClass<UCatBehaviorComponent>();
 	Leap = GetOwner()->FindComponentByClass<UCatLeapComponent>();
 	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
+	Balance = GetOwner()->FindComponentByClass<UCatBalanceComponent>();
 	if (Behavior)
 	{
 		Behavior->OnSwipe.AddDynamic(this, &UCatPoseComponent::HandleSwipe);
@@ -81,6 +84,29 @@ FVector UCatPoseComponent::GetBackSpot(float Along) const
 	return GetComponentTransform().TransformPosition(FMath::Lerp(Shoulders, Rump, Along) + FVector(0.f, 0.f, Skin));
 }
 
+/** Its body as balls. Beside is from the joint, as modelled: spines run close under the fur of the back. */
+struct FCatBall
+{
+	int32 Bone;
+	FVector Beside;
+	float Radius; // cm
+};
+static const FCatBall BodyBalls[UCatPoseComponent::Balls] = {
+	{ CatBone::head, FVector(3.f, 0.f, 1.f), 5.2f }, { CatBone::neck1, FVector(1.f, 0.f, -1.f), 5.4f }, { CatBone::chest, FVector(0.f, 0.f, -2.5f), 6.4f },
+	{ CatBone::spine2, FVector(0.f, 0.f, -2.5f), 6.4f }, { CatBone::pelvis, FVector(0.f, 0.f, -2.f), 6.2f },
+	{ CatBone::tail3, FVector::ZeroVector, 2.4f }, { CatBone::tail6, FVector::ZeroVector, 2.4f }, { CatBone::tail8, FVector::ZeroVector, 2.6f }
+};
+
+TStaticArray<FVector4, UCatPoseComponent::Balls> UCatPoseComponent::GetBalls() const
+{
+	TStaticArray<FVector4, Balls> Made;
+	for (int32 Index = 0; Index < Balls; ++Index)
+	{
+		Made[Index] = FVector4(GetComponentTransform().TransformPosition(Shown.Bones[BodyBalls[Index].Bone].TransformPosition(BodyBalls[Index].Beside)), BodyBalls[Index].Radius);
+	}
+	return Made;
+}
+
 void UCatPoseComponent::TurnHead(float DeltaTime)
 {
 	FRotator Wanted = FRotator::ZeroRotator;
@@ -117,11 +143,126 @@ void UCatPoseComponent::MoveTail(float DeltaTime)
 	if (Behavior && SinceMet > 0.4f)
 	{
 		SinceMet = 0.f;
-		bGreeting = Behavior->FindPurrTarget() != nullptr;
+		Near = Behavior->FindPurrTarget();
 	}
-	Tail.Advance(DeltaTime, Input.TurnRate, bGreeting);
+	Tail.Advance(DeltaTime, Input.TurnRate, Near.IsValid());
+
+	// The outer half of it goes round people, wherever they lean or put an arm.
+	float Gap = TNumericLimits<float>::Max();
+	FVector Out = FVector::ZeroVector;
+	float Free = 0.f;
+	if (const UCatInterestComponent* Someone = Near.IsValid() ? Near->FindComponentByClass<UCatInterestComponent>() : nullptr)
+	{
+		for (int32 Bone = CatBone::tail4; Bone <= CatBone::tail8; ++Bone)
+		{
+			const FTransform& At = Shown.Bones[Bone];
+			const FVector End = At.TransformPosition(CatPose::Rest(Bone).End - CatPose::Rest(Bone).Joint);
+			FVector Way;
+			const float Here = UCatInterestComponent::GapTo(Someone->Body, GetComponentTransform().TransformPosition(End), Way);
+			if (Here < Gap)
+			{
+				Gap = Here;
+				Out = Way;
+			}
+		}
+		Out = GetComponentTransform().InverseTransformVectorNoScale(Out);
+		Free = FMath::Sign(-float(GetComponentTransform().InverseTransformPosition(Near->GetActorLocation()).Y));
+	}
+	Tail.Avoid(DeltaTime, Gap, Out, Free);
 	Input.TailRaise = Tail.Raise;
 	Input.TailSwing = Tail.Swing;
+	Input.TailAside = Tail.Aside;
+	Input.TailLower = Tail.Lower;
+}
+
+void UCatPoseComponent::KeepHeadOut(float DeltaTime)
+{
+	constexpr float Pressed = 1.f;     // cm that a cheek goes into the clothes
+	constexpr float Back = 4.f;        // 1/s: how eagerly it comes back
+	constexpr float Foresight = 0.3f;  // seconds: it sees the next leg coming
+	constexpr float Fastest = 320.f;   // degrees a second
+	constexpr int32 Moments = 6;
+	constexpr int32 Choices = 9;
+	constexpr float Between = 8.f;     // degrees from one choice to the next
+
+	const UCatInterestComponent* Someone = Near.IsValid() ? Near->FindComponentByClass<UCatInterestComponent>() : nullptr;
+	if (!Someone || Someone->Body.IsEmpty())
+	{
+		Input.HeadAside = FMath::FInterpTo(Input.HeadAside, 0.f, DeltaTime, Back);
+		Input.HeadLower = FMath::FInterpTo(Input.HeadLower, 0.f, DeltaTime, Back);
+		return;
+	}
+	// Where head and nose would be, turned further and further away from the person.
+	const FTransform& Ground = GetComponentTransform();
+	const float Side = Ground.InverseTransformPosition(Near->GetActorLocation()).Y > 0.f ? -1.f : 1.f;
+	const FCatBoneRest& Rest = CatPose::Rest(CatBone::head);
+	FVector Skull[Choices], Nose[Choices];
+	FCatPoseInput Try = Input;
+	for (int32 Choice = 0; Choice < Choices; ++Choice)
+	{
+		Try.HeadAside = Side * Choice * Between;
+		const FTransform Head = CatPose::Compute(Try).Bones[CatBone::head];
+		Skull[Choice] = Ground.TransformPosition(Head.TransformPosition(BodyBalls[0].Beside));
+		Nose[Choice] = Ground.TransformPosition(Head.TransformPosition(Rest.End - Rest.Joint));
+	}
+	// How far it has to turn by when, to pass the legs with its cheek just against them.
+	const float Now = Side * Input.HeadAside, Step = Foresight / Moments;
+	const FVector Here = GetComponentLocation(), Going = Movement->Velocity * FVector(1.f, 1.f, 0.f);
+	FVector There = Here, First;
+	UCatInterestComponent::GapToLegs(*Near, Here, First);
+	const FVector Along = FVector::UpVector * FMath::Sign(FVector::CrossProduct(First, Going).Z);
+	float Speed = -Fastest, Most = 0.f, Under = 0.f;
+	for (int32 Moment = 0; Moment <= Moments; ++Moment)
+	{
+		FQuat Turned = FQuat::Identity;
+		if (Moment > 0 && Input.Purr > 0.5f) // It follows the legs round.
+		{
+			FVector Out;
+			UCatInterestComponent::GapToLegs(*Near, There, Out);
+			There += FVector::CrossProduct(Along, Out) * Going.Size() * Step;
+			UCatInterestComponent::GapToLegs(*Near, There, Out);
+			Turned = FQuat::FindBetweenNormals(First, Out);
+		}
+		else if (Moment > 0)
+		{
+			There += Going * Step;
+		}
+		const auto Room = [&](int32 Choice)
+		{
+			float Least = TNumericLimits<float>::Max();
+			for (const FVector4& Part : { FVector4(Skull[Choice], BodyBalls[0].Radius), FVector4(Nose[Choice], 0.f) })
+			{
+				FVector Out;
+				const float Apart = UCatInterestComponent::GapTo(Someone->Body, There + Turned.RotateVector(FVector(Part) - Here), Out) - float(Part.W) + Pressed;
+				if (Out.Z > -0.6f)
+				{
+					Least = FMath::Min(Least, Apart);
+				}
+				else if (Moment <= Moments / 2)
+				{
+					Under = FMath::Max(Under, -Apart); // An arm above it: turning does not help.
+				}
+			}
+			return Least;
+		};
+		float Needed = 0.f, Before = Room(0), Best = Before;
+		for (int32 Choice = 1; Choice < Choices && Before < 0.f; ++Choice)
+		{
+			const float After = Room(Choice);
+			if (After >= 0.f || After > Best)
+			{
+				Best = After;
+				Needed = Between * (After >= 0.f ? Choice - After / FMath::Max(After - Before, 0.01f) : float(Choice));
+			}
+			Before = After;
+		}
+		Most = FMath::Max(Most, Needed);
+		Speed = FMath::Max(Speed, (Needed - Now) / FMath::Max(Step * Moment, DeltaTime));
+	}
+	Speed = Now < Most ? FMath::Max(Speed, 0.f) : FMath::Max(Speed, (Most - Now) * Back);
+	HeadSpeed = FMath::FInterpTo(HeadSpeed, Side * FMath::Min(Speed, Fastest), DeltaTime, 22.f); // No jerks.
+	Input.HeadAside += HeadSpeed * DeltaTime;
+	Input.HeadLower = Under > 0.f ? FMath::Min(Input.HeadLower + FMath::Min(Under * 60.f, 200.f) * DeltaTime, 34.f) : FMath::FInterpTo(Input.HeadLower, 0.f, DeltaTime, 1.5f);
 }
 
 void UCatPoseComponent::FollowGround(float DeltaTime)
@@ -139,16 +280,43 @@ void UCatPoseComponent::FollowGround(float DeltaTime)
 	SetRelativeLocationAndRotation(Feet + FVector(0.f, 0.f, LastHeight - Height - Gap), FRotator(FMath::FInterpTo(GetRelativeRotation().Pitch, Slope, DeltaTime, 10.f), 0.f, 0.f));
 }
 
-float UCatPoseComponent::GroundUnder(const FVector& Place) const
+TOptional<float> UCatPoseComponent::GroundUnder(const FVector& Place) const
 {
+	const bool bNarrow = Balance && Balance->IsBalancing();
+	const float Reach = bNarrow ? 6.f : 13.f; // cm above and below the cat
+	const float Steepest = bNarrow ? 0.55f : 0.f; // On top of a beam, not against the side of it.
+	constexpr float Different = 4.f; // cm
 	const FTransform& Here = GetComponentTransform();
 	FVector Flat = Here.InverseTransformPosition(Place);
 	Flat.Z = 0.f;
 	const FVector Expected = Here.TransformPosition(Flat);
-	FHitResult Hit;
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(CatPaw), false, GetOwner());
-	const bool bFound = GetWorld()->LineTraceSingleByObjectType(Hit, Expected + FVector(0.f, 0.f, 13.f), Expected - FVector(0.f, 0.f, 13.f), FCollisionObjectQueryParams(ECC_WorldStatic), Query);
-	return bFound && !Hit.bStartPenetrating ? Hit.ImpactPoint.Z : Expected.Z;
+	// What one sees, and what the cat bumps into. The first is finer, but it may have a leaf or a string in the way.
+	const auto Trace = [&](bool bSeen) -> TOptional<float>
+	{
+		FHitResult Hit;
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatPaw), bSeen, GetOwner());
+		const bool bFound = GetWorld()->LineTraceSingleByObjectType(Hit, Expected + FVector(0.f, 0.f, Reach), Expected - FVector(0.f, 0.f, Reach), FCollisionObjectQueryParams(ECC_WorldStatic), Query);
+		return bFound && !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= Steepest ? TOptional<float>(Hit.ImpactPoint.Z) : TOptional<float>();
+	};
+	const TOptional<float> Solid = Trace(false);
+	if (!Solid)
+	{
+		return Solid;
+	}
+	// People do not like being stepped on.
+	constexpr float HalfAPaw = 1.6f; // cm
+	const UCatInterestComponent* Someone = Near.IsValid() ? Near->FindComponentByClass<UCatInterestComponent>() : nullptr;
+	FVector Out;
+	if (Someone && UCatInterestComponent::GapTo(Someone->Shoes, FVector(Place.X, Place.Y, *Solid + 3.f), Out) < HalfAPaw)
+	{
+		return TOptional<float>();
+	}
+	const TOptional<float> Seen = Trace(true);
+	if (!Seen && bNarrow)
+	{
+		return Seen;
+	}
+	return Seen && FMath::Abs(*Seen - *Solid) < Different ? Seen : Solid;
 }
 
 void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -203,11 +371,15 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Input.TurnRate = FMath::FInterpTo(Input.TurnRate, FRotator::NormalizeAxis(Yaw - LastYaw) / DeltaTime, DeltaTime, 8.f);
 	LastYaw = Yaw;
 	MoveTail(DeltaTime);
+	KeepHeadOut(DeltaTime);
 	Input.Speed = FMath::FInterpTo(Input.Speed, float(Movement->Velocity.Size2D()), DeltaTime, 12.f);
 	Input.VerticalSpeed = bFalling ? Movement->Velocity.Z : 0.f;
 
 	FollowGround(DeltaTime);
 	const FTransform& Ground = GetComponentTransform();
+	const bool bBalancing = Balance && Balance->IsBalancing();
+	Blend(Input.Balance, bBalancing, 5.f);
+	Steps.Widest = bBalancing ? FMath::Max(Balance->GetWidth() / 2.f - 1.4f, 0.4f) : 100.f;
 	if (bFalling)
 	{
 		Steps.Stand(Ground);
@@ -216,7 +388,11 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		Steps.Advance(DeltaTime, Ground, Movement->Velocity, Input.TurnRate, [this](const FVector& Place) { return GroundUnder(Place); });
 	}
+	const float Bunch = Input.Bunch;
+	const FVector2D Over = Input.Over;
 	Steps.Tell(Input, Ground);
+	Input.Bunch = FMath::FInterpTo(Bunch, Input.Bunch, DeltaTime, 7.f);
+	Input.Over = FMath::Vector2DInterpTo(Over, Input.Over, DeltaTime, 7.f);
 	Apply(CatPose::Compute(Input));
 }
 

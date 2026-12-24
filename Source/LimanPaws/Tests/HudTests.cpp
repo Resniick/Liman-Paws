@@ -25,6 +25,7 @@ bool FHudKeysTest::RunTest(const FString& Parameters)
 	Is(Controls->Jump, TEXT("Space"), TEXT("A"));
 	Is(Controls->Sprint, TEXT("Shift"), TEXT("RT"));
 	Is(Controls->Stalk, TEXT("Ctrl"), TEXT("B"));
+	Is(Controls->Hurry, TEXT("C"), TEXT(""));
 	Is(Controls->Meow, TEXT("E"), TEXT("X"));
 	Is(Controls->Purr, TEXT("F"), TEXT("Y"));
 	Is(Controls->Interact, TEXT("T"), TEXT("LB"));

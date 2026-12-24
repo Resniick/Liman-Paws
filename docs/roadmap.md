@@ -50,9 +50,16 @@ After playing that:
 8. Longer and higher jumps, also down onto boats and back, with the boats moored closer
 9. Eyelids: half closed while purring, with slow blinks
 
+And after playing that:
+
+10. Everything in the town is as solid as it looks: benches in boats, shelves, awnings, lamps
+11. Balancing: on a rail, the back of a bench or a bollard the paws go where there is something to stand on
+12. A brisk walk between walking and sprinting
+13. Clothes that give way to the cat, and a cat that keeps its head, tail and paws out of people
+
 ## After 0.2
 
-- Climbing and balancing
+- Climbing
 - *Bazaar Bandit & Pest Control* and *Territorial Dispute*
 - Swimming, and *Deep Turquoise*
 - Gliding, and *Cliffside Aviator*

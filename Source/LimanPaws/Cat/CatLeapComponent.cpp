@@ -1,6 +1,7 @@
 #include "Cat/CatLeapComponent.h"
 
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatFooting.h"
 #include "Cat/CatMovementComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -11,7 +12,7 @@ namespace LimanLeap
 	constexpr float LowestRise = 15.f;  // cm: anything lower the cat simply walks up
 	constexpr float Runs = 200.f;       // cm/s: faster than this it jumps out of its stride
 	constexpr float Inset = 20.f;       // cm from the edge to where the middle of the cat lands, so that its hind paws have ground too
-	constexpr float Shallowest = 6.f;   // cm that something must be deep to stand on
+	constexpr float Thinnest = 2.5f;    // cm: something thinner is not to be stood on
 	constexpr float Narrow = 16.f;      // cm: less than this is a rail or a rim, and the cat looks for something better behind it
 	constexpr float Deepest = 130.f;    // cm below its feet that the cat looks for something to land on
 	constexpr float Room = 27.f;        // cm between the cat and the edge when it takes off
@@ -246,7 +247,20 @@ bool UCatLeapComponent::FindLanding(const FVector& Along, bool& bOutWater)
 		const bool bNarrow = Deep < LimanLeap::Narrow;
 		FVector Place = Feet + Along * (Near + FMath::Min(LimanLeap::Inset, Deep / 2.f));
 		Place.Z = Height;
-		if (Deep < LimanLeap::Shallowest || (Perch >= 0.f && (bNarrow || Height > Landing.Z)) || !CanReach(Place, Perch >= 0.f ? Perch : Near))
+		if (bNarrow)
+		{
+			// Right onto the middle of it, or it would stand on air.
+			const FCatFooting Footing = FCatFooting::Feel(Place, [this](const FVector& At, float& OutHeight) { return FCatFooting::Look(*GetOwner(), At, OutHeight); });
+			if (Footing.Kind == FCatFooting::EKind::None || Footing.Width < LimanLeap::Thinnest)
+			{
+				continue;
+			}
+			if (Footing.IsNarrow())
+			{
+				Place = Footing.Middle;
+			}
+		}
+		if ((Perch >= 0.f && (bNarrow || Height > Landing.Z)) || !CanReach(Place, Perch >= 0.f ? Perch : Near))
 		{
 			continue;
 		}

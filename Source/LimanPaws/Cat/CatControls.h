@@ -30,6 +30,7 @@ public:
 	UPROPERTY() TObjectPtr<UInputAction> Jump;
 	UPROPERTY() TObjectPtr<UInputAction> Sprint;
 	UPROPERTY() TObjectPtr<UInputAction> Stalk;
+	UPROPERTY() TObjectPtr<UInputAction> Hurry; // On a gamepad the stick does this, pushed all the way.
 	UPROPERTY() TObjectPtr<UInputAction> Meow;
 	UPROPERTY() TObjectPtr<UInputAction> Purr;
 	UPROPERTY() TObjectPtr<UInputAction> Interact;

@@ -36,6 +36,7 @@ window can stay black for up to half a minute while the game gets its graphics r
 | | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Walk, look around | W A S D, mouse | Left stick, right stick |
+| Walk faster or slower | C | Push the stick further |
 | Jump | Space | A |
 | Sprint (hold) | Shift | RT |
 | Stalk | Ctrl | B |

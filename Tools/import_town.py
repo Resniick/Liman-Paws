@@ -395,9 +395,10 @@ def piece(name):
     if settings.get_editor_property("enabled") != solid:
         raise RuntimeError(f"{name}: Nanite is not as asked for")
     if solid:
-        # What graphics cards without Nanite draw instead, and the photo for the map. Unreal's own choice leaves holes in the roofs.
+        # What graphics cards without Nanite draw instead, the photo for the map, and what the cat puts its paws on. Unreal's own
+        # choice leaves holes in the roofs. Half of the triangles does for a house, but takes the corners off a simple stone.
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
-        settings.set_editor_property("fallback_percent_triangles", 0.5)
+        settings.set_editor_property("fallback_percent_triangles", 0.5 if name.startswith("SM_House") else 1.0)
         if "Leaf" in slots:
             settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
         mesh.set_editor_property("nanite_settings", settings)

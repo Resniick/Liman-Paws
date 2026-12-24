@@ -1,6 +1,7 @@
 #include "Cat/CatCharacter.h"
 
 #include "Camera/CameraComponent.h"
+#include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatControls.h"
 #include "Cat/CatEdgeComponent.h"
@@ -47,6 +48,7 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 	Stamina = CreateDefaultSubobject<UCatStaminaComponent>(TEXT("Stamina"));
 	Leap = CreateDefaultSubobject<UCatLeapComponent>(TEXT("Leap"));
 	Edge = CreateDefaultSubobject<UCatEdgeComponent>(TEXT("Edge"));
+	Balance = CreateDefaultSubobject<UCatBalanceComponent>(TEXT("Balance"));
 	Voice = CreateDefaultSubobject<UCatVoiceComponent>(TEXT("Voice"));
 	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("Interaction"));
 
@@ -195,6 +197,7 @@ void ACatCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindActionValueLambda(Controls->Sprint, ETriggerEvent::Started, [this](const FInputActionValue&) { GetCatMovement()->bWantsToSprint = true; });
 	Input->BindActionValueLambda(Controls->Sprint, ETriggerEvent::Completed, [this](const FInputActionValue&) { GetCatMovement()->bWantsToSprint = false; });
 	Input->BindActionValueLambda(Controls->Stalk, ETriggerEvent::Started, [this](const FInputActionValue&) { GetCatMovement()->bWantsToStalk ^= true; });
+	Input->BindActionValueLambda(Controls->Hurry, ETriggerEvent::Started, [this](const FInputActionValue&) { GetCatMovement()->bWantsToHurry ^= true; });
 
 	Input->BindActionValueLambda(Controls->Meow, ETriggerEvent::Started, [this](const FInputActionValue&) { Behavior->RequestAction(ECatAction::Meow); });
 	Input->BindActionValueLambda(Controls->Swipe, ETriggerEvent::Started, [this](const FInputActionValue&) { Behavior->RequestAction(ECatAction::Swipe); });
@@ -222,6 +225,16 @@ void ACatCharacter::HandleMove(const FInputActionValue& Value)
 		return; // Busy with someone's legs.
 	}
 	const FVector2D Push = Value.Get<FVector2D>();
+	if (const APlayerController* Player = GetController<APlayerController>())
+	{
+		float X = 0.f, Y = 0.f;
+		Player->GetInputAnalogStickState(EControllerAnalogStick::CAS_LeftStick, X, Y);
+		if (const float Out = FVector2D(X, Y).Size(); Out > 0.25f) // A stick tells how much of a hurry the cat is in.
+		{
+			bool& bHurry = GetCatMovement()->bWantsToHurry;
+			bHurry = Out > (bHurry ? 0.75f : 0.88f);
+		}
+	}
 	const FRotator Facing(0.f, GetControlRotation().Yaw, 0.f);
 	AddMovementInput(Facing.Vector(), Push.Y);
 	AddMovementInput(FRotationMatrix(Facing).GetUnitAxis(EAxis::Y), Push.X);

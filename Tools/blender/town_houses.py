@@ -82,9 +82,9 @@ def window(high=140, wide=100, pane=0, kind=0):
     y, z = wide / 2 - 5, high - 5
     b.add("Glass", WHITE, [(x - 1, -y, 5), (x - 1, y, 5), (x - 1, y, z), (x - 1, -y, z)], [(1, 0, 0)] * 4, [((pane + u) / 4, v) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))], [(0, 1, 2, 3)])
     if kind == 2:
-        b.box("Wood", BARE, (19, wide + 14, 5), (4, 0, -5))
+        b.box("Wood", BARE, (19, wide + 14, 5), (4, 0, -5), solid=True)
     else:
-        b.box("Trim", STONE, (24, wide + 22, 7), (6, 0, -7), edge=1.0)
+        b.box("Trim", STONE, (24, wide + 22, 7), (6, 0, -7), edge=1.0, solid=True)
         b.box("Trim", STONE, (15, wide + 14, 4), (3, 0, -11), edge=1.0)
     if kind == 1:
         for i in range(7):
@@ -97,6 +97,7 @@ def window(high=140, wide=100, pane=0, kind=0):
 def flower_box(b, x, y, z, wide=92):
     """A box of geraniums under a window."""
     b.box("Paint", DYED, (2, wide, 17), (x + 8, y, z)).box("Paint", DYED, (2, wide, 17), (x - 8, y, z))
+    b.solid((x - 9, y - wide / 2, z), (x + 9, y + wide / 2, z + 15))
     for s in (-1, 1):
         b.box("Paint", DYED, (14, 2, 17), (x, y + s * (wide / 2 - 1), z))
     b.box("Sand", "#4a3524", (15, wide - 4, 2), (x, y, z + 12), edge=0)
@@ -123,7 +124,7 @@ def door(color, lamp=True):
     paint_ = paint(color)
     for s in (-1, 1):
         b.box("Trim", STONE, (20, 17, 236), (-2, s * 66, 0), edge=1.2)
-    b.box("Trim", STONE, (22, 156, 20), (-1, 0, 236), edge=1.4).box("Trim", STONE, (27, 166, 6), (1, 0, 256), edge=1.4)
+    b.box("Trim", STONE, (22, 156, 20), (-1, 0, 236), edge=1.4, solid=True).box("Trim", STONE, (27, 166, 6), (1, 0, 256), edge=1.4, solid=True)
     b.box("Trim", STONE, (52, 176, 12), (22, 0, 0), edge=1.6)
     x = -14
     b.box("Paint", paint_, (5, 114, 196), (x, 0, 12), edge=0.2, grain="z")
@@ -139,9 +140,11 @@ def door(color, lamp=True):
     b.lathe("Brass", GOLD, [(0, 0), (4, 0), (4, 0.8), (0, 1.4)], (x + 5, 0, 150), pitch=-90, detail=14)
     b.tube("Brass", GOLD, [(x + 7.5, 3.6 * np.sin(a), 147 - 3.6 * np.cos(a)) for a in np.linspace(-2.6, 2.6, 12)], 0.6, 6)
     b.solid((-4, -88, 0), (48, 88, 12))
+    b.solid((-14, -58, 0), (-4, 58, 12))
     if lamp:
         b.box("Iron", DARK, (2, 9, 16), (1, 92, 196)).tube("Iron", DARK, [(1, 92, 206), (12, 92, 214), (18, 92, 210), (18, 92, 204)], 0.9, 6)
         b.lathe("Glow", "#ffdf9e", [(0, 0), (4, 0), (6, 14), (0, 14)], (18, 92, 186), detail=6, sharp=10)
+        b.drum([(4.5, 0), (7.5, 15), (7, 19)], (18, 92, 186))
         b.lathe("Iron", DARK, [(6.6, 0), (7.6, 0), (7.2, 1.5), (2.5, 6), (1, 8), (0, 8)], (18, 92, 200), detail=6, sharp=10)
         b.lathe("Iron", DARK, [(0, -1.6), (4.6, -1.2), (4.6, 0), (0, 0)], (18, 92, 186), detail=6, sharp=10)
     return b
@@ -309,6 +312,8 @@ def awning(b, y, z, wide, out=135, x=0.0, rods=True, color=DYED):
         px = 3 + out * t
         pz = z - 42 * t - 7 * np.sin(t * np.pi) + 0 * ys[None]
         made.sheet("Cloth", stripe, np.stack(np.broadcast_arrays(px, ys[None], pz), -1), 0.6)
+        if i == 0:
+            made.covering([[(px[k, 0], q, pz[k, 0]) for q in (-wide / 2, wide / 2)] for k in range(7)], 3)  # A good place in the sun.
         h = np.linspace(0, 1, 4)[:, None]
         long = 11 + 7 * np.sqrt(np.clip(1 - ((ys - ys.mean()) / (wide / stripes / 2)) ** 2, 0, 1))
         made.sheet("Cloth", stripe, np.stack(np.broadcast_arrays(3 + out + 1.2 * np.sin(h * 3), ys[None], z - 42 - h * long[None]), -1), 0.6)
@@ -320,8 +325,9 @@ def awning(b, y, z, wide, out=135, x=0.0, rods=True, color=DYED):
 
 
 def jar(b, color, at, radius, high, slot="Enamel"):
-    shape = ((0, 0), (0.55, 0), (0.58, 0.03), (0.80, 0.16), (0.95, 0.31), (1, 0.45), (0.96, 0.60), (0.80, 0.74), (0.55, 0.84), (0.43, 0.89), (0.43, 0.94), (0.54, 1), (0.46, 1), (0.36, 0.93), (0, 0.85))
+    shape = ((0, 0), (0.55, 0), (0.58, 0.03), (0.80, 0.16), (0.95, 0.31), (1, 0.45), (0.96, 0.60), (0.80, 0.74), (0.55, 0.84), (0.43, 0.89), (0.43, 0.94), (0.54, 1), (0.46, 1), (0.36, 0.975), (0, 0.965))
     b.lathe(slot, color, [(r * radius, z * high) for r, z in shape], at, detail=22 if high > 40 else 16)
+    b.drum([(0.58 * radius, 0), (radius, 0.4 * high), (radius * 0.55, 0.84 * high), (0.54 * radius, high)], at, 8)
 
 
 def shop(b, kind, y, wide, high, color, sign):
@@ -341,7 +347,7 @@ def shop(b, kind, y, wide, high, color, sign):
             made.box("Paint", DYED, (4, 26, high - 4), (4 + i * 4.5, s * (wide / 2 + 14), floor), grain="z")
             for z in (floor + 14, floor + high * 0.52):
                 made.box("Paint", dyed(0.86), (2, 17, high * 0.38), (10.6, s * (wide / 2 + 14), z), grain="z", edge=0.8)
-    shelf = lambda z, d=26: made.box("Wood", BARE, (d, 2 * w - 8, 3), (-deep + d / 2, 0, z))
+    shelf = lambda z, d=26: made.box("Wood", BARE, (d, 2 * w - 8, 3), (-deep + d / 2, 0, z), solid=True)
     if kind in ("ceramics", "spices", "lamps"):
         for z in (72, 116, 160):
             shelf(floor + z)
@@ -362,7 +368,9 @@ def shop(b, kind, y, wide, high, color, sign):
             x, q = -30 - 44 * (i // 4), -w + 30 + (i % 4) * (2 * w - 60) / 3
             made.lathe("Cloth", "#cdb68c", [(0, 0), (17, 0), (20, 12), (19, 30), (21, 35), (19, 37), (16, 33)], (x, q, floor + 18 * (i // 4)), detail=14)
             made.lathe("Sand", colors[i], [(17.5, 32), (12, 37), (5, 43), (0, 45)], (x, q, floor + 18 * (i // 4)), detail=14)
+            made.drum([(17, 0), (20.5, 12), (20.5, 35), (12, 38), (4, 44)], (x, q, floor + 18 * (i // 4)), 8)
         for z in (72, 116, 160):
+            made.solid((-deep + 6, -w + 8, floor + z + 3), (-deep + 18, w - 8, floor + z + 24))   # jar beside jar
             for q in np.arange(-w + 14, w - 8, 17):
                 made.lathe("Enamel", colors[dice.integers(8)], [(0, 0), (6, 0), (6.4, 2), (6.4, 15), (5, 18), (0, 18)], (-deep + 12, q, floor + z + 3), detail=12)
                 made.lathe("Wood", BARE, [(5.2, 18), (5.2, 21), (0, 21.4)], (-deep + 12, q, floor + z + 3), detail=12)
@@ -373,21 +381,22 @@ def shop(b, kind, y, wide, high, color, sign):
             made.tube("Iron", GOLD, [(x, q, z + r), (x, q, floor + top)], 0.35, 5)
             made.lathe("Glow", glass[dice.integers(6)], [(0, -r), (r * 0.6, -r * 0.8), (r, 0), (r * 0.75, r * 0.7), (r * 0.4, r)], (x, q, z), detail=16)
             made.lathe("Brass", GOLD, [(r * 0.45, r * 0.95), (r * 0.5, r * 1.1), (r * 0.2, r * 1.35), (0, r * 1.4)], (x, q, z), detail=12)
+            made.drum([(r * 0.6, -r * 0.8), (r, 0), (r * 0.5, r * 1.1)], (x, q, z), 8)
         for q in np.arange(-w + 20, w - 10, 30):
             jar(made, ("#a8702f", "#b9843a")[int(q) % 2], (-deep + 13, q, floor + 75), 9, 26, "Brass")
     elif kind == "rugs":
         for i in range(5):                                        # rolled up against the wall, and in a pile
             q = -w + 22 + i * 20
-            made.lathe("Rugs", WHITE, [(0, 0), (9, 0), (9, 150), (0, 150)], (-deep + 20, q, floor), pitch=5, detail=14)
+            made.lathe("Rugs", WHITE, [(0, 0), (9, 0), (9, 150), (0, 150)], (-deep + 20, q, floor), pitch=5, detail=14, solid=True)
         for i in range(9):
-            made.box("Cloth", ("#7e1f1d", "#1f3a56", "#c98a2e", "#3d5a3c", "#8f3d5e")[i % 5], (74 - i % 3 * 4, 100, 5), (-58, w - 66, floor + i * 5), yaw=dice.uniform(-3, 3), edge=1.8)
+            made.box("Cloth", ("#7e1f1d", "#1f3a56", "#c98a2e", "#3d5a3c", "#8f3d5e")[i % 5], (74 - i % 3 * 4, 100, 5), (-58, w - 66, floor + i * 5), yaw=dice.uniform(-3, 3), edge=1.8, solid=True)
         rug(made, (-deep + 4, 0.18 * w, floor + 60), 2)
     else:                                                         # bread and sweets behind a counter
-        made.box("Paint", DYED, (46, 2 * w - 50, 84), (-54, 14, floor), edge=1.0, grain="z").box("Trim", TRIM, (54, 2 * w - 42, 5), (-54, 14, floor + 84), edge=1.0)
+        made.box("Paint", DYED, (46, 2 * w - 50, 84), (-54, 14, floor), edge=1.0, grain="z", solid=True).box("Trim", TRIM, (54, 2 * w - 42, 5), (-54, 14, floor + 84), edge=1.0, solid=True)
         for z in (92, 138, 184):
             shelf(floor + z)
             for q in np.arange(-w + 20, w - 14, 21):
-                made.lathe("Sand", ("#c98a44", "#b87333", "#d9a35c")[dice.integers(3)], [(0, 0), (8, 0), (10, 4), (8, 8), (0, 10)], (-deep + 14, q, floor + z + 3), detail=12, squash=(1, dice.uniform(0.8, 1.15)))
+                made.lathe("Sand", ("#c98a44", "#b87333", "#d9a35c")[dice.integers(3)], [(0, 0), (8, 0), (10, 4), (8, 8), (0, 10)], (-deep + 14, q, floor + z + 3), detail=12, squash=(1, dice.uniform(0.8, 1.15)), solid=True)
         for i in range(4):
             ring(made, "Sand", "#a8622b", (-54 + dice.uniform(-8, 8), -w + 70 + i * 32, floor + 90 + 2 * i), 9, 2.4)
     b.put(made, (0, y, 0))
@@ -460,7 +469,6 @@ def house(name, width, floors, shutters, roof="hip", bay=False, shops=(), depth=
                     kind = 1 if floor == 0 and dice.random() < 0.55 else 0
                     holes[out].append((y - 50, y + 50, z, z + 140, 14))
                     fronts.put(_cut(window, 140, 100, int(dice.integers(4)), kind), at(z), yaw=yaw)
-                    fronts.solid((half * out - (0 if out > 0 else 18), y - 61, z - 7), (half * out + (18 if out > 0 else 0), y + 61, z))
                     leaf = _cut(shutter, 138, 50)
                     for s in (-1, 1):
                         open_ = 176 if dice.random() < 0.8 else dice.uniform(75, 150)
@@ -486,7 +494,7 @@ def house(name, width, floors, shutters, roof="hip", bay=False, shops=(), depth=
     for floor in range(1, floors):                                # a band of stone around each floor
         z = floor * FLOOR - 7
         for s in (-1, 1):
-            b.box("Trim", TRIM, (9, width + 18, 12), (s * (half + 4.5), 0, z), edge=1.5, own=False).box("Trim", TRIM, (depth, 9, 12), (0, s * (side + 4.5), z), edge=1.5, own=False)
+            b.box("Trim", TRIM, (9, width + 18, 12), (s * (half + 4.5), 0, z), edge=1.5, own=False, solid=True).box("Trim", TRIM, (depth, 9, 12), (0, s * (side + 4.5), z), edge=1.5, own=False, solid=True)
             b.box("Trim", TRIM, (5, width + 10, 4), (s * (half + 2.5), 0, z - 4), edge=1.0, own=False)
     for x in (-half + 12, half - 12):                             # rain pipes
         b.tube("Iron", "#7d8283", [(x, side + 7, 14), (x, side + 7, high - 14)], 4.2, 8)
@@ -503,17 +511,31 @@ def house(name, width, floors, shutters, roof="hip", bay=False, shops=(), depth=
         for s in (-1, 1):
             b.box("Trim", TRIM, (14, width + 28, 12), (s * (half + 7), 0, high - 12), edge=2, own=False).box("Trim", TRIM, (depth, 14, 12), (0, s * (side + 7), high - 12), edge=2, own=False)
     # Solid: the walls with the shops left open, and the rooms above.
-    b.solid((-half, -side, 0), (half - 130 if shops else half, side, FLOOR))
+    door_ = spots[middle]
+    _ground(b, (-half, -side), (half - 130 if shops else half, side), door_, (1, 0 if shops else 1))
     b.solid((-half, -side, FLOOR), (half, side, high))
     if shops:
         edges = [-side] + [v for i, y in enumerate(spots) if i != middle for v in (y - 95, y + 95)] + [side]
         for a, c in zip(edges[::2], edges[1::2]):
-            b.solid((half - 130, a, 0), (half, c, FLOOR))
+            _ground(b, (half - 130, a), (half, c), door_, (0, 1))
         for i, y in enumerate(spots):
             if i != middle:
                 b.solid((half - 130, y - 95, 0), (half, y + 95, 14))
                 b.solid((half - 130, y - 95, 230), (half, y + 95, FLOOR))
     return b
+
+
+def _ground(b, low, top, door_, open_):
+    """The solid part of a ground floor, with a niche in front of the door at Y = `door_`. `open_`: whether it is on the -X and the +X side."""
+    a, c, niche = door_ - 58, door_ + 58, 11
+    if c < low[1] or a > top[1]:
+        b.solid((*low, 0), (*top, FLOOR))
+        return
+    for y0, y1 in ((low[1], a), (c, top[1])):
+        if y1 - y0 > 1:
+            b.solid((low[0], y0, 0), (top[0], y1, FLOOR))
+    b.solid((low[0] + niche * open_[0], a, 0), (top[0] - niche * open_[1], c, 236))
+    b.solid((low[0], a, 236), (top[0], c, FLOOR))
 
 
 def _balcony(b, half, y, z, yaw):
@@ -533,7 +555,10 @@ def _balcony(b, half, y, z, yaw):
         made.lathe("Clay", "#f4e2d8", [(0, 0), (9, 0), (13, 20), (14.5, 20), (14.5, 25), (12, 25), (11, 22), (0, 22)], (58, py, 12), detail=16)
         geraniums(made, (58, py, 36), (10, 10), 4)
     made.solid((0, -95, 0), (80, 95, 12))
-    made.solid((72, -95, 12), (80, 95, 102))
+    made.solid((74, -94, 12), (78, 94, 102))
+    for s in (-1, 1):
+        made.solid((0, 92 * s - 2, 12), (76, 92 * s + 2, 102))
+        made.drum([(9, 0), (14.5, 21), (14.5, 25)], (58, 62 * s, 12))
     b.put(made, (half * (1 if yaw == 0 else -1), y, z), yaw=yaw)
 
 
@@ -548,10 +573,12 @@ def _foot(b, depth, width, holes):
                 high = 54
                 b.box("Rubble", WHITE, (10, a - y, high), (out * (half + 1), (y + a) / 2, 0), edge=3.0, own=False)
                 b.box("Trim", STONE, (13, a - y, 6), (out * (half + 1), (y + a) / 2, high), edge=1.6, own=False)
+                b.solid((out * (half + 1) - 6.5, y, 0), (out * (half + 1) + 6.5, a, high + 6))
             y = c
     for s in (-1, 1):
         b.box("Rubble", WHITE, (depth + 2, 10, 54), (0, s * (side + 1), 0), edge=3.0, own=False)
         b.box("Trim", STONE, (depth + 5, 13, 6), (0, s * (side + 1), 54), edge=1.6, own=False)
+        b.solid((-half - 2.5, s * (side + 1) - 6.5, 0), (half + 2.5, s * (side + 1) + 6.5, 60))
 
 
 def _cumba(b, y, half, floors, color):

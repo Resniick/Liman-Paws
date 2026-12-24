@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/MovementComponent.h"
 #include "World/WaterReturnVolume.h"
 
 namespace LimanEdge
@@ -33,7 +34,8 @@ float UCatEdgeComponent::FindEnd(const FVector& Along, float Furthest) const
 		{
 			continue;
 		}
-		if (!AWaterReturnVolume::IsBelow(*GetWorld(), Feet + Along * (Ahead + LimanEdge::Beyond), GetOwner()))
+		const FVector Over = Feet + Along * (Ahead + LimanEdge::Beyond);
+		if (!AWaterReturnVolume::IsBelow(*GetWorld(), Over, GetOwner()) && !FallsIntoWater(Over, Along))
 		{
 			return -1.f; // A step, a boat, or a drop onto dry land.
 		}
@@ -48,6 +50,31 @@ float UCatEdgeComponent::FindEnd(const FVector& Along, float Furthest) const
 	return -1.f;
 }
 
+bool UCatEdgeComponent::FallsIntoWater(const FVector& From, const FVector& Along) const
+{
+	const UMovementComponent* Movement = GetOwner()->FindComponentByClass<UMovementComponent>();
+	const float Gravity = Movement ? Movement->GetGravityZ() : GetWorld()->GetGravityZ();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatFall), false, GetOwner());
+	constexpr float Step = 0.06f; // seconds
+	FVector At = From + FVector(0.f, 0.f, LimanEdge::Feeler + 1.f);
+	const FVector Start = At;
+	for (float Time = Step; Time < 1.f; Time += Step)
+	{
+		const FVector Next = Start + Along * Rush * Time + FVector(0.f, 0.f, Gravity * Time * Time / 2.f);
+		FHitResult Hit;
+		if (GetWorld()->SweepSingleByObjectType(Hit, At, Next, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(LimanEdge::Feeler), Query))
+		{
+			return false; // It lands on something.
+		}
+		if (AWaterReturnVolume::Covers(*GetWorld(), Next))
+		{
+			return true;
+		}
+		At = Next;
+	}
+	return false;
+}
+
 bool UCatEdgeComponent::IsOutward(const FVector& Push) const
 {
 	return !Out.IsZero() && FVector::DotProduct(Push.GetSafeNormal2D(), Out) > (bHesitating ? LimanEdge::StillOutward : LimanEdge::Outward);
@@ -59,6 +86,7 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 	Out = FVector::ZeroVector;
 	FVector Along = (Push.IsNearlyZero() ? Velocity : Push).GetSafeNormal2D();
 	const float Speed = Velocity.Size2D();
+	Rush = Before.IsZero() ? Speed : FMath::Max(Rush, Speed);
 	if (Along.IsZero())
 	{
 		return;

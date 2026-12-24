@@ -56,7 +56,14 @@ fur and scarf; run both before `import_cat.py`.
 The people share one skeleton of 51 bones, and `person_looks.py` says how each differs: face, build, age, colors.
 Their clothes are cut from the shape of the body, a little too large, and fall into folds by Blender's cloth solver.
 That takes a minute or two, so the result is kept until the script is run with `dress`. `make_people.py` also writes
-`HumanSkeleton.inl`, which is how the game knows where the joints are.
+`HumanSkeleton.inl`, which is how the game knows where the joints are. When only shapes have changed, add `unpainted`: it
+keeps the pictures of skin and cloth and takes a quarter of the time. `LIMAN_ONLY="Ayse Kemal"` then brings in only these
+two, and `LIMAN_ONLY=clothes` only the material that all clothes share.
+
+Clothes give way to the cat. A third set of texture coordinates, `Order`, tells their material which garment is the
+outermost, and how many others cover each point: whatever is covered is drawn a little thinner, so that no knee comes through.
+Cloth more than 6 cm in under other cloth is left out altogether (`out_of_sight`), because it would come through where a
+sweater crumples at the hips of someone crouching. While someone crouches, a skirt also rides up over the cat's back.
 
 The town is made of repeating surfaces and of pieces. `liman_tile.py` lays stones, planks and tiles so that a picture
 fits onto itself, and `make_textures.py` paints them. `liman_build.py` is for shapes: boxes with worn edges, turned
@@ -94,6 +101,8 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanScreen.CatMoves -Game`: the cat walking, prowling and sprinting, from the side and
   from behind
 - `Tools/run-tests.ps1 -Filter LimanScreen.Rub -Game`: the cat against someone's legs, and being petted
+- `Tools/run-tests.ps1 -Filter LimanScreen.Clothes -Game`: everyone's clothes with the cat against them, standing and petting it
+- `Tools/run-tests.ps1 -Filter LimanScreen.Balance -Game`: the cat on narrow things: standing, walking and lying down
 - `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
 - `Tools/run-tests.ps1 -Filter LimanVisual.Bending -Render`: everyone bending down, to see whether clothes come through each other
 - `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in twelve pictures, and the cat on the quay
@@ -111,6 +120,19 @@ How the cat moves is decided by code, not by animation files. `CatSteps` puts ea
 `CatPose` bends the body to suit, and `UPosedMeshComponent` shows it. The table of gaits is at the top of `CatPose.cpp`.
 `CatTail` gives the tail its moods. The eyelids are bones too: `lid_shares` in `cat_shape.py` says how much of the skin around
 the eyes goes along with them. `Tools/run-tests.ps1 -Filter LimanVisual.CatMoods -Render` takes pictures of both.
+
+On narrow things `CatFooting` feels where there is something to stand on, `UCatBalanceComponent` keeps the cat above it, and
+the paws go there one in front of the other. Near people, `UCatPoseComponent` looks 0.3 seconds ahead along the way round
+their legs and turns the head just far enough for a cheek to touch them.
+
+## What looks solid is solid
+
+`Tools/run-tests.ps1 -Filter LimanPaws.World.Solid` compares what one sees of every piece of the town with what the cat bumps into, from
+above, in steps of a few cm. It lists places one falls through, invisible walls, and places where one stands on nothing. A new
+piece is checked as soon as it is in `Content/Town`. In `liman_build.py`, `solid=True` makes a box or a turned thing solid, and
+`bar`, `drum`, `hoop` and `covering` are for round and thin things.
+
+Several filters go together with a `+`. Runs with different filters can also go side by side.
 
 ## Before every commit
 

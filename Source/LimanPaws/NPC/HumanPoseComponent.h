@@ -53,8 +53,11 @@ private:
 	/** Decides what to look at, and shows the mood. */
 	void MoveFace(float DeltaTime);
 
-	/** Tells the cat where the legs are. */
-	void ShowLegs() const;
+	/** Tells the cat where legs, body and shoes are. */
+	void ShowBody() const;
+
+	/** Tells the clothes where the cat is, so that they give way to it. The material moves them. */
+	void PressClothes(float DeltaTime);
 
 	UPROPERTY()
 	TObjectPtr<UPosedMeshComponent> Body;
@@ -64,6 +67,7 @@ private:
 
 	int32 Hand = INDEX_NONE; // on the cat
 	float UntilBlink = 2.f;  // seconds; below zero while blinking
+	FVector Pressed = FVector::ZeroVector; // from the legs to a cat close by, flat
 	FHumanPose Shown;
 	FHumanPoseInput Input;
 };

@@ -10,7 +10,8 @@ UGameInstance
  └─ UMusicDirectorSubsystem  picks tracks, reacts to the mission's mood
 
 ACatCharacter : ACharacter
- ├─ UCatMovementComponent    stalk, trot, sprint, jump;  climb, balance, swim, glide (later)
+ ├─ UCatMovementComponent    walk, brisk walk, stalk, sprint, jump;  climb, swim, glide (later)
+ ├─ UCatBalanceComponent     keeps the cat on rails, beams and bollards
  ├─ UCatBehaviorComponent    meow, purr, groom, swipe;  OnMeow, OnPurr, OnHiss, OnSwipe
  ├─ UCatStaminaComponent
  ├─ UCatPoseComponent        poses the placeholder cat from its movement
