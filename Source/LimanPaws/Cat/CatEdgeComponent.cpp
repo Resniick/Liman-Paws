@@ -2,77 +2,73 @@
 
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "GameFramework/MovementComponent.h"
 #include "World/WaterReturnVolume.h"
 
 namespace LimanEdge
 {
 	constexpr float Feeler = 5.f;    // cm: gaps narrower than twice this are not an edge
-	constexpr float StepDown = 22.f; // cm the ground may drop and still be ground
-	constexpr float Beyond = 12.f;   // cm past the edge where there has to be water
+	constexpr float StepDown = 15.f; // cm the ground may drop and still be ground: as much as the cat steps up, and a little
+	constexpr float Beyond = 12.f;   // cm past the edge where it looks down
 	constexpr float Aside = 20.f;    // degrees between two looks, to see which way the edge runs
 	constexpr float AtEdge = 3.f;    // cm
 	constexpr float Outward = 0.42f; // cosine: a push within 65 degrees of straight out means out there
 	constexpr float StillOutward = 0.36f; // and within 69 once the cat stands there, so that it does not waver
 }
 
-bool UCatEdgeComponent::HasGround(const FVector& Place) const
+bool UCatEdgeComponent::FindGround(FVector& Place) const
 {
 	FHitResult Hit;
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatEdge), false, GetOwner());
-	return GetWorld()->SweepSingleByObjectType(Hit, Place + FVector(0.f, 0.f, 16.f + LimanEdge::Feeler), Place + FVector(0.f, 0.f, LimanEdge::Feeler - LimanEdge::StepDown), FQuat::Identity,
-		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(LimanEdge::Feeler), Query);
+	if (!GetWorld()->SweepSingleByObjectType(Hit, Place + FVector(0.f, 0.f, 16.f + LimanEdge::Feeler), Place + FVector(0.f, 0.f, LimanEdge::Feeler - LimanEdge::StepDown), FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(LimanEdge::Feeler), Query))
+	{
+		return false;
+	}
+	if (!Hit.bStartPenetrating) // Otherwise something stands there, which is no edge either.
+	{
+		Place.Z = Hit.Location.Z - LimanEdge::Feeler;
+	}
+	return true;
 }
 
-float UCatEdgeComponent::FindEnd(const FVector& Along, float Furthest) const
+float UCatEdgeComponent::FindEnd(const FVector& Along, float Furthest, FVector* OutOver) const
 {
 	const FVector Feet = GetOwner()->GetActorLocation() - FVector(0.f, 0.f, GetOwner()->GetSimpleCollisionHalfHeight());
+	FVector Ground = Feet;
+	FindGround(Ground);
+	const auto At = [&](float Ahead) { return FVector(Feet.X + Along.X * Ahead, Feet.Y + Along.Y * Ahead, Ground.Z); };
 	constexpr float Step = 6.f;
 	for (float Ahead = Step; Ahead < Furthest + Step; Ahead += Step)
 	{
-		if (HasGround(Feet + Along * Ahead))
+		FVector Next = At(Ahead);
+		if (FindGround(Next))
 		{
+			Ground = Next;
 			continue;
 		}
-		const FVector Over = Feet + Along * (Ahead + LimanEdge::Beyond);
-		if (!AWaterReturnVolume::IsBelow(*GetWorld(), Over, GetOwner()) && !FallsIntoWater(Over, Along))
+		if (OutOver)
 		{
-			return -1.f; // A step, a boat, or a drop onto dry land.
+			*OutOver = At(Ahead + LimanEdge::Beyond);
 		}
 		float On = Ahead - Step, Off = Ahead;
 		for (int32 Try = 0; Try < 4; ++Try)
 		{
 			const float Half = (On + Off) / 2.f;
-			(HasGround(Feet + Along * Half) ? On : Off) = Half;
+			FVector Middle = At(Half);
+			(FindGround(Middle) ? On : Off) = Half;
 		}
 		return On;
 	}
 	return -1.f;
 }
 
-bool UCatEdgeComponent::FallsIntoWater(const FVector& From, const FVector& Along) const
+void UCatEdgeComponent::LookDown(const FVector& Over)
 {
-	const UMovementComponent* Movement = GetOwner()->FindComponentByClass<UMovementComponent>();
-	const float Gravity = Movement ? Movement->GetGravityZ() : GetWorld()->GetGravityZ();
-	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatFall), false, GetOwner());
-	constexpr float Step = 0.06f; // seconds
-	FVector At = From + FVector(0.f, 0.f, LimanEdge::Feeler + 1.f);
-	const FVector Start = At;
-	for (float Time = Step; Time < 1.f; Time += Step)
-	{
-		const FVector Next = Start + Along * Rush * Time + FVector(0.f, 0.f, Gravity * Time * Time / 2.f);
-		FHitResult Hit;
-		if (GetWorld()->SweepSingleByObjectType(Hit, At, Next, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(LimanEdge::Feeler), Query))
-		{
-			return false; // It lands on something.
-		}
-		if (AWaterReturnVolume::Covers(*GetWorld(), Next))
-		{
-			return true;
-		}
-		At = Next;
-	}
-	return false;
+	bWater = AWaterReturnVolume::IsBelow(*GetWorld(), Over, GetOwner());
+	FHitResult Hit;
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatDrop), false, GetOwner());
+	constexpr float Deepest = 1000.f;
+	Drop = GetWorld()->LineTraceSingleByObjectType(Hit, Over, Over - FVector(0.f, 0.f, Deepest), FCollisionObjectQueryParams(ECC_WorldStatic), Query) ? Hit.Distance : Deepest;
 }
 
 bool UCatEdgeComponent::IsOutward(const FVector& Push) const
@@ -86,23 +82,24 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 	Out = FVector::ZeroVector;
 	FVector Along = (Push.IsNearlyZero() ? Velocity : Push).GetSafeNormal2D();
 	const float Speed = Velocity.Size2D();
-	Rush = Before.IsZero() ? Speed : FMath::Max(Rush, Speed);
 	if (Along.IsZero())
 	{
 		return;
 	}
 	const float Closest = StandBack + LimanEdge::Feeler + 8.f;
 	const float Furthest = Closest + Speed * Speed / (2.f * Brake) + Speed * Seconds;
-	float Ahead = FindEnd(Along, Furthest);
+	FVector Over;
+	float Ahead = FindEnd(Along, Furthest, &Over);
 	if (Ahead < 0.f && !Before.IsZero())
 	{
 		Along = Before; // Walking along an edge, it keeps an eye on it.
-		Ahead = FindEnd(Along, Closest);
+		Ahead = FindEnd(Along, Closest, &Over);
 	}
 	if (Ahead < 0.f)
 	{
 		return;
 	}
+	LookDown(Over);
 	// Two more looks, a little to either side, show which way the edge runs. The ball always drops off equally far past
 	// the edge, so its middle follows a line beside it.
 	Out = Along;
@@ -133,8 +130,10 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 
 bool UCatEdgeComponent::Advance(float Seconds, const FVector& Push, bool bPushed, bool bLanding)
 {
+	const bool bWas = bHesitating; // The first frame does not count, however long: it has to look where it could land.
 	bHesitating = bPushed && Left < LimanEdge::AtEdge && IsOutward(Push);
-	Nerve = FMath::Clamp(Nerve + (bHesitating ? Seconds / (bLanding ? NerveForLanding : NerveSeconds) : -Seconds * 3.f), 0.f, 1.f);
+	const float Needed = !bWater ? FMath::Min(NerveForDrop + NervePerMetre * Drop / 100.f, NerveForDeepest) : bLanding ? NerveForLanding : NerveSeconds;
+	Nerve = FMath::Clamp(Nerve + (!bHesitating ? -Seconds * 3.f : bWas ? Seconds / Needed : 0.f), 0.f, 1.f);
 	return bHesitating && Nerve >= 1.f;
 }
 

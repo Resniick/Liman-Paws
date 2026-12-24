@@ -11,6 +11,8 @@ namespace LimanPlunge
 {
 	constexpr float PlungeHeight = 32.f; // cm: up and well away from the quay wall
 	constexpr float PlungeSpeed = 210.f; // cm/s
+	constexpr float HopHeight = 8.f;     // cm: down to where it cannot see a place to land on
+	constexpr float HopSpeed = 110.f;    // cm/s
 }
 
 UCatMovementComponent::UCatMovementComponent()
@@ -89,9 +91,9 @@ void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool b
 	}
 	if (Edge)
 	{
-		if (Balance && Balance->IsUnderWay())
+		if (Balance && (Balance->IsUnderWay() || (Balance->IsBalancing() && Acceleration.IsNearlyZero())))
 		{
-			Edge->Leave(); // Water on both sides, but not ahead.
+			Edge->Leave(); // A drop on both sides, but not ahead. Or it only finds its balance.
 		}
 		else
 		{
@@ -143,17 +145,26 @@ void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		}
 		else
 		{
-			// While it makes up its mind, it looks for a boat to land on. Several times a second is enough.
+			// While it makes up its mind, it looks for a place to land on: a boat, or the ground. Several times a second is enough.
 			SinceLook += DeltaTime;
 			if (Edge->IsHesitating() && (!bLooked || SinceLook > 0.2f))
 			{
-				Leap->Consider(GetCurrentAcceleration());
+				if (Edge->IsAboveWater())
+				{
+					Leap->Consider(GetCurrentAcceleration());
+				}
+				else
+				{
+					Leap->ConsiderDown(GetCurrentAcceleration(), Edge->GetOut());
+				}
 				SinceLook = 0.f;
 			}
 			bLooked = Edge->IsHesitating();
-			if (Edge->Advance(DeltaTime, GetCurrentAcceleration(), !Behavior || !Behavior->GetTarget(), bLooked && Leap->HasTarget()))
+			// On its own way to someone's legs it jumps down from things, but never into water.
+			if (Edge->Advance(DeltaTime, GetCurrentAcceleration(), !Edge->IsAboveWater() || !Behavior || !Behavior->GetTarget(), bLooked && Leap->HasTarget()))
 			{
-				Leap->Spring(Edge->GetOut(), LimanPlunge::PlungeHeight, LimanPlunge::PlungeSpeed);
+				const bool bPlunge = Edge->IsAboveWater();
+				Leap->Spring(Edge->GetOut(), bPlunge ? LimanPlunge::PlungeHeight : LimanPlunge::HopHeight, bPlunge ? LimanPlunge::PlungeSpeed : LimanPlunge::HopSpeed);
 				Edge->Leave();
 			}
 		}

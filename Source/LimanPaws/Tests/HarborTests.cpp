@@ -453,13 +453,14 @@ bool FHarborEdgeTest::RunTest(const FString& Parameters)
 		Game.Key(EKeys::W, true);
 		for (int32 Frame = 0; Frame < 75 && !Cat->GetEdge()->IsHesitating() && IsAshore(); ++Frame) { Game.Run(1.f / 30.f, [] {}, 30.f); }
 		const bool bAtEdge = Cat->GetEdge()->IsHesitating();
+		const bool bWater = Cat->GetEdge()->IsAboveWater(); // Onto a boulder it jumps sooner.
 		Game.Run(0.2f, [] {}, 30.f);
 		const FVector Here = Cat->GetActorLocation();
 		Game.Run(0.4f, [] {}, 30.f);
-		if (bAtEdge && FVector::Dist2D(Here, Cat->GetActorLocation()) > 2.f) { Slid += Here.ToCompactString() + TEXT(" "); }
+		if (bAtEdge && bWater && FVector::Dist2D(Here, Cat->GetActorLocation()) > 2.f) { Slid += Here.ToCompactString() + TEXT(" "); }
 		if (Cat->GetActorLocation().Z < 0.f && AWaterReturnVolume::IsBelow(World, Cat->GetActorLocation() + FVector(0.f, 0.f, 60.f), Cat)) { Fell += Cat->GetActorLocation().ToCompactString() + TEXT(" "); }
-		Stopped += bAtEdge && IsAshore();
-		if (bAtEdge && Jumped < 3) // Held on, it jumps. Three times is enough to know.
+		Stopped += bAtEdge && (IsAshore() || !bWater);
+		if (bAtEdge && bWater && Jumped < 3) // Held on, it jumps. Three times is enough to know.
 		{
 			Game.Run(1.3f, [] {}, 30.f);
 			Jumped += !IsAshore();

@@ -5,8 +5,8 @@
 #include "CatEdgeComponent.generated.h"
 
 /**
- * Cats do not walk into the sea by accident. Where the ground ends above water, the cat stops with its paws on the edge
- * and looks down. Only when it is pushed on for a while does it jump.
+ * Cats do not fall off things. Where the ground ends, above water or not, the cat stops with its paws on the edge and looks
+ * down. Only when it is pushed on for a moment does it jump: soon from a bench, later from a wall, and last of all into water.
  */
 UCLASS(ClassGroup = "Cat", meta = (BlueprintSpawnableComponent))
 class LIMANPAWS_API UCatEdgeComponent : public UActorComponent
@@ -14,7 +14,7 @@ class LIMANPAWS_API UCatEdgeComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	/** Seconds of being pushed on at the edge before the cat jumps. */
+	/** Seconds of being pushed on at the edge before the cat jumps into water. */
 	UPROPERTY(EditAnywhere, Category = "Edge")
 	float NerveSeconds = 1.3f;
 
@@ -29,6 +29,16 @@ public:
 	/** Seconds until it jumps when there is something out there to land on, such as a boat. */
 	UPROPERTY(EditAnywhere, Category = "Edge")
 	float NerveForLanding = 0.8f;
+
+	/** Seconds until it jumps down onto the ground: at least, for every metre, and at most. */
+	UPROPERTY(EditAnywhere, Category = "Edge")
+	float NerveForDrop = 0.3f;
+
+	UPROPERTY(EditAnywhere, Category = "Edge")
+	float NervePerMetre = 0.3f;
+
+	UPROPERTY(EditAnywhere, Category = "Edge")
+	float NerveForDeepest = 1.2f;
 
 	/**
 	 * Keeps a velocity from carrying the cat over the edge. Pushed out over it, the cat stops altogether. Pushed along it,
@@ -48,6 +58,9 @@ public:
 	/** The way over the edge, flat. Zero when there is none close by. */
 	const FVector& GetOut() const { return Out; }
 
+	/** Whether there is water below the edge. */
+	bool IsAboveWater() const { return bWater; }
+
 	/** At the edge, and asked to go on. */
 	bool IsHesitating() const { return bHesitating; }
 
@@ -55,19 +68,25 @@ public:
 	float GetNerve() const { return Nerve; }
 
 private:
-	/** Looks along a direction for the end of the ground above water. Returns how far a small ball rolls before it drops off, in cm, or a negative number. */
-	float FindEnd(const FVector& Along, float Furthest) const;
-	bool HasGround(const FVector& Place) const;
+	/**
+	 * Follows the ground along a direction, also down stairs and slopes, to where it ends. Returns how far a small ball rolls
+	 * before it drops off, in cm, or a negative number. OutOver is a place in the air just past that.
+	 */
+	float FindEnd(const FVector& Along, float Furthest, FVector* OutOver = nullptr) const;
 
-	/** Whether a cat that runs off here as fast as it came would end up in the water, past whatever lies at the foot of the wall. */
-	bool FallsIntoWater(const FVector& From, const FVector& Along) const;
+	/** Puts a place on the ground there. Returns false if there is none within a step. */
+	bool FindGround(FVector& Place) const;
+
+	/** What is below the end of the ground: water, or a drop of how many cm. */
+	void LookDown(const FVector& Over);
 
 	/** Whether a push means over the edge, rather than along it or away from it. */
 	bool IsOutward(const FVector& Push) const;
 
 	FVector Out = FVector::ZeroVector;
 	float Left = 0.f;   // cm until the cat stands at the edge
-	float Rush = 0.f;   // cm/s: how fast it came to this edge. Braking does not make the drop any safer.
+	float Drop = 0.f;   // cm
 	float Nerve = 0.f;
+	bool bWater = false;
 	bool bHesitating = false;
 };

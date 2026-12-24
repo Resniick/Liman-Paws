@@ -6,6 +6,8 @@
 #include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatCharacter.h"
+#include "Cat/CatEdgeComponent.h"
+#include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
 #include "Core/GameEventSubsystem.h"
@@ -375,6 +377,63 @@ bool FBalanceScreenTest::RunTest(const FString& Parameters)
 		Picture(0.35f, FString::Printf(TEXT("%s3.png"), Spot.Name), false);
 		Picture(0.2f, FString::Printf(TEXT("%s4.png"), Spot.Name), false);
 		Later(0.f, [] { Press(EKeys::W, false); });
+	}
+	return true;
+}
+
+/** The cat walking to the edge of things with a real key held down, stopping there and jumping down. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJumpDownScreenTest, "LimanScreen.JumpDown", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FJumpDownScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, []
+	{
+		SkipStory();
+		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
+	});
+	/** Places are relative to the piece. The cat stands there and walks towards Way. */
+	struct FSpot { const TCHAR* Name; const TCHAR* Piece; FVector At; float Way; FVector Eye; };
+	static const FSpot Spots[] = {
+		{ TEXT("DownSeat"), TEXT("SM_Bench"), FVector(6.f, 0.f, 48.f), 180.f, FVector(-50.f, 210.f, 25.f) },
+		{ TEXT("DownBack"), TEXT("SM_Bench"), FVector(37.5f, 0.f, 95.f), 0.f, FVector(40.f, 260.f, 10.f) },
+		{ TEXT("DownBarrel"), TEXT("SM_Barrel"), FVector(0.f, 0.f, 92.f), 90.f, FVector(230.f, 50.f, 10.f) }
+	};
+	for (const FSpot& Spot : Spots)
+	{
+		Later(0.f, [this, &Spot]
+		{
+			for (TActorIterator<AStaticMeshActor> It(PlayedWorld()); It; ++It)
+			{
+				const UStaticMesh* Mesh = It->GetStaticMeshComponent()->GetStaticMesh();
+				if (Mesh && Mesh->GetName() == Spot.Piece)
+				{
+					const FTransform& There = It->GetActorTransform();
+					ACatCharacter* Cat = CastChecked<ACatCharacter>(Player()->GetPawn());
+					Cat->GetBehavior()->StopAction();
+					Cat->SetActorLocationAndRotation(There.TransformPosition(Spot.At + FVector(0.f, 0.f, 16.f)), FRotator(0.f, There.Rotator().Yaw + Spot.Way, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+					Player()->SetControlRotation(FRotator(0.f, There.Rotator().Yaw + Spot.Way, 0.f));
+					ACameraActor* Eye = CastChecked<ACameraActor>(Player()->GetViewTarget());
+					const FVector From = There.TransformPosition(Spot.At + Spot.Eye), At = There.TransformPosition(Spot.At + FRotator(0.f, Spot.Way, 0.f).Vector() * 35.f) - FVector(0.f, 0.f, Spot.At.Z * 0.4f);
+					Eye->SetActorLocationAndRotation(From, (At - From).Rotation());
+					Eye->GetCameraComponent()->SetFieldOfView(48.f);
+					return;
+				}
+			}
+			AddError(FString::Printf(TEXT("There is no %s in the harbor"), Spot.Piece));
+		});
+		Later(0.5f, [] { Press(EKeys::W, true); });
+		for (int32 Shot = 0; Shot < 10; ++Shot)
+		{
+			Later(0.12f, [this, &Spot, Shot]
+			{
+				const ACatCharacter* Cat = CastChecked<ACatCharacter>(Player()->GetPawn());
+				AddInfo(FString::Printf(TEXT("%s%d: %s, falling %d, nerve %.2f, landing found %d"), Spot.Name, Shot, *Cat->GetActorLocation().ToCompactString(), Cat->GetCatMovement()->IsFalling(), Cat->GetEdge()->GetNerve(), Cat->GetLeap()->HasTarget()));
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectDir() / TEXT("Saved/Pictures") / FString::Printf(TEXT("%s%d.png"), Spot.Name, Shot), false, false);
+			});
+		}
+		Later(0.1f, [] { Press(EKeys::W, false); });
 	}
 	return true;
 }

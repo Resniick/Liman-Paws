@@ -13,6 +13,9 @@ namespace LimanLeap
 	constexpr float Runs = 200.f;       // cm/s: faster than this it jumps out of its stride
 	constexpr float Inset = 20.f;       // cm from the edge to where the middle of the cat lands, so that its hind paws have ground too
 	constexpr float Thinnest = 2.5f;    // cm: something thinner is not to be stood on
+	constexpr float DeepestDown = 1000.f; // cm below its feet that it looks for a way down
+	constexpr float FurthestDown = 130.f; // cm ahead
+	constexpr float Stance = 14.f;        // cm from the middle of the cat to its paws
 	constexpr float Narrow = 16.f;      // cm: less than this is a rail or a rim, and the cat looks for something better behind it
 	constexpr float Deepest = 130.f;    // cm below its feet that the cat looks for something to land on
 	constexpr float Room = 27.f;        // cm between the cat and the edge when it takes off
@@ -48,6 +51,7 @@ bool UCatLeapComponent::Request()
 	const FVector Push = Movement->GetCurrentAcceleration().GetSafeNormal2D();
 	Direction = Push.IsZero() ? GetOwner()->GetActorForwardVector().GetSafeNormal2D() : Push;
 	bOnTheRun = Movement->Velocity.Size2D() > LimanLeap::Runs;
+	bDown = false;
 	bTarget = Look(Direction);
 	const FVector Way = Landing - GetFeet();
 	Effort = bTarget ? FMath::Clamp(FMath::Max(float(Way.Z) / HighestRise, 0.8f * (float(Way.Size2D()) - 60.f) / (ReachAcrossWater - 60.f)), 0.f, 1.f) : 0.f;
@@ -61,8 +65,22 @@ void UCatLeapComponent::Consider(const FVector& Way)
 {
 	if (Phase == EPhase::None)
 	{
-		bOnTheRun = false;
+		bOnTheRun = bDown = false;
 		bTarget = Look(Way.GetSafeNormal2D());
+	}
+}
+
+void UCatLeapComponent::ConsiderDown(const FVector& Way, const FVector& Out)
+{
+	if (Phase == EPhase::None)
+	{
+		bOnTheRun = false;
+		bDown = true;
+		bTarget = FindWayDown(Way.GetSafeNormal2D()) || FindWayDown(Out);
+		for (const float Aside : { 30.f, -30.f, 60.f, -60.f })
+		{
+			bTarget = bTarget || FindWayDown(Out.RotateAngleAxis(Aside, FVector::UpVector));
+		}
 	}
 }
 
@@ -79,7 +97,7 @@ void UCatLeapComponent::Spring(const FVector& Open, float Height, float Speed)
 
 FCatLeap UCatLeapComponent::PlanOnto(const FVector& Place, float EdgeAhead) const
 {
-	return FCatLeap::Onto(GetFeet(), Place, EdgeAhead - GetOwner()->GetSimpleCollisionRadius() - 1.f, Clearance, FMath::Abs(Movement->GetGravityZ()));
+	return FCatLeap::Onto(GetFeet(), Place, EdgeAhead - GetOwner()->GetSimpleCollisionRadius() - 1.f, bDown ? ClearanceDown : Clearance, FMath::Abs(Movement->GetGravityZ()));
 }
 
 void UCatLeapComponent::LaunchOnto()
@@ -276,6 +294,59 @@ bool UCatLeapComponent::FindLanding(const FVector& Along, bool& bOutWater)
 		Perch = Near;
 	}
 	return Perch >= 0.f;
+}
+
+bool UCatLeapComponent::FindWayDown(const FVector& Along)
+{
+	const FVector Feet = GetFeet();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatWayDown), false, GetOwner());
+	constexpr float Step = 6.f;
+	bool bPast = false; // the end of what it stands on
+	float Best = TNumericLimits<float>::Max();
+	for (float Ahead = Step; Ahead <= LimanLeap::FurthestDown; Ahead += Step)
+	{
+		FVector Place = Feet + Along * Ahead;
+		FHitResult Hit;
+		const bool bGround = GetWorld()->SweepSingleByObjectType(Hit, Place + FVector(0.f, 0.f, LimanLeap::LowestRise + LimanLeap::Paw), Place - FVector(0.f, 0.f, LimanLeap::DeepestDown), FQuat::Identity,
+			LimanLeap::Solid, FCollisionShape::MakeSphere(LimanLeap::Paw), Query);
+		if (bGround && Hit.bStartPenetrating)
+		{
+			break; // A wall, or something else to jump up onto.
+		}
+		bPast |= !bGround || Hit.ImpactPoint.Z < Feet.Z - LimanLeap::LowestRise;
+		if (!bPast || !bGround || Hit.ImpactNormal.Z < Movement->GetWalkableFloorZ() || AWaterReturnVolume::Covers(*GetWorld(), Hit.ImpactPoint))
+		{
+			continue;
+		}
+		Place.Z = Hit.ImpactPoint.Z;
+		const float Drop = FMath::Max(Feet.Z - Place.Z, 0.f), Ideal = FMath::Min(36.f + 0.25f * Drop, 110.f);
+		float Cost = FMath::Abs(Ahead - Ideal) + 0.15f * Drop;
+		const FCatFooting Footing = FCatFooting::Feel(Place, [this](const FVector& At, float& OutHeight) { return FCatFooting::Look(*GetOwner(), At, OutHeight); });
+		if (Footing.Kind == FCatFooting::EKind::None)
+		{
+			continue;
+		}
+		if (Footing.IsNarrow())
+		{
+			Place = Footing.Middle;
+			Cost += 60.f; // Only when there is nothing better.
+		}
+		for (const float Paws : { -LimanLeap::Stance, LimanLeap::Stance })
+		{
+			float Height;
+			if (FCatFooting::Look(*GetOwner(), Place + Along * Paws, Height) != ECatGround::Ground || FMath::Abs(Height - Place.Z) > 6.f)
+			{
+				Cost += 30.f; // Its front or hind paws would hang over an edge.
+			}
+		}
+		if (Cost < Best && CanReach(Place, Ahead))
+		{
+			Best = Cost;
+			Landing = Edge = Place;
+			Direction = (Place - Feet).GetSafeNormal2D();
+		}
+	}
+	return Best < TNumericLimits<float>::Max();
 }
 
 bool UCatLeapComponent::CanReach(const FVector& Place, float EdgeAhead) const

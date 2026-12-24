@@ -395,14 +395,19 @@ bool FLeapFarTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeOtherTest, "LimanPaws.Cat.Edge.OnlyWaterMakesItStop", LimanTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeOtherTest, "LimanPaws.Cat.Edge.StopsAboveLandAndBoatsToo", LimanTestFlags)
 bool FEdgeOtherTest::RunTest(const FString& Parameters)
 {
 	for (const bool bBoat : { false, true })
 	{
 		FQuay Quay(/*bWater*/ bBoat, bBoat);
-		Quay.Walk(3.2f);
-		TestTrue(bBoat ? TEXT("It walks off onto a boat") : TEXT("It walks off onto dry land"), Quay.Cat->GetActorLocation().X > 215.f && Quay.Cat->GetActorLocation().Z < 0.f);
+		Quay.WalkToEdge();
+		const FString What = bBoat ? TEXT("Above a boat: ") : TEXT("Above dry land: ");
+		TestTrue(What + TEXT("it stops"), Quay.Cat->GetEdge()->IsHesitating() && Quay.IsAshore());
+		Quay.Walk(1.4f);
+		Quay.Run(1.f);
+		TestEqual(What + TEXT("pushed on, it is down there"), FeetAbove(Quay), bBoat ? -50.f : -300.f, 3.f);
+		TestTrue(What + TEXT("on its feet"), Quay.Cat->GetCatMovement()->IsMovingOnGround());
 	}
 	FQuay Quay;
 	Quay.WalkToEdge();
@@ -412,7 +417,7 @@ bool FEdgeOtherTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeBoulderTest, "LimanPaws.Cat.Edge.DoesNotRunPastABoulderIntoTheWater", LimanTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeBoulderTest, "LimanPaws.Cat.Edge.JumpsDownOntoABoulderNotPastIt", LimanTestFlags)
 bool FEdgeBoulderTest::RunTest(const FString& Parameters)
 {
 	for (const float FramesPerSecond : { 60.f, 30.f, 15.f })
@@ -423,21 +428,130 @@ bool FEdgeBoulderTest::RunTest(const FString& Parameters)
 			Quay.SpawnBox(FVector(240.f, 0.f, -90.f), FVector(60.f, 300.f, 60.f)); // At the foot of the wall, its top 30 cm above the water.
 			Quay.Cat->GetCatMovement()->bWantsToSprint = bSprint;
 			const FString What = FString::Printf(TEXT("%s at %.0f frames a second: "), bSprint ? TEXT("Sprinting") : TEXT("Walking"), FramesPerSecond);
-			if (bSprint)
+			Quay.WalkToEdge(FVector::ForwardVector, FramesPerSecond);
+			TestTrue(What + TEXT("it stops"), Quay.Cat->GetEdge()->IsHesitating() && Quay.IsAshore());
+			Quay.Walk(0.7f, FVector::ForwardVector, FramesPerSecond);
+			Quay.Run(0.8f);
+			TestEqual(What + TEXT("then it is on the boulder"), FeetAbove(Quay), -60.f, 3.f);
+			TestTrue(What + TEXT("and stays on it"), Quay.Cat->GetCatMovement()->IsMovingOnGround());
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeDropTest, "LimanPaws.Cat.Edge.JumpsDownFromEverythingItStandsOn", LimanTestFlags)
+bool FEdgeDropTest::RunTest(const FString& Parameters)
+{
+	for (const float FramesPerSecond : { 60.f, 20.f })
+	{
+		for (const bool bSprint : { false, true })
+		{
+			float LastPause = 0.f;
+			for (const float High : { 20.f, 45.f, 95.f, 250.f }) // a crate, a bench, the back of a bench, a wall
 			{
-				Quay.WalkToEdge(FVector::ForwardVector, FramesPerSecond);
-				TestTrue(What + TEXT("it would fly past the boulder, so it stops"), Quay.Cat->GetEdge()->IsHesitating() && Quay.IsAshore());
-				Quay.Walk(0.2f, FVector::ForwardVector, FramesPerSecond);
-				const FVector From = Quay.Cat->GetActorLocation();
-				Quay.Walk(0.4f, FVector::ForwardVector, FramesPerSecond);
-				TestTrue(What + TEXT("and stands still"), Quay.IsAshore() && FVector::Dist2D(From, Quay.Cat->GetActorLocation()) < 1.f);
+				FCatGame Game;
+				Game.SpawnBox(FVector(-140.f, 0.f, High / 2.f), FVector(400.f, 300.f, High)); // It ends at X = 60.
+				Game.Cat->TeleportTo(FVector(-100.f, 0.f, High + 16.f), FRotator::ZeroRotator);
+				Game.Run(0.2f);
+				Game.Cat->GetCatMovement()->bWantsToSprint = bSprint;
+				const float Frame = 1.f / FramesPerSecond;
+				float Pause = 0.f, Highest = 0.f, Last = High, Fell = 0.f;
+				FVector Stood = FVector::ZeroVector, Left = FVector::ZeroVector;
+				bool bLeft = false;
+				for (float Time = 0.f; Time < 6.f && !(bLeft && Game.Cat->GetCatMovement()->IsMovingOnGround()); Time += Frame)
+				{
+					const bool bStood = Game.Cat->GetEdge()->IsHesitating();
+					Game.Run(Frame, [&] { Game.Cat->AddMovementInput(FVector::ForwardVector); }, FramesPerSecond);
+					if (Game.Cat->GetCatMovement()->IsMovingOnGround() && Game.Cat->GetEdge()->IsHesitating())
+					{
+						if (!bStood) { Stood = Game.Cat->GetActorLocation(); }
+						Left = Game.Cat->GetActorLocation();
+						Pause += Frame;
+					}
+					bLeft |= Game.Cat->GetCatMovement()->IsFalling();
+					Highest = FMath::Max(Highest, FeetHeight(Game));
+				}
+				const FString What = FString::Printf(TEXT("%s off %.0f cm at %.0f frames a second: "), bSprint ? TEXT("Sprinting") : TEXT("Walking"), High, FramesPerSecond);
+				TestTrue(What + FString::Printf(TEXT("it stops for a moment (%.2f s)"), Pause), Pause > 0.25f && Pause < 1.35f);
+				TestTrue(What + TEXT("the higher, the longer"), Pause > LastPause - 0.01f);
+				LastPause = Pause;
+				TestTrue(What + FString::Printf(TEXT("with its paws on the edge, standing still (%.1f to %.1f)"), Stood.X, Left.X), Stood.X > 40.f && Left.X < 53.f && Left.X - Stood.X < 4.f);
+				TestTrue(What + FString::Printf(TEXT("it jumps rather than falls (%.1f cm up)"), Highest - High), Highest - High > 3.5f && Highest - High < 20.f);
+				TestEqual(What + TEXT("it lands"), FeetHeight(Game), 0.f, 4.f);
+				TestTrue(What + FString::Printf(TEXT("clear of the side (%.0f)"), Game.Cat->GetActorLocation().X), Game.Cat->GetActorLocation().X > 72.f && Game.Cat->GetActorLocation().X < 180.f);
+			}
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeBelowTest, "LimanPaws.Cat.Edge.TakesTheEasyWayDown", LimanTestFlags)
+bool FEdgeBelowTest::RunTest(const FString& Parameters)
+{
+	const auto Try = [](FCatGame& Game, float High)
+	{
+		Game.SpawnBox(FVector(-140.f, 0.f, High / 2.f), FVector(400.f, 300.f, High));
+		Game.Cat->TeleportTo(FVector(0.f, 0.f, High + 16.f), FRotator::ZeroRotator);
+		Game.Run(0.2f);
+		for (int32 Frame = 0; Frame < 200 && !Game.Cat->GetLeap()->IsLeaping(); ++Frame) { Game.Run(1.f / 60.f, [&] { Game.Cat->AddMovementInput(FVector::ForwardVector); }); }
+		Game.Run(0.9f);
+	};
+	{
+		FCatGame Game;
+		Game.SpawnBox(FVector(100.f, 0.f, 25.f), FVector(60.f, 200.f, 50.f));
+		Try(Game, 110.f);
+		TestEqual(TEXT("A crate below is a step on the way down"), FeetHeight(Game), 50.f, 3.f);
+	}
+	{
+		// Two edges after each other on a very slow PC: at the second one it does not jump to where it landed before.
+		FCatGame Game;
+		Game.SpawnBox(FVector(130.f, 0.f, 25.f), FVector(140.f, 200.f, 50.f));
+		Try(Game, 110.f);
+		TestEqual(TEXT("First onto the crate"), FeetHeight(Game), 50.f, 3.f);
+		Game.Run(4.f, [&] { Game.Cat->AddMovementInput(FVector::ForwardVector); }, 3.f);
+		TestEqual(TEXT("then onto the ground"), FeetHeight(Game), 0.f, 3.f);
+		TestTrue(TEXT("on the far side"), Game.Cat->GetActorLocation().X > 210.f);
+	}
+	{
+		FCatGame Game;
+		Game.SpawnBox(FVector(180.f, 0.f, 40.f), FVector(200.f, 200.f, 80.f));
+		Try(Game, 80.f);
+		TestEqual(TEXT("A gap too narrow for a cat is jumped across"), FeetHeight(Game), 80.f, 3.f);
+		TestTrue(FString::Printf(TEXT("with all its paws on the other side (%.0f)"), Game.Cat->GetActorLocation().X), Game.Cat->GetActorLocation().X > 91.f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEdgeStairsTest, "LimanPaws.Cat.Edge.StairsAndSlopesAreNoEdges", LimanTestFlags)
+bool FEdgeStairsTest::RunTest(const FString& Parameters)
+{
+	for (const bool bSprint : { false, true })
+	{
+		for (const bool bSlope : { false, true })
+		{
+			FCatGame Game;
+			constexpr int32 Steps = 16;
+			constexpr float Rise = 12.5f, Run = 35.f;
+			constexpr float Top = Steps * Rise;
+			Game.SpawnBox(FVector(-150.f, 0.f, Top / 2.f), FVector(300.f, 300.f, Top));
+			if (bSlope)
+			{
+				const float Down = FMath::RadiansToDegrees(FMath::Atan2(Top, Steps * Run)), Long = FMath::Sqrt(FMath::Square(Top) + FMath::Square(Steps * Run));
+				const FRotator Tilt(-Down, 0.f, 0.f);
+				Game.SpawnBox(FVector(Steps * Run / 2.f, 0.f, Top / 2.f) - Tilt.RotateVector(FVector(0.f, 0.f, 10.f)), FVector(Long, 300.f, 20.f))->SetActorRotation(Tilt);
 			}
 			else
 			{
-				Quay.Walk(3.f, FVector::ForwardVector, FramesPerSecond);
-				TestEqual(What + TEXT("it steps down onto the boulder"), FeetAbove(Quay), -60.f, 3.f);
-				TestTrue(What + TEXT("and stays on it"), Quay.Cat->GetCatMovement()->IsMovingOnGround());
+				for (int32 Step = 1; Step < Steps; ++Step) { Game.SpawnBox(FVector((Step - 0.5f) * Run, 0.f, (Top - Step * Rise) / 2.f), FVector(Run, 300.f, Top - Step * Rise)); }
 			}
+			Game.Cat->TeleportTo(FVector(-120.f, 0.f, Top + 16.f), FRotator::ZeroRotator);
+			Game.Run(0.2f);
+			Game.Cat->GetCatMovement()->bWantsToSprint = bSprint;
+			int32 Stopped = 0;
+			Game.Run(bSprint ? 2.2f : 7.5f, [&] { Game.Cat->AddMovementInput(FVector::ForwardVector); Stopped += Game.Cat->GetEdge()->IsHesitating(); });
+			const FString What = FString::Printf(TEXT("%s down %s: "), bSprint ? TEXT("Sprinting") : TEXT("Walking"), bSlope ? TEXT("a slope") : TEXT("stairs"));
+			TestEqual(What + TEXT("it never stops"), Stopped, 0);
+			TestTrue(What + FString::Printf(TEXT("and gets down (%.0f)"), Game.Cat->GetActorLocation().X), FeetHeight(Game) < 4.f && Game.Cat->GetActorLocation().X > Steps * Run);
 		}
 	}
 	return true;

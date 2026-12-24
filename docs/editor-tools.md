@@ -103,6 +103,7 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanScreen.Rub -Game`: the cat against someone's legs, and being petted
 - `Tools/run-tests.ps1 -Filter LimanScreen.Clothes -Game`: everyone's clothes with the cat against them, standing and petting it
 - `Tools/run-tests.ps1 -Filter LimanScreen.Balance -Game`: the cat on narrow things: standing, walking and lying down
+- `Tools/run-tests.ps1 -Filter LimanScreen.JumpDown -Game`: the cat stopping at the edge of a bench and a barrel, and jumping down
 - `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
 - `Tools/run-tests.ps1 -Filter LimanVisual.Bending -Render`: everyone bending down, to see whether clothes come through each other
 - `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in twelve pictures, and the cat on the quay
@@ -120,6 +121,9 @@ How the cat moves is decided by code, not by animation files. `CatSteps` puts ea
 `CatPose` bends the body to suit, and `UPosedMeshComponent` shows it. The table of gaits is at the top of `CatPose.cpp`.
 `CatTail` gives the tail its moods. The eyelids are bones too: `lid_shares` in `cat_shape.py` says how much of the skin around
 the eyes goes along with them. `Tools/run-tests.ps1 -Filter LimanVisual.CatMoods -Render` takes pictures of both.
+
+At every drop higher than a step `UCatEdgeComponent` stops the cat. While it makes up its mind, `UCatLeapComponent` looks for a
+place to come down: near, with room for all four paws, and rather on a crate on the way than all the way to the ground.
 
 On narrow things `CatFooting` feels where there is something to stand on, `UCatBalanceComponent` keeps the cat above it, and
 the paws go there one in front of the other. Near people, `UCatPoseComponent` looks 0.3 seconds ahead along the way round

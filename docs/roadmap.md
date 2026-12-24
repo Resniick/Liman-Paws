@@ -56,6 +56,7 @@ And after playing that:
 11. Balancing: on a rail, the back of a bench or a bollard the paws go where there is something to stand on
 12. A brisk walk between walking and sprinting
 13. Clothes that give way to the cat, and a cat that keeps its head, tail and paws out of people
+14. Stopping at every edge, not only above water, and jumping down from it
 
 ## After 0.2
 

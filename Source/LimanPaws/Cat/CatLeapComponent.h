@@ -42,6 +42,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Leap")
 	float HopHeight = 42.f;
 
+	/** The same for a jump down, where it only has to get away from the edge. */
+	UPROPERTY(EditAnywhere, Category = "Leap")
+	float ClearanceDown = 5.f;
+
 	/** Seconds the cat gathers itself: for a hop, and for the hardest jump it can make. */
 	UPROPERTY(EditAnywhere, Category = "Leap")
 	float GatherForHop = 0.16f;
@@ -58,6 +62,9 @@ public:
 
 	/** Looks for something to land on that way, without jumping yet. HasTarget and GetLanding tell what it found. */
 	void Consider(const FVector& Way);
+
+	/** Looks for the best place to come down past the end of the ground, that way or else straight Out. */
+	void ConsiderDown(const FVector& Way, const FVector& Out);
 
 	/** Jumps at once onto what Consider found, or else out into the open, this high and this fast. */
 	void Spring(const FVector& Open, float Height, float Speed);
@@ -99,6 +106,9 @@ private:
 	/** Looks along a direction for the nearest thing with room for a cat on top. bOutWater is whether there is water just ahead. */
 	bool FindLanding(const FVector& Along, bool& bOutWater);
 
+	/** Looks along a direction for a place to come down: not too far, and rather a crate on the way than all the way to the ground. */
+	bool FindWayDown(const FVector& Along);
+
 	/** Whether a cat fits on a place, and through the air on its way there. */
 	bool CanReach(const FVector& Place, float EdgeAhead) const;
 
@@ -121,6 +131,7 @@ private:
 	FVector Landing = FVector::ZeroVector;
 	FVector Edge = FVector::ZeroVector; // the near edge of what the cat jumps onto
 	bool bTarget = false;
+	bool bDown = false;
 	bool bOnTheRun = false;
 	float Time = 0.f; // seconds in this phase
 	float GatherSeconds = 0.f;
