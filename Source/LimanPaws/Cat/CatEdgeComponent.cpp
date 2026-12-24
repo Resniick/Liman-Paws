@@ -4,7 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "World/WaterReturnVolume.h"
 
-namespace
+namespace LimanEdge
 {
 	constexpr float Feeler = 5.f;    // cm: gaps narrower than twice this are not an edge
 	constexpr float StepDown = 22.f; // cm the ground may drop and still be ground
@@ -17,8 +17,8 @@ bool UCatEdgeComponent::HasGround(const FVector& Place) const
 {
 	FHitResult Hit;
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatEdge), false, GetOwner());
-	return GetWorld()->SweepSingleByObjectType(Hit, Place + FVector(0.f, 0.f, 16.f + Feeler), Place + FVector(0.f, 0.f, Feeler - StepDown), FQuat::Identity,
-		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(Feeler), Query);
+	return GetWorld()->SweepSingleByObjectType(Hit, Place + FVector(0.f, 0.f, 16.f + LimanEdge::Feeler), Place + FVector(0.f, 0.f, LimanEdge::Feeler - LimanEdge::StepDown), FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(LimanEdge::Feeler), Query);
 }
 
 float UCatEdgeComponent::FindEnd(const FVector& Along, float Furthest) const
@@ -31,7 +31,7 @@ float UCatEdgeComponent::FindEnd(const FVector& Along, float Furthest) const
 		{
 			continue;
 		}
-		if (!AWaterReturnVolume::IsBelow(*GetWorld(), Feet + Along * (Ahead + Beyond), GetOwner()))
+		if (!AWaterReturnVolume::IsBelow(*GetWorld(), Feet + Along * (Ahead + LimanEdge::Beyond), GetOwner()))
 		{
 			return -1.f; // A step, a boat, or a drop onto dry land.
 		}
@@ -56,7 +56,7 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 	{
 		return;
 	}
-	const float Closest = StandBack + Feeler + 8.f;
+	const float Closest = StandBack + LimanEdge::Feeler + 8.f;
 	const float Furthest = Closest + Speed * Speed / (2.f * Brake) + Speed * Seconds;
 	float Ahead = FindEnd(Along, Furthest);
 	if (Ahead < 0.f && !Before.IsZero())
@@ -71,7 +71,7 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 	// Two more looks, a little to either side, show which way the edge runs. The ball always drops off equally far past
 	// the edge, so its middle follows a line beside it.
 	Out = Along;
-	const FVector Sides[2] = { Along.RotateAngleAxis(-Aside, FVector::UpVector), Along.RotateAngleAxis(Aside, FVector::UpVector) };
+	const FVector Sides[2] = { Along.RotateAngleAxis(-LimanEdge::Aside, FVector::UpVector), Along.RotateAngleAxis(LimanEdge::Aside, FVector::UpVector) };
 	const float Far[2] = { FindEnd(Sides[0], Furthest * 1.6f), FindEnd(Sides[1], Furthest * 1.6f) };
 	const int32 Seen = Far[0] >= 0.f ? 0 : 1;
 	if (Far[Seen] >= 0.f)
@@ -83,7 +83,7 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 			Out = FVector::DotProduct(Across, Along) < 0.f ? -Across : Across;
 		}
 	}
-	Left = FMath::Max(Ahead * float(FVector::DotProduct(Along, Out)) - Feeler - StandBack, 0.f);
+	Left = FMath::Max(Ahead * float(FVector::DotProduct(Along, Out)) - LimanEdge::Feeler - StandBack, 0.f);
 	const float Allowed = FMath::Min(FMath::Sqrt(2.f * Brake * Left), Left / FMath::Max(Seconds, 0.001f));
 	const float Over = FVector::DotProduct(Velocity, Out) - Allowed;
 	if (Over > 0.f)
@@ -94,7 +94,7 @@ void UCatEdgeComponent::Hold(FVector& Velocity, const FVector& Push, float Secon
 
 bool UCatEdgeComponent::Advance(float Seconds, const FVector& Push, bool bPushed)
 {
-	bHesitating = bPushed && !Out.IsZero() && Left < AtEdge && FVector::DotProduct(Push.GetSafeNormal2D(), Out) > 0.65f;
+	bHesitating = bPushed && !Out.IsZero() && Left < LimanEdge::AtEdge && FVector::DotProduct(Push.GetSafeNormal2D(), Out) > 0.65f;
 	Nerve = FMath::Clamp(Nerve + (bHesitating ? Seconds / NerveSeconds : -Seconds * 3.f), 0.f, 1.f);
 	return bHesitating && Nerve >= 1.f;
 }

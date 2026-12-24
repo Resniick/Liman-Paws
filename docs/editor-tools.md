@@ -115,8 +115,10 @@ How the cat moves is decided by code, not by animation files. `CatSteps` puts ea
 `Tools/find-private.ps1` looks through every file, assets included, for this computer's folders and user name. Unreal
 writes them into some imported files.
 
-When C++ has changed, also run `Tools/build.ps1 -Target LimanPaws -Configuration Shipping`. Tests run in the editor, where
-functions exist that the finished game does not have.
+When C++ has changed, also run `Tools/build.ps1 -Merged` and `Tools/build.ps1 -Target LimanPaws -Configuration Shipping`.
+Tests run in the editor, where functions exist that the finished game does not have. And Unreal merges files once they
+are committed, so two files that use one name for different things only clash then. Constants of a file therefore live in
+a namespace of their own, such as `LimanLeap`.
 
 ## Making a release
 

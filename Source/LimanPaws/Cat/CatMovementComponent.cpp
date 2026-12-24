@@ -6,7 +6,7 @@
 #include "Cat/CatStaminaComponent.h"
 #include "GameFramework/Actor.h"
 
-namespace
+namespace LimanPlunge
 {
 	constexpr float PlungeHeight = 32.f; // cm: up and well away from the quay wall
 	constexpr float PlungeSpeed = 210.f; // cm/s
@@ -106,7 +106,7 @@ void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 		}
 		else if (Edge->Advance(DeltaTime, GetCurrentAcceleration(), !Behavior || !Behavior->GetTarget()))
 		{
-			Leap->Spring(Edge->GetOut(), PlungeHeight, PlungeSpeed);
+			Leap->Spring(Edge->GetOut(), LimanPlunge::PlungeHeight, LimanPlunge::PlungeSpeed);
 			Edge->Leave();
 		}
 	}

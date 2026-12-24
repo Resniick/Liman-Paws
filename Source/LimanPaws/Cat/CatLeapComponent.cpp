@@ -5,7 +5,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 
-namespace
+namespace LimanLeap
 {
 	constexpr float LowestRise = 15.f;  // cm: anything lower the cat simply walks up
 	constexpr float Runs = 200.f;       // cm/s: faster than this it jumps out of its stride
@@ -43,7 +43,7 @@ bool UCatLeapComponent::Request()
 	}
 	const FVector Push = Movement->GetCurrentAcceleration().GetSafeNormal2D();
 	Direction = Push.IsZero() ? GetOwner()->GetActorForwardVector().GetSafeNormal2D() : Push;
-	bOnTheRun = Movement->Velocity.Size2D() > Runs;
+	bOnTheRun = Movement->Velocity.Size2D() > LimanLeap::Runs;
 	bTarget = FindLanding(Direction, bOnTheRun ? RunningReach : Reach);
 	Effort = bTarget ? FMath::Clamp((Landing.Z - GetFeet().Z) / HighestRise, 0.f, 1.f) : 0.f;
 	GatherSeconds = bOnTheRun ? GatherOnTheRun : FMath::Lerp(GatherForHop, GatherForHighest, Effort);
@@ -71,7 +71,7 @@ void UCatLeapComponent::Launch(const FCatLeap& Leap)
 FVector UCatLeapComponent::GetDrift() const
 {
 	const float Gap = FVector::DotProduct(Edge - GetFeet(), Direction);
-	return bTarget && Gap < Room ? Direction * -FMath::Min((Room - Gap) * 6.f, 55.f) : FVector::ZeroVector;
+	return bTarget && Gap < LimanLeap::Room ? Direction * -FMath::Min((LimanLeap::Room - Gap) * 6.f, 55.f) : FVector::ZeroVector;
 }
 
 void UCatLeapComponent::Advance(float Seconds)
@@ -100,7 +100,7 @@ void UCatLeapComponent::Advance(float Seconds)
 			else
 			{
 				const bool bGoing = !Movement->GetCurrentAcceleration().IsNearlyZero();
-				Launch(FCatLeap::Free(Feet, Direction, HopHeight, FMath::Max(Pace, bGoing ? WalkingHop : StandingHop), Gravity));
+				Launch(FCatLeap::Free(Feet, Direction, HopHeight, FMath::Max(Pace, bGoing ? LimanLeap::WalkingHop : LimanLeap::StandingHop), Gravity));
 			}
 		}
 		return;
@@ -127,7 +127,7 @@ bool UCatLeapComponent::FindTop(const FVector& Place, float From, float To, floa
 {
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(CatLeap), false, GetOwner());
 	TArray<FHitResult> Hits;
-	GetWorld()->SweepMultiByObjectType(Hits, FVector(Place.X, Place.Y, From + Paw), FVector(Place.X, Place.Y, To + Paw), FQuat::Identity, Solid, FCollisionShape::MakeSphere(Paw), Query);
+	GetWorld()->SweepMultiByObjectType(Hits, FVector(Place.X, Place.Y, From + LimanLeap::Paw), FVector(Place.X, Place.Y, To + LimanLeap::Paw), FQuat::Identity, LimanLeap::Solid, FCollisionShape::MakeSphere(LimanLeap::Paw), Query);
 	// The lowest one, if there are several: the table rather than the awning above it.
 	bool bFound = false;
 	for (const FHitResult& Hit : Hits)
@@ -144,7 +144,7 @@ bool UCatLeapComponent::FindTop(const FVector& Place, float From, float To, floa
 bool UCatLeapComponent::FindLanding(const FVector& Along, float Furthest)
 {
 	const FVector Feet = GetFeet();
-	const float From = Feet.Z + HighestRise, To = Feet.Z + LowestRise;
+	const float From = Feet.Z + HighestRise, To = Feet.Z + LimanLeap::LowestRise;
 	constexpr float Step = 3.f;
 	for (float Ahead = Step; Ahead <= Furthest; Ahead += Step)
 	{
@@ -154,16 +154,16 @@ bool UCatLeapComponent::FindLanding(const FVector& Along, float Furthest)
 			continue;
 		}
 		// The feeler notices an edge a little before it is there. Then see how deep the thing is.
-		const float Near = Ahead + Paw * 0.5f;
+		const float Near = Ahead + LimanLeap::Paw * 0.5f;
 		float Deep = 0.f, There;
-		while (Deep < 2.f * Inset && FindTop(Feet + Along * (Near + Deep + Step), From, To, There) && FMath::Abs(There - Height) < 6.f)
+		while (Deep < 2.f * LimanLeap::Inset && FindTop(Feet + Along * (Near + Deep + Step), From, To, There) && FMath::Abs(There - Height) < 6.f)
 		{
 			Deep += Step;
 		}
-		const float In = FMath::Min(Inset, Deep / 2.f);
+		const float In = FMath::Min(LimanLeap::Inset, Deep / 2.f);
 		FVector Place = Feet + Along * (Near + In);
 		Place.Z = Height;
-		if (Deep >= Shallowest && CanReach(Place))
+		if (Deep >= LimanLeap::Shallowest && CanReach(Place))
 		{
 			Landing = Place;
 			Edge = Feet + Along * Near;
@@ -182,7 +182,7 @@ bool UCatLeapComponent::CanReach(const FVector& Place) const
 	const FVector Middle(0.f, 0.f, Half + 2.f), Over(0.f, 0.f, Clearance + 1.f);
 	const FVector Here = GetFeet() + Middle, There = Place + Middle;
 	const FVector Top(Here.X, Here.Y, There.Z + Over.Z);
-	return !World.OverlapAnyTestByObjectType(There, FQuat::Identity, Solid, Cat, Query)
-		&& !World.SweepTestByObjectType(Here, Top, FQuat::Identity, Solid, Cat, Query)
-		&& !World.SweepTestByObjectType(Top, There + Over, FQuat::Identity, Solid, Cat, Query);
+	return !World.OverlapAnyTestByObjectType(There, FQuat::Identity, LimanLeap::Solid, Cat, Query)
+		&& !World.SweepTestByObjectType(Here, Top, FQuat::Identity, LimanLeap::Solid, Cat, Query)
+		&& !World.SweepTestByObjectType(Top, There + Over, FQuat::Identity, LimanLeap::Solid, Cat, Query);
 }
