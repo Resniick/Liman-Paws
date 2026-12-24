@@ -853,8 +853,8 @@ def planter():
 
 # ---- Plants. The cells of the picture of leaves are in make_leaves.py.
 
-def branch(b, a, direction, long, radius, depth, tips, slot="Bark", droop=0.0, color=WHITE):
-    """A bough that divides. Collects the places where leaves grow."""
+def branch(b, a, direction, long, radius, depth, tips, slot="Bark", droop=0.0, color=WHITE, climb=12):
+    """A bough that divides. Collects the places where leaves grow. Wood thicker than `climb` is solid."""
     count = 7
     p, d = [np.asarray(a, float)], unit(np.asarray(direction, float))
     for i in range(count):
@@ -862,7 +862,7 @@ def branch(b, a, direction, long, radius, depth, tips, slot="Bark", droop=0.0, c
         p.append(p[-1] + d * long / count)
     p = np.array(p)
     b.tube(slot, color, p, np.linspace(radius, radius * 0.62, len(p)), max(5, min(14, int(radius * 0.6) + 4)), close=False)
-    for q, w in zip(p, p[1:]) if radius > 12 else ():             # thick enough to climb on
+    for q, w in zip(p, p[1:]) if radius > climb else ():          # thick enough to climb on
         b.bar(q, w, radius * 0.9)
     if depth == 0:
         tips += [(q, d) for q in p[2:]]
@@ -870,7 +870,7 @@ def branch(b, a, direction, long, radius, depth, tips, slot="Bark", droop=0.0, c
     for i in range(3 if depth > 1 else 4):
         k = b.dice.integers(3, count + 1) if i else count
         away = unit(b.dice.normal(size=3) * (1, 1, 0.55))
-        branch(b, p[k], unit(d * 0.9 + away * 0.75 + (0, 0, 0.12)), long * b.dice.uniform(0.55, 0.78), radius * 0.58 * (1 if i == 0 else 0.8), depth - 1, tips, slot, droop)
+        branch(b, p[k], unit(d * 0.9 + away * 0.75 + (0, 0, 0.12)), long * b.dice.uniform(0.55, 0.78), radius * 0.58 * (1 if i == 0 else 0.8), depth - 1, tips, slot, droop, color, climb)
 
 
 def plane_tree():

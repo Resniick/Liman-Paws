@@ -15,6 +15,7 @@ import numpy as np
 
 import liman_view as view
 import town_houses as houses
+import town_land as land
 import town_things as things
 from town_surfaces import CUT_OUT, PICTURES, PLAIN
 
@@ -34,7 +35,9 @@ PIECES = {
     "FlowerPot": things.flower_pot, "FlowerPotPieces": things.pot_pieces, "Planter": things.planter, "Cushion": things.cushion, "CatHouse": things.cat_house,
     "Fountain": things.fountain, "IceCreamCart": things.ice_cream_cart, "PlaneTree": things.plane_tree, "Cypress": things.cypress,
     "Bougainvillea": lambda: things.climber("SM_Bougainvillea", (8, 9), 0.72), "Vine": lambda: things.climber("SM_Vine", (3, 3), 0.0), "Weeds": things.weeds, "FallenLeaves": things.fallen,
-    "Lighthouse": things.lighthouse, "Hill": things.hill}
+    "Lighthouse": things.lighthouse, "Hill": things.hill,
+    "Sea": land.sea, "SeaBed": land.sea_bed, "Headland": land.headland, "OliveTree": land.olive_tree, "Palm": land.palm, "Shrub": land.shrub, "Tuft": land.tuft, "Cascade": land.cascade, "Parasol": land.parasol,
+    "PavingQuay": lambda: land.paving("SM_PavingQuay", -1488, 60, 751), "PavingLane": lambda: land.paving("SM_PavingLane", 60, 1800, 761), "PavingTerrace": lambda: land.paving("SM_PavingTerrace", 1800, 6000, 771)}
 
 
 def dress(slot):
@@ -102,7 +105,7 @@ for name in [w for w in words if w in PIECES] or PIECES:
             view.light(1.0, 3.6)
             bpy.context.object.scale = (100, 100, 1)
             bpy.context.object.location.z = -0.5
-            bpy.context.object.hide_render = name in ("Hill", "QuayEdge", "PierPiece", "Rocks", "Lighthouse")
+            bpy.context.object.hide_render = name in ("Hill", "QuayEdge", "PierPiece", "Rocks", "Lighthouse", "Sea", "SeaBed", "Headland") or name.startswith("Paving")
             low, high = build.bounds()
             for camera in [o for o in bpy.data.objects if o.type == "CAMERA"]:
                 bpy.data.objects.remove(camera)

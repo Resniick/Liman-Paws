@@ -13,8 +13,10 @@
 #include "Components/SkyLightComponent.h"
 #include "Core/LimanGameMode.h"
 #include "Engine/SkyLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/HumanPoseComponent.h"
 #include "NPC/MissionGiver.h"
@@ -402,6 +404,16 @@ bool FMapLookTest::RunTest(const FString& Parameters)
 	UTEST_TRUE("The map has a size", Mode->MapWidth > 0.f);
 	for (TActorIterator<APawn> It(&World); It; ++It) { It->SetActorHiddenInGame(true); }
 	for (TActorIterator<AMissionGiver> It(&World); It; ++It) { It->SetActorHiddenInGame(true); }
+	bool bCalm = false; // A crest of a wave would be painted as an island.
+	for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
+	{
+		if (GetNameSafe(It->GetStaticMeshComponent()->GetStaticMesh()) == TEXT("SM_Sea"))
+		{
+			It->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0)->SetScalarParameterValue(TEXT("Height"), 0.f);
+			bCalm = true;
+		}
+	}
+	UTEST_TRUE("The sea lies still", bCalm);
 
 	constexpr int32 Size = 2048;
 	const FVector Above(Mode->MapMiddle.X, Mode->MapMiddle.Y, 20000.f);

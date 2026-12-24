@@ -6,6 +6,7 @@ script without opening a window. A script must log `<file name> done` as its las
 | Asset | From a script | How |
 |---|---|---|
 | Material | Works | `MaterialEditingLibrary` |
+| Particles (Niagara) | Works | `LimanParticleLibrary` (editor only), which wraps an experimental part of Unreal; see `Tools/make_particles.py` |
 | Static mesh | Works | From Blender by FBX, with Nanite; or `DynamicMesh` and Geometry Script |
 | MetaSound | Works | `MetaSoundBuilderSubsystem`, then `MetaSoundEditorSubsystem.build_to_asset` |
 | Music import (MP3) | Works | `AssetImportTask`; no conversion to WAV needed |
@@ -33,10 +34,11 @@ Close the editor first, then run these in order. Each can be run again at any ti
 6. `Tools/make_trinket.py`: the trinket and `BP_Trinket`
 7. `Tools/make_world_sounds.py`: a splash, a find and a pet
 8. `Tools/run-blender.ps1` with `Tools/blender/make_textures.py`, `make_leaves.py` and `make_town.py`, then
-   `Tools/import_town.py`: stone, plaster, wood, tiles and water, and the 47 pieces the town is put together from
-9. `Tools/make_missions.py`: the missions
-10. `Tools/make_map.py`: the picture of the map (see below)
-11. `Tools/build_harbor.py`: the map `L_Harbor` and `BP_LimanGameMode`
+   `Tools/import_town.py`: stone, plaster, wood, tiles and water, and the 59 pieces the town is put together from
+9. `Tools/make_particles.py`: splashes, spray and dust. They ride on the same waves as the water (`Tools/liman_waves.py`)
+10. `Tools/make_missions.py`: the missions
+11. `Tools/make_map.py`: the picture of the map (see below)
+12. `Tools/build_harbor.py`: the map `L_Harbor` and `BP_LimanGameMode`
 
 The map is built entirely by the last script. Changes made to it by hand are lost when the script runs again.
 
@@ -58,7 +60,7 @@ Their clothes are cut from the shape of the body, a little too large, and fall i
 That takes a minute or two, so the result is kept until the script is run with `dress`. `make_people.py` also writes
 `HumanSkeleton.inl`, which is how the game knows where the joints are. When only shapes have changed, add `unpainted`: it
 keeps the pictures of skin and cloth and takes a quarter of the time. `LIMAN_ONLY="Ayse Kemal"` then brings in only these
-two, and `LIMAN_ONLY=clothes` only the material that all clothes share.
+two, and `LIMAN_ONLY=clothes` or `LIMAN_ONLY=skin` only the material that all clothes or faces share.
 
 Clothes give way to the cat. A third set of texture coordinates, `Order`, tells their material which garment is the
 outermost, and how many others cover each point: whatever is covered is drawn a little thinner, so that no knee comes through.
@@ -69,10 +71,13 @@ The town is made of repeating surfaces and of pieces. `liman_tile.py` lays stone
 fits onto itself, and `make_textures.py` paints them. `liman_build.py` is for shapes: boxes with worn edges, turned
 things, ropes, cloth, walls with openings. `town_houses.py` and `town_things.py` use it, and `town_surfaces.py` lists
 which surface each part has, for Blender and Unreal alike. `make_town.py HouseBay look` makes one piece and takes a
-picture. To import only some, set `LIMAN_ONLY`, for example to `materials` or `Boat Stall`.
+picture. To import only some, set `LIMAN_ONLY`, for example to `materials`, `Boat Stall` or `T_Rock T_RockShape`: a picture
+and its shape are two files.
+
+How it should look, and the numbers behind that, is in [VISUAL_STYLE.md](../VISUAL_STYLE.md).
 
 When the town has changed, the map in the book is painted again: `Tools/run-tests.ps1 -Filter LimanVisual.Map -Render`
-takes a photo from above, `Tools/run-blender.ps1 -Script Tools/blender/paint_map.py` paints it, `Tools/make_map.py`
+takes a photo from above (after `build_harbor.py`), `Tools/run-blender.ps1 -Script Tools/blender/paint_map.py` paints it, `Tools/make_map.py`
 brings it in.
 
 ## The cats' voices
@@ -106,7 +111,7 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanScreen.JumpDown -Game`: the cat stopping at the edge of a bench and a barrel, and jumping down
 - `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
 - `Tools/run-tests.ps1 -Filter LimanVisual.Bending -Render`: everyone bending down, to see whether clothes come through each other
-- `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in twelve pictures, and the cat on the quay
+- `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in fourteen pictures, the cat on the quay, and the cat falling into the sea
 - `Tools/run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo`: how fast the game is on every
   graphics quality, in five places. The log ends with what each part of a picture costs
 

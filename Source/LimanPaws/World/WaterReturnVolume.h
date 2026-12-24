@@ -6,6 +6,8 @@
 
 class ACharacter;
 class UBoxComponent;
+class UNiagaraComponent;
+class UNiagaraSystem;
 class UPrimitiveComponent;
 class USoundBase;
 
@@ -24,6 +26,17 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	TObjectPtr<USoundBase> Splash;
+
+	/** Drops, foam and a ring where something goes in. */
+	UPROPERTY(EditAnywhere, Category = "Water")
+	TObjectPtr<UNiagaraSystem> SplashLook;
+
+	/** Ripples and foam around something that paddles, for as long as it does. */
+	UPROPERTY(EditAnywhere, Category = "Water")
+	TObjectPtr<UNiagaraSystem> PaddleLook;
+
+	/** How large a splash is when something falls in at this speed in cm/s. 1 is a jump off the quay. */
+	static float SplashSize(float FallSpeed);
 
 	/** Whether something falling from a place would end up in water, with nothing solid in between. Look is left out of it. */
 	static bool IsBelow(const UWorld& World, const FVector& Place, const AActor* Look = nullptr);
@@ -45,6 +58,7 @@ private:
 	{
 		TWeakObjectPtr<ACharacter> Character;
 		float Left = 0.f; // seconds
+		TWeakObjectPtr<UNiagaraComponent> Ripples;
 	};
 	TArray<FSwimmer> Swimmers;
 };

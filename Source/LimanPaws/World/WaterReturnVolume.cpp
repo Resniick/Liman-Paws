@@ -7,6 +7,9 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "World/RecoveryPoint.h"
 
 AWaterReturnVolume::AWaterReturnVolume()
@@ -44,6 +47,11 @@ bool AWaterReturnVolume::Covers(const UWorld& World, const FVector& Place)
 	return false;
 }
 
+float AWaterReturnVolume::SplashSize(float FallSpeed)
+{
+	return FMath::GetMappedRangeValueClamped(FVector2f(0.f, 450.f), FVector2f(0.55f, 1.f), FallSpeed) + FMath::GetMappedRangeValueClamped(FVector2f(450.f, 1200.f), FVector2f(0.f, 0.5f), FallSpeed);
+}
+
 void AWaterReturnVolume::HandleEntered(UPrimitiveComponent* Component, AActor* Other, UPrimitiveComponent* OtherComponent, int32 BodyIndex, bool bFromSweep, const FHitResult& Hit)
 {
 	ACharacter* Character = Cast<ACharacter>(Other);
@@ -51,7 +59,17 @@ void AWaterReturnVolume::HandleEntered(UPrimitiveComponent* Component, AActor* O
 	{
 		return;
 	}
-	Swimmers.Add({ Character, PaddleSeconds });
+	FSwimmer& Swimmer = Swimmers.Add_GetRef({ Character, PaddleSeconds });
+	const FVector Here = Character->GetActorLocation();
+	const FVector Surface(Here.X, Here.Y, Water->Bounds.GetBox().Max.Z);
+	if (SplashLook)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, SplashLook, Surface, FRotator::ZeroRotator, FVector(SplashSize(-Character->GetVelocity().Z)));
+	}
+	if (PaddleLook)
+	{
+		Swimmer.Ripples = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, PaddleLook, Surface);
+	}
 	Character->GetCharacterMovement()->SetMovementMode(MOVE_Flying); // Held up by the water rather than the ground.
 	Character->GetCharacterMovement()->Velocity *= 0.25f;
 	if (Splash)
@@ -69,12 +87,22 @@ void AWaterReturnVolume::Tick(float DeltaSeconds)
 		ACharacter* Character = Swimmers[Index].Character.Get();
 		if (!Character)
 		{
+			if (UNiagaraComponent* Left = Swimmers[Index].Ripples.Get()) { Left->Deactivate(); }
 			Swimmers.RemoveAtSwap(Index);
 			continue;
 		}
 		Swimmers[Index].Left -= DeltaSeconds;
+		UNiagaraComponent* Ripples = Swimmers[Index].Ripples.Get();
+		if (Ripples)
+		{
+			Ripples->SetWorldLocation(FVector(Character->GetActorLocation().X, Character->GetActorLocation().Y, Surface));
+		}
 		if (Swimmers[Index].Left <= 0.f && ARecoveryPoint::Recover(*Character))
 		{
+			if (Ripples)
+			{
+				Ripples->Deactivate(); // What is there already spreads out and fades.
+			}
 			Swimmers.RemoveAtSwap(Index);
 			continue;
 		}

@@ -15,10 +15,13 @@
 #include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameMapsSettings.h"
+#include "Misc/App.h"
 #include "Mission/MissionSubsystem.h"
 #include "Core/LimanPlayerController.h"
 #include "Core/PosedMeshComponent.h"
 #include "Mission/MissionDataAsset.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
@@ -28,6 +31,7 @@
 #include "World/SunnySpot.h"
 #include "World/TrinketPickup.h"
 #include "World/WaterReturnVolume.h"
+#include "UObject/UObjectIterator.h"
 
 namespace
 {
@@ -194,6 +198,53 @@ bool FWaterTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("It stands on dry land"), Game.Cat->GetCatMovement()->IsMovingOnGround());
 	TestEqual(TEXT("and can walk again"), Game.SpeedAfterRunning(0.5f), 100.f, 5.f);
 	TestEqual(TEXT("It keeps what it carried"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSplashTest, "LimanPaws.World.Water.SplashesWhereTheCatGoesIn", LimanTestFlags)
+bool FSplashTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Slipping in splashes a little"), AWaterReturnVolume::SplashSize(0.f) > 0.4f && AWaterReturnVolume::SplashSize(0.f) < 0.7f);
+	TestEqual(TEXT("A jump off the quay splashes as drawn"), AWaterReturnVolume::SplashSize(450.f), 1.f, 0.01f);
+	TestTrue(TEXT("A long fall splashes more, but not without end"), AWaterReturnVolume::SplashSize(900.f) > 1.2f && AWaterReturnVolume::SplashSize(9000.f) <= 1.5f);
+
+	FCatGame Game;
+	AWaterReturnVolume* Water = Game.Spawn<AWaterReturnVolume>(FVector(5000.f, 0.f, -300.f));
+	Water->FindComponentByClass<UBoxComponent>()->SetBoxExtent(FVector(1500.f, 3000.f, 200.f));
+	Water->SplashLook = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Effects/NS_Splash.NS_Splash"));
+	Water->PaddleLook = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Effects/NS_Paddle.NS_Paddle"));
+	UTEST_TRUE("There are particles for a splash and for paddling", Water->SplashLook && Water->PaddleLook);
+	Game.Spawn<ARecoveryPoint>(FVector(2500.f, 100.f, 20.f));
+	Game.Run(0.2f);
+	Game.Cat->SetActorLocation(FVector(4000.f, 0.f, -60.f));
+	const auto Swims = [&Game] { return Game.Cat->GetCharacterMovement()->MovementMode == MOVE_Flying; };
+	for (int32 Frame = 0; Frame < 90 && !Swims(); ++Frame) { Game.Run(1.f / 60.f); }
+	UTEST_TRUE("The cat has fallen in", Swims());
+	const auto Find = [&Game](const UNiagaraSystem* System)
+	{
+		TArray<UNiagaraComponent*> Found;
+		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
+		{
+			if (It->GetWorld() == Game.Cat->GetWorld() && It->GetAsset() == System) { Found.Add(*It); }
+		}
+		return Found;
+	};
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("Particles are only made where they can be seen. Run this with -Render to check them."));
+		return true;
+	}
+	for (const UNiagaraSystem* System : { Water->SplashLook.Get(), Water->PaddleLook.Get() })
+	{
+		const TArray<UNiagaraComponent*> Made = Find(System);
+		if (TestEqual(System->GetName() + TEXT(" was made once"), Made.Num(), 1))
+		{
+			TestEqual(System->GetName() + TEXT(" lies on the surface"), float(Made[0]->GetComponentLocation().Z), -100.f, 0.5f);
+			TestTrue(System->GetName() + TEXT(" is where the cat is"), FVector::Dist2D(Made[0]->GetComponentLocation(), Game.Cat->GetActorLocation()) < 60.f);
+		}
+	}
+	Game.Run(6.f);
+	TestTrue(TEXT("Once the cat is ashore the ripples end"), !Find(Water->PaddleLook).ContainsByPredicate([](const UNiagaraComponent* Left) { return Left->IsActive(); }));
 	return true;
 }
 
@@ -366,6 +417,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	// The real sea gives the cat back.
 	const TArray<AWaterReturnVolume*> Waters = All<AWaterReturnVolume>(Game);
 	UTEST_TRUE("There is a sea", Waters.Num() > 0);
+	TestTrue(TEXT("It splashes"), Waters[0]->Splash && Waters[0]->SplashLook && Waters[0]->PaddleLook);
 	const FBox Sea = Waters[0]->GetComponentsBoundingBox(true);
 	Cat->SetActorLocation(FVector(Sea.GetCenter().X, Sea.GetCenter().Y, Sea.Max.Z + 20.f));
 	Game.Run(2.2f);

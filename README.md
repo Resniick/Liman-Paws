@@ -6,7 +6,7 @@ A cozy game about a stray cat in a sunny harbor town on Turkey's Mediterranean c
 You move and behave like a real cat: stalking, purring, knocking tea glasses off tables. You also, for no good
 reason, own a hang glider.
 
-![A tabby cat on a sunny quay, with fishing boats behind it](docs/pictures/quay.jpg)
+![A tabby cat on the pier of a sunny harbor town, with fishing boats and palms](docs/pictures/pier.jpg)
 
 | ![The town seen from the sea](docs/pictures/town.jpg) | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 |---|---|---|
@@ -73,6 +73,7 @@ git clone https://github.com/Resniick/Liman-Paws.git
 - Unreal Engine 5.9, using only features built into the engine.
 - Every model, animation, material and sound effect is made for this project, by code in this repository that runs in
   Unreal or [Blender](https://www.blender.org). [How to rebuild them](docs/editor-tools.md). There are no Marketplace or Fab assets and no third-party plugins.
+- How it is meant to look, with every number behind the water, the light and the colors: [VISUAL_STYLE.md](VISUAL_STYLE.md).
 - The three music tracks are AI-generated. See [AUDIO_CREDITS.md](AUDIO_CREDITS.md).
 
 ## License

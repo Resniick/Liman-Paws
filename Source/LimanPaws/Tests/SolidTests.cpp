@@ -23,7 +23,8 @@ namespace LimanSolid
 	/** Hangs, grows or blows about, or is too small to stand on. */
 	const TSet<FString> Soft = { TEXT("SM_Garland"), TEXT("SM_Lights"), TEXT("SM_Weeds"), TEXT("SM_FallenLeaves"), TEXT("SM_Vine"), TEXT("SM_Bougainvillea"),
 		TEXT("SM_Rug"), TEXT("SM_Rug2"), TEXT("SM_Rug3"), TEXT("SM_Rug4"), TEXT("SM_TeaGlass"), TEXT("SM_TeaGlassPieces"), TEXT("SM_FlowerPotPieces"),
-		TEXT("SM_Hill"), TEXT("SM_Lighthouse") }; // The last two are far out at sea or behind the town.
+		TEXT("SM_Shrub"), TEXT("SM_Tuft"), TEXT("SM_Cascade"), TEXT("SM_PavingQuay"), TEXT("SM_PavingLane"), TEXT("SM_PavingTerrace"), // Paving is its own shape.
+		TEXT("SM_Sea"), TEXT("SM_SeaBed"), TEXT("SM_Headland"), TEXT("SM_Hill"), TEXT("SM_Lighthouse") }; // The cat never gets to any of these.
 
 	/** Neighboring cells at about the same height. */
 	struct FPatch
@@ -222,7 +223,7 @@ bool FSolidTest::RunTest(const FString& Parameters)
 	Report(TEXT("one sees but falls through"), Piece.Missing);
 	Report(TEXT("one sees but that are inside something invisible"), Piece.Buried);
 	Report(TEXT("where one stands on nothing"), Piece.Air);
-	return TestTrue(TEXT("It was looked at"), Piece.Seen > 0 || Mesh->GetName() == TEXT("SM_Cypress") || Mesh->GetName() == TEXT("SM_FlowerPot")); // Leaves from top to bottom.
+	return TestTrue(TEXT("It was looked at"), Piece.Seen > 0 || Mesh->GetName() == TEXT("SM_Cypress") || Mesh->GetName() == TEXT("SM_Palm") || Mesh->GetName() == TEXT("SM_FlowerPot")); // Leaves from top to bottom, or a bare trunk.
 }
 
 #endif

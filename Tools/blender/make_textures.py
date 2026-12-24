@@ -175,14 +175,16 @@ def bark():
 
 
 def rock():
-    """Limestone of the shore: grey above, rust in the cracks."""
+    """Limestone of the shore: grey ledges, one above the other, and rust in the few cracks."""
     t = Tile(500)
     big, ridge = t.clouds(110, 6, 131), t.ridges(60, 6, 132)
     who, edge, _ = t.cells((95, 60), 6, 0.95)
-    split = step(5, 0, t.bend(edge, (big - 0.5) * 70, (t.clouds(60, 5, 133) - 0.5) * 60))
-    height = 9 * big + 7 * ridge - 5 * split + (t.clouds(5, 4, 134) - 0.5) * 1.0
-    c = tint(color("#a79f8e"), 0.62 + 0.40 * ridge + 0.25 * t.clouds(9, 5, 135), (t.clouds(50, 4, 136) - 0.5) * 0.7)
-    c = mix(c, color("#6f5638"), 0.6 * split)
+    split = step(3.5, 0, t.bend(edge, (big - 0.5) * 70, (t.clouds(60, 5, 133) - 0.5) * 60)) * step(0.50, 0.62, t.clouds(70, 4, 137))  # most of them close again
+    layer = (t.y / 500 * 9 + (big - 0.5) * 2.6 + (t.clouds(35, 4, 138) - 0.5) * 0.5) % 1.0
+    ledge = step(0, 0.75, layer) * step(1.0, 0.90, layer)
+    height = 9 * big + 7 * ridge + 5 * ledge - 5 * split + (t.clouds(5, 4, 134) - 0.5) * 1.0
+    c = tint(color("#a79f8e"), 0.60 + 0.34 * ridge + 0.12 * ledge + 0.25 * t.clouds(9, 5, 135), (t.clouds(50, 4, 136) - 0.5) * 0.7)
+    c = mix(c, color("#6f5638"), 0.45 * split)
     return t, c, 0.92 + 0 * height, height, ridge, t.shade(height, 2, 9)
 
 

@@ -197,6 +197,8 @@ def ridge(b, a, c, tone=1.0, radius=10.5):
     """Round tiles in mortar along a ridge."""
     a, c = np.asarray(a, float), np.asarray(c, float)
     long = np.linalg.norm(c - a)
+    if long < 1:                                                  # the roof of a square house ends in a point
+        return
     d = (c - a) / long
     side = unit(np.cross(d, (0, 0, 1))); up = np.cross(side, d)
     count = max(1, int(long // 34))
@@ -469,6 +471,7 @@ def house(name, width, floors, shutters, roof="hip", bay=False, shops=(), depth=
                     kind = 1 if floor == 0 and dice.random() < 0.55 else 0
                     holes[out].append((y - 50, y + 50, z, z + 140, 14))
                     fronts.put(_cut(window, 140, 100, int(dice.integers(4)), kind), at(z), yaw=yaw)
+                    _lintel(fronts, half * out, y, z + 140, out)
                     leaf = _cut(shutter, 138, 50)
                     for s in (-1, 1):
                         open_ = 176 if dice.random() < 0.8 else dice.uniform(75, 150)
@@ -491,6 +494,7 @@ def house(name, width, floors, shutters, roof="hip", bay=False, shops=(), depth=
             x = (at[0] + along[0] * (u0 + u1) / 2)
             b.put(_cut(window, 90, 60, int(dice.integers(4)), 0), (x, s * side, z0), yaw=90 * s)
     _foot(b, depth, width, holes)
+    _corners(b, half, side, high)
     for floor in range(1, floors):                                # a band of stone around each floor
         z = floor * FLOOR - 7
         for s in (-1, 1):
@@ -523,6 +527,27 @@ def house(name, width, floors, shutters, roof="hip", bay=False, shops=(), depth=
                 b.solid((half - 130, y - 95, 0), (half, y + 95, 14))
                 b.solid((half - 130, y - 95, 230), (half, y + 95, FLOOR))
     return b
+
+
+def _corners(b, half, side, high):
+    """Hewn stones at the corners, long and short in turn. They stand out 2 cm, enough for a line of light and one of shade."""
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            z, i = 62.0, 0
+            while z < high - 26:
+                tall = 27 + b.dice.uniform(-1.5, 1.5)
+                if any(abs(z + tall / 2 - floor * FLOOR) < 24 for floor in range(1, 9)):  # the band of stone around the floor
+                    z += 6
+                    continue
+                a, c = (44, 27) if i % 2 else (27, 44)
+                b.box("Trim", paint(STONE, b.dice.uniform(0.92, 1.12)), (a, c, tall - 1.2), (sx * (half + 2 - a / 2), sy * (side + 2 - c / 2), z), edge=1.4, own=True, grain="x")
+                z, i = z + tall, i + 1
+
+
+def _lintel(b, x, y, z, out):
+    """Three stones over a window, the middle one a little proud."""
+    for dy, wide, tall, deep in ((-39, 42, 15, 3.0), (39, 42, 15, 3.0), (0, 35, 19, 4.6)):
+        b.box("Trim", paint(STONE, b.dice.uniform(0.94, 1.10)), (deep * 2, wide, tall), (x, y + dy, z + 1), edge=1.1, own=True, grain="y")
 
 
 def _ground(b, low, top, door_, open_):

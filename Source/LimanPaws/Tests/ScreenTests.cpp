@@ -599,7 +599,9 @@ bool FTownScreenTest::RunTest(const FString& Parameters)
 		{ FVector(-1430.f, 900.f, 70.f), FVector(-3200.f, -1500.f, -60.f), 75.f },    // the water by the quay
 		{ FVector(-640.f, -2850.f, 130.f), FVector(-300.f, -2320.f, 215.f), 75.f },   // a wall and its window
 		{ FVector(2720.f, 1280.f, 400.f), FVector(3130.f, 1730.f, 365.f), 70.f },     // the fountain
-		{ FVector(520.f, 1500.f, 40.f), FVector(500.f, 3400.f, 200.f), 75.f }         // the shops behind the houses
+		{ FVector(520.f, 1500.f, 40.f), FVector(500.f, 3400.f, 200.f), 75.f },        // the shops behind the houses
+		{ FVector(780.f, -3820.f, 70.f), FVector(-900.f, -3960.f, 190.f), 75.f },     // an alley to the sea, against the sun
+		{ FVector(-2300.f, -1000.f, 40.f), FVector(-4200.f, -2800.f, -60.f), 75.f }   // the sun on the water, from the pier
 	};
 	int32 Number = 0;
 	for (const FSight& Sight : Sights)
@@ -628,6 +630,12 @@ bool FTownScreenTest::RunTest(const FString& Parameters)
 	Picture(2.f, TEXT("Quay1.png"), false);
 	Pose(FVector(-1290.f, 4150.f, 20.f), 20.f, FVector(-1200.f, 4300.f, 60.f), FVector(-1240.f, 4150.f, 48.f), 62.f);
 	Picture(2.f, TEXT("Quay2.png"), false);
+
+	// The cat falls into the sea, and paddles.
+	Pose(FVector(-1950.f, 1900.f, 90.f), 180.f, FVector(-1640.f, 2120.f, 45.f), FVector(-1950.f, 1900.f, -60.f), 70.f);
+	Picture(0.75f, TEXT("Splash1.png"), false);
+	Picture(0.4f, TEXT("Splash2.png"), false);
+	Picture(0.6f, TEXT("Splash3.png"), false); // rings, just before the cat is back on shore
 	return true;
 }
 

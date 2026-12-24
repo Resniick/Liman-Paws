@@ -1,7 +1,7 @@
 """Brings the people that Tools/blender/make_people.py made into the game, and dresses them: skin, clothes, eyes and hair.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/import_people.py
-With LIMAN_ONLY=clothes in the environment, only the material of their clothes is made anew. With names in it, such as
+With LIMAN_ONLY=clothes or LIMAN_ONLY=skin in the environment, only that material is made anew. With names in it, such as
 LIMAN_ONLY="Ayse Kemal", only the meshes and hair of these people are: their textures, materials and skeleton stay.
 """
 import os
@@ -48,8 +48,8 @@ def skin_material(skin, shape):
     profile = unreal.AssetToolsHelpers.get_asset_tools().create_asset("SSP_Skin", FOLDER, unreal.SubsurfaceProfile, unreal.SubsurfaceProfileFactory())
     light = profile.get_editor_property("settings")
     # Unreal's own values spread red light for centimeters, and take a hat for thin skin that light shines through: faces glow red in its shade.
-    for name, value in dict(enable_burley=True, enable_mean_free_path=True, surface_albedo=unreal.LinearColor(0.80, 0.52, 0.42), mean_free_path_color=unreal.LinearColor(1.0, 0.45, 0.32),
-                            mean_free_path_distance=0.6, extinction_scale=8.0, transmission_tint_color=unreal.LinearColor(0.2, 0.17, 0.15)).items():
+    for name, value in dict(enable_burley=True, enable_mean_free_path=True, surface_albedo=unreal.LinearColor(0.78, 0.60, 0.52), mean_free_path_color=unreal.LinearColor(1.0, 0.58, 0.46),
+                            mean_free_path_distance=0.3, extinction_scale=8.0, transmission_tint_color=unreal.LinearColor(0.2, 0.17, 0.15)).items():
         light.set_editor_property(name, value)
     profile.set_editor_property("settings", light)
     liman_assets.save(profile, profile_path)
@@ -59,7 +59,8 @@ def skin_material(skin, shape):
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SUBSURFACE_PROFILE)
     m.set_editor_property("subsurface_profile", profile)
     color, bumps = picture(m, "Skin", skin, -900, 0), picture(m, "Shape", shape, -900, 300, raw=True)
-    output(color, "RGB", OUT.MP_BASE_COLOR)
+    # The sun is low and golden, and the picture is graded towards gold as well. Without this, faces in the sun turn orange.
+    output(shader(m, -400, 0, "return lerp(dot(Skin, float3(0.3, 0.6, 0.1)), Skin, 0.80) * float3(0.94, 0.97, 1.04);", F3, {"Skin": (color, "RGB")}), "", OUT.MP_BASE_COLOR)
     output(shader(m, -400, 150, "return clamp(Rough, 0.2, 0.9);", F1, {"Rough": (color, "A")}), "", OUT.MP_ROUGHNESS)
     output(shader(m, -400, 300, FLAT, F3, {"Shape": (bumps, "RGB")}), "", OUT.MP_NORMAL)
     output(bumps, "B", OUT.MP_OPACITY)
@@ -193,6 +194,11 @@ if ONLY == ["clothes"]:
         unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(own, "Skirt", 1.0)
         unreal.MaterialEditingLibrary.update_material_instance(own)
         liman_assets.save(own, f"{FOLDER}/MI_{name}Cloth")
+    unreal.log("import_people done")
+    sys.exit()
+if ONLY == ["skin"]:
+    liman_assets.clear_for(f"{FOLDER}/M_PersonSkin")
+    skin_material(unreal.load_asset(f"{FOLDER}/T_ElifSkin"), unreal.load_asset(f"{FOLDER}/T_ElifSkinShape"))
     unreal.log("import_people done")
     sys.exit()
 if set(ONLY) - set(LOOKS):

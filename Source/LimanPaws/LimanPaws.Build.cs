@@ -27,6 +27,7 @@ public class LimanPaws : ModuleRules
 			"HairStrandsCore",
 			"HTTP",
 			"Json",
+			"Niagara",
 			"RenderCore",
 			"RHI",
 			"Slate",

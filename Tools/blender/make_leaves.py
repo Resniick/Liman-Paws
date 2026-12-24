@@ -2,7 +2,7 @@
   T_Leaves       color, and where there is something (alpha)
   T_LeavesShape  bumps (red, green), how much light shines through (blue), how much light reaches it (alpha)
 The picture has 4 x 4 parts, counted from the lower left. A twig grows up from the middle of the lower side of its part:
-  12 -             13 -             14 a dry leaf    15 -
+  12 olive         13 a palm frond  14 a dry leaf    15 oleander
    8 bougainvillea  9 its flowers   10 grass         11 weeds in flower
    4 geranium       5 geranium       6 red flowers    7 pink flowers
    0 plane tree     1 plane tree     2 cypress        3 vine
@@ -256,8 +256,51 @@ def dry():
     return p.finish()
 
 
-def nothing():
-    return np.zeros((SIZE, SIZE, 4), np.float32), np.broadcast_to(np.array((0.5, 0.5, 0, 1), np.float32), (SIZE, SIZE, 4))
+def olive():
+    """Narrow leaves in pairs, dark above and silver below, so some of them show their pale side."""
+    p = Part(45)
+    dice = p.dice
+    for lean, high in ((-0.30, 0.80), (0.28, 0.84), (0.0, 0.95)):
+        stem = p.stem((lean * 0.1, 0), (lean, high), 0.007, color("#8a7f63"), dice.normal(0, 0.05))
+        for i, t in enumerate(np.linspace(0.14, 0.99, 13)):
+            at = stem[int(t * (len(stem) - 1))]
+            for s in (-1, 1):
+                green = mix(color("#5c7340"), color("#a9b795"), step(0.35, 0.8, dice.uniform(0, 1)))
+                p.leaf(at + np.array((s * 0.034, 0.03)), np.pi / 2 - s * dice.uniform(0.55, 1.0) - lean * 0.6, dice.uniform(0.075, 0.105), oval(0.24), green, [(0, 0.95, 0.05)], dice.uniform(0.8, 1.15), 0.7)
+    return p.finish()
+
+
+def palm():
+    """One whole frond, from its foot below to its tip."""
+    p = Part(46)
+    dice = p.dice
+    for s in (-1, 1):
+        for t in np.linspace(0.10, 0.985, 58):
+            long = 0.44 * np.sin(np.clip(t * 0.86 + 0.16, 0, 1) * np.pi) ** 0.55 * dice.uniform(0.90, 1.04)
+            way = np.array((s * np.cos(0.42 + 0.75 * t), np.sin(0.42 + 0.75 * t)))
+            green = mix(color("#4f7434"), color("#93a552"), dice.uniform(0, 1)) * dice.uniform(0.8, 1.12)
+            end = np.array((0, t * 0.93)) + way * long
+            end = np.clip(end, (-0.485, 0), (0.485, 0.985))
+            p.stem((0, t * 0.93), end, 0.0092, green, s * dice.uniform(-0.05, 0.02))
+    p.stem((0, 0), (0, 0.95), 0.013, color("#a3a55a"), 0.0)
+    p.thin *= 3.6
+    return p.finish()
+
+
+def oleander():
+    """Long leaves in threes with pale pink flowers at the end."""
+    p = Part(48)
+    dice = p.dice
+    for lean, high in ((-0.24, 0.66), (0.25, 0.70), (0.02, 0.80)):
+        stem = p.stem((lean * 0.1, 0), (lean, high), 0.009, color("#7b8050"), dice.normal(0, 0.05))
+        for t in np.linspace(0.10, 0.95, 8):
+            at = stem[int(t * (len(stem) - 1))]
+            for turn in (-0.95, 0.9, 0.1):
+                way = np.pi / 2 + turn * dice.uniform(0.8, 1.15) - lean * 0.5
+                p.leaf(at + 0.075 * np.array((np.cos(way), np.sin(way))), way, dice.uniform(0.11, 0.145), oval(0.21), mix(color("#466f33"), color("#7c9a4a"), dice.uniform(0, 1)), [(0, 0.95, 0.045)], dice.uniform(0.8, 1.12), 0.75)
+        for _ in range(6):
+            blossom(p, np.array((lean, high)) + dice.normal(0, 0.062, 2) + (0, 0.05), dice.uniform(0.078, 0.10), color("#f0a3bd") * dice.uniform(0.85, 1.1), 5, "#f6e4a8")
+    return p.finish()
 
 
 def painted_tiles():
@@ -303,7 +346,7 @@ def painted_tiles():
 
 os.makedirs(OUT, exist_ok=True)
 parts = [plane(31), plane(32), cypress(), vine(), geranium(35), geranium(36), flower_head(37, "#c4231f"), flower_head(47, "#d95a8c"),
-         bougainvillea(0), bougainvillea(1), grass(0), grass(1), nothing(), nothing(), dry(), nothing()]
+         bougainvillea(0), bougainvillea(1), grass(0), grass(1), olive(), palm(), dry(), oleander()]
 for k, name in enumerate(("T_Leaves", "T_LeavesShape")):
     whole = np.concatenate([np.concatenate([part[k] for part in parts[row * 4:row * 4 + 4]], 1) for row in range(4)], 0)
     paint.save(os.path.join(OUT, f"{name}.png"), whole, screen=k == 0)
