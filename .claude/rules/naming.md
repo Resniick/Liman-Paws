@@ -1,7 +1,7 @@
 # Naming
 
 - C++ follows Unreal's prefixes: `A` actors, `U` objects and components, `F` structs, `E` enums, `I` interfaces.
-- C++ lives in `Source/LimanPaws/<System>/`: Core, Cat, Interaction, Mission, NPC, Animals, Audio, World, UI, Tests.
+- C++ lives in `Source/LimanPaws/<System>/`: Core, Cat, Interaction, Mission, NPC, Animals, Audio, World, UI, Update, Tests.
 - Tests are named `LimanPaws.<System>.<Behavior>`.
 - Assets: `SM_` static mesh, `SK_` skeletal mesh, `M_` material, `MI_` material instance, `MS_` MetaSound, `SW_` imported audio,
   `CR_` Control Rig, `BP_` Blueprint, `WBP_` widget, `IA_` input action, `IMC_` input mapping, `DA_` data asset,
