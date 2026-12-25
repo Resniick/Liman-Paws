@@ -523,17 +523,16 @@ bool FPeopleScreenTest::RunTest(const FString& Parameters)
 }
 
 /** How fast the game is in five places, for every graphics quality. Run it as large as a real screen: run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpeedScreenTest, "LimanScreen.Speed", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
-bool FSpeedScreenTest::RunTest(const FString& Parameters)
+/** Walks through five places and measures how fast each is drawn. */
+static void MeasureSpeed(FAutomationTestBase& Test, bool bEveryQuality)
 {
-	UTEST_NOT_NULL("The game is running", PlayedWorld());
 	FAssetCompilingManager::Get().FinishAllCompilation();
 	Later(1.f, [] { Tap(EKeys::Enter); });
 	Later(0.2f, [] { SkipStory(); });
 	const int32 Picked = ULimanSettings::Get().GetQuality();
-	Later(0.f, [this, Picked]
+	Later(0.f, [&Test, Picked]
 	{
-		AddInfo(FString::Printf(TEXT("Picked for this PC: quality %d. The picture is %d x %d."), Picked, GEngine->GameViewport->Viewport->GetSizeXY().X, GEngine->GameViewport->Viewport->GetSizeXY().Y));
+		Test.AddInfo(FString::Printf(TEXT("Picked for this PC: quality %d. The picture is %d x %d."), Picked, GEngine->GameViewport->Viewport->GetSizeXY().X, GEngine->GameViewport->Viewport->GetSizeXY().Y));
 	});
 	struct FPlace { const TCHAR* Name; FVector Feet; float Yaw; };
 	static const FPlace Places[] = {
@@ -543,6 +542,8 @@ bool FSpeedScreenTest::RunTest(const FString& Parameters)
 	typedef TPair<double, uint64> FStart;
 	for (int32 Quality = 0; Quality < 4; ++Quality)
 	{
+		if (!bEveryQuality && Quality != Picked) { continue; }
+
 		Later(0.f, [Quality] { ULimanSettings::Get().SetQuality(Quality); });
 		const TSharedRef<FString> Line = MakeShared<FString>();
 		for (const FPlace& Place : Places)
@@ -565,12 +566,28 @@ bool FSpeedScreenTest::RunTest(const FString& Parameters)
 			});
 			Picture(0.f, FString::Printf(TEXT("Speed%d-%s.png"), Quality, *FString(Place.Name).RightChop(4)), false);
 		}
-		Later(0.f, [this, Quality, Line] { AddInfo(FString::Printf(TEXT("Quality %d%s"), Quality, **Line)); });
+		Later(0.f, [&Test, Quality, Line] { Test.AddInfo(FString::Printf(TEXT("Quality %d%s"), Quality, **Line)); });
 	}
 	// What takes the time, in the log.
 	Later(0.f, [Picked] { ULimanSettings::Get().SetQuality(Picked); });
 	Later(3.f, [] { GEngine->Exec(PlayedWorld(), TEXT("ProfileGPU")); });
 	Later(1.f, [] {});
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSpeedScreenTest, "LimanScreen.Speed", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FSpeedScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	MeasureSpeed(*this, true);
+	return true;
+}
+
+/** Only the quality picked for this PC, to try things out in under a minute. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FQuickSpeedScreenTest, "LimanScreen.QuickSpeed", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FQuickSpeedScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	MeasureSpeed(*this, false);
 	return true;
 }
 
@@ -601,7 +618,7 @@ bool FTownScreenTest::RunTest(const FString& Parameters)
 		{ FVector(2720.f, 1280.f, 400.f), FVector(3130.f, 1730.f, 365.f), 70.f },     // the fountain
 		{ FVector(520.f, 1500.f, 40.f), FVector(500.f, 3400.f, 200.f), 75.f },        // the shops behind the houses
 		{ FVector(780.f, -3820.f, 70.f), FVector(-900.f, -3960.f, 190.f), 75.f },     // an alley to the sea, against the sun
-		{ FVector(-2300.f, -1000.f, 40.f), FVector(-4200.f, -2800.f, -60.f), 75.f }   // the sun on the water, from the pier
+		{ FVector(700.f, 2620.f, 60.f), FVector(1000.f, 2600.f, 430.f), 85.f }        // umbrellas from below
 	};
 	int32 Number = 0;
 	for (const FSight& Sight : Sights)
@@ -630,9 +647,45 @@ bool FTownScreenTest::RunTest(const FString& Parameters)
 	Picture(2.f, TEXT("Quay1.png"), false);
 	Pose(FVector(-1290.f, 4150.f, 20.f), 20.f, FVector(-1200.f, 4300.f, 60.f), FVector(-1240.f, 4150.f, 48.f), 62.f);
 	Picture(2.f, TEXT("Quay2.png"), false);
+	return true;
+}
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSeaScreenTest, "LimanScreen.Sea", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FSeaScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, []
+	{
+		SkipStory();
+		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
+	});
+	const auto Look = [](const FVector& From, const FVector& At, float Field)
+	{
+		Later(0.f, [=]
+		{
+			ACameraActor* Eye = CastChecked<ACameraActor>(Player()->GetViewTarget());
+			Eye->SetActorLocationAndRotation(From, (At - From).Rotation());
+			Eye->GetCameraComponent()->SetFieldOfView(Field);
+		});
+	};
+	// The sun in the sea: towards it, from the quay, from the end of the pier, and from as low as the cat.
+	Look(FVector(-1420.f, 1500.f, 170.f), FVector(-4200.f, 376.f, -420.f), 80.f);
+	Picture(2.f, TEXT("Sun1.png"), false);
+	Look(FVector(-5060.f, -1500.f, 60.f), FVector(-7850.f, -2624.f, -260.f), 80.f);
+	Picture(2.f, TEXT("Sun2.png"), false);
+	Look(FVector(-1300.f, 3550.f, 45.f), FVector(-4081.f, 2426.f, -140.f), 80.f);
+	Picture(2.f, TEXT("Sun3.png"), false);
+	// Waves that hit the quay, over a few seconds, as close as the cat gets.
+	Look(FVector(-1440.f, 3180.f, 45.f), FVector(-1590.f, 3700.f, 10.f), 75.f);
+	for (int32 Number = 1; Number <= 6; ++Number)
+	{
+		Picture(Number == 1 ? 2.f : 0.7f, FString::Printf(TEXT("Wave%d.png"), Number), false);
+	}
 	// The cat falls into the sea, and paddles.
-	Pose(FVector(-1950.f, 1900.f, 90.f), 180.f, FVector(-1640.f, 2120.f, 45.f), FVector(-1950.f, 1900.f, -60.f), 70.f);
+	Look(FVector(-1640.f, 2120.f, 45.f), FVector(-1950.f, 1900.f, -60.f), 70.f);
+	Later(0.f, [] { Player()->GetPawn()->TeleportTo(FVector(-1950.f, 1900.f, 90.f), FRotator(0.f, 180.f, 0.f)); });
 	Picture(0.75f, TEXT("Splash1.png"), false);
 	Picture(0.4f, TEXT("Splash2.png"), false);
 	Picture(0.6f, TEXT("Splash3.png"), false); // rings, just before the cat is back on shore

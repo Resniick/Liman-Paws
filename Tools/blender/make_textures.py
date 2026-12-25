@@ -2,6 +2,7 @@
 Each becomes two pictures in Saved/Blender/Town:
   T_<Name>       color, and how rough it is
   T_<Name>Shape  bumps (red, green), a mask (blue) and how much light reaches it (alpha)
+  T_<Name>Who    only for paving: which stone this is, so that each can have its own color, tilt and wear
 The mask of plaster and wood says where paint comes off first. The material decides how much is gone.
 
 Run with: Tools/run-blender.ps1 -Script Tools/blender/make_textures.py [names] [look]
@@ -20,6 +21,7 @@ from liman_tile import Tile, each, line
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Saved", "Blender", "Town"))
 began = time.time()
 SHOWN = []
+STONES = {}                                                           # for paving: the number of the stone in each place, and how far its middle is
 
 
 def tint(base, tone, warm=0.0):
@@ -35,14 +37,12 @@ def slabs():
     chips = (t.clouds(5, 3, 11) - 0.5) * 2.2 * step(0.45, 0.75, t.clouds(30, 2, 12))
     edge = edge + (t.clouds(3, 3, 13) - 0.5) * 0.7 - np.maximum(chips, 0)
     stone = step(0.35, 1.0, edge)
-    pits = step(0.68, 0.80, t.clouds(1.6, 3, 14)) * step(0.4, 0.7, t.clouds(22, 3, 15))
+    STONES["Slabs"] = who, ox, oy
     top = 1.5 * (1 - np.exp(-np.maximum(edge, 0) / 1.9)) + each(who, 1, -0.22, 0.22) + ox * each(who, 2, -0.009, 0.009) + oy * each(who, 3, -0.009, 0.009)
-    top = top + (t.clouds(9, 4, 16) - 0.5) * 0.35 + (t.noise(0.8, 17) - 0.5) * 0.06 - 0.22 * pits
-    crack = line(t.clouds(26, 4, 18) - 0.5, 0.012) * step(0.62, 0.7, each(who, 4)) * stone
-    height = mix(-0.4 + (t.clouds(1.2, 3, 19) - 0.5) * 0.25, top, stone) - 0.35 * crack
+    top = top + (t.clouds(9, 4, 16) - 0.5) * 0.35 + (t.noise(0.8, 17) - 0.5) * 0.06
+    height = mix(-0.4 + (t.clouds(1.2, 3, 19) - 0.5) * 0.25, top, stone)
     c = tint(color("#b3a58d"), each(who, 5, 0.80, 1.14) * (0.86 + 0.28 * t.clouds(14, 4, 20)), each(who, 6, -0.16, 0.14) + (t.clouds(40, 3, 21) - 0.5) * 0.3)
     c = mix(c, c * np.array((0.70, 0.64, 0.55)), 0.65 * step(0.52, 0.72, t.clouds(32, 5, 22)))
-    c = mix(c, color("#5d5344"), 0.7 * np.maximum(pits, crack))
     sand = tint(color("#8c7a5c"), 0.75 + 0.5 * t.noise(0.7, 23))
     green = step(0.60, 0.68, t.clouds(24, 4, 24)) * step(0.35, 0.6, t.clouds(2.2, 3, 25))
     sand = mix(sand, tint(color("#56632f"), 0.6 + 0.9 * t.noise(0.6, 26)), green)
@@ -56,6 +56,7 @@ def setts():
     """Small paving stones, darker, polished by a hundred years of shoes."""
     t = Tile(240)
     who, edge, (ox, oy) = t.courses((10.5, 13), (12, 19), 7, corner=2.2, wobble=0.7)
+    STONES["Setts"] = who, ox, oy
     edge = edge + (t.clouds(2.2, 3, 31) - 0.5) * 0.7
     stone = step(0.25, 0.9, edge)
     top = 1.9 * (1 - np.exp(-np.maximum(edge, 0) / 2.0)) + each(who, 1, -0.35, 0.35) + ox * each(who, 2, -0.03, 0.03) + oy * each(who, 3, -0.03, 0.03)
@@ -71,6 +72,18 @@ def setts():
     return t, c, rough, height + 0.4 * green * (1 - stone), green * (1 - stone), t.shade(height, 0.5, 1.8)
 
 
+def wear():
+    """What years do to a stone: cracks (red), pits (green) and stains (blue). Each stone of the paving gets another part of it."""
+    t = Tile(260)
+    crack = np.maximum(line(t.clouds(34, 5, 191) - 0.5, 0.011), 0.7 * line(t.clouds(19, 4, 192) - 0.47, 0.012) * step(0.5, 0.62, t.clouds(60, 3, 193)))
+    crack = crack * step(0.40, 0.56, t.clouds(70, 3, 194))
+    pits = step(0.68, 0.80, t.clouds(1.6, 3, 195)) * step(0.45, 0.7, t.clouds(26, 3, 196))
+    chips = step(0.70, 0.74, t.clouds(9, 4, 197))
+    stain = np.clip(0.55 * step(0.42, 0.70, t.clouds(24, 5, 198)) + 0.45 * step(0.5, 0.75, t.clouds(8, 4, 199)), 0, 1)
+    height = -0.38 * crack - 0.24 * pits - 0.42 * chips + (t.clouds(6, 4, 200) - 0.5) * 0.5
+    return t, np.stack((np.maximum(crack, 0.8 * chips), pits, stain), -1), 0.8 + 0 * crack, height, chips, 1 - 0.6 * np.maximum(crack, pits)
+
+
 def rubble():
     """Walls of field stones in lime mortar, for the quay, the foot of houses, and under fallen plaster."""
     t = Tile(300)
@@ -82,6 +95,8 @@ def rubble():
     mortar = 0.55 + (t.clouds(3.0, 4, 54) - 0.5) * 0.7
     height = mix(mortar, np.maximum(face, mortar), stone)
     c = tint(color("#a4937a"), each(who, 5, 0.66, 1.18) * (0.78 + 0.44 * t.clouds(7, 5, 55)), each(who, 6, -0.28, 0.30))
+    for seed, other in enumerate(("#d98a63", "#cf9a3e", "#7fa3a6", "#c98391", "#d8c9a8")):       # stones of many colors, from all over the coast
+        c = mix(c, tint(color(other), (0.80 + 0.40 * t.clouds(6, 4, 251 + seed)) * each(who, 261 + seed, 0.8, 1.15)), 0.80 * step(0.80, 0.82, each(who, 271 + seed)))
     c = mix(c, tint(color("#8a8c80"), 0.7 + 0.5 * t.clouds(5, 4, 56)), 0.75 * step(0.66, 0.72, each(who, 7)))
     lichen = step(0.70, 0.76, t.clouds(8, 5, 57)) * step(0.45, 0.6, t.clouds(1.4, 3, 58))
     c = mix(c, color("#a89a55"), 0.55 * lichen)
@@ -252,6 +267,21 @@ def waves():
     return t, np.repeat(foam[..., None], 3, -1), 0.1 + 0 * height, height, foam, 1 + 0 * height
 
 
+def foam():
+    """Foam as it floats: a net of white around open water, that is torn apart and joins again. Red is the net, green the bubbles in it, blue
+    how much of it there is in each place."""
+    t = Tile(420, pixels=1024)
+    pull = [(t.clouds(60, 5, s) - 0.5) * 95 for s in (171, 172)]
+    net = 0
+    for grain, seed, wide in ((58, 173, 5.5), (27, 174, 3.2), (13, 175, 1.8)):
+        _, edge, _ = t.cells(grain, seed, 0.95)
+        net = np.maximum(net, step(wide, wide * 0.12, t.bend(edge, *pull)) * (0.55 + 0.45 * t.clouds(grain * 1.5, 3, seed + 9)))
+    _, edge, _ = t.cells(3.0, 176, 0.9)
+    bubbles = step(0.0, 0.55, edge) * step(1.25, 0.7, edge) * 0.7 + 0.3 * t.noise(1.4, 177)
+    much = step(0.30, 0.72, t.clouds(105, 5, 178))
+    return t, np.stack((np.clip(net * (0.35 + 0.65 * much) * (0.7 + 0.3 * bubbles), 0, 1), bubbles, much), -1), 0.7 + 0 * net, net, net, 1 + 0 * net
+
+
 def cloth():
     """Canvas for awnings and cushions, in white."""
     t = Tile(24, pixels=512)
@@ -304,8 +334,8 @@ def net():
     return t, c, 0.9 + 0 * d, mask * 0.3, mask, 1 + 0 * d
 
 
-ALL = {"Slabs": slabs, "Setts": setts, "Rubble": rubble, "Plaster": plaster, "Wood": wood, "Clay": clay, "Iron": iron, "Bark": bark, "Rock": rock, "Stone": stone,
-       "Sand": sand, "Scrub": scrub, "Waves": waves, "Cloth": cloth, "Rugs": rugs, "Net": net}
+ALL = {"Slabs": slabs, "Setts": setts, "Wear": wear, "Rubble": rubble, "Plaster": plaster, "Wood": wood, "Clay": clay, "Iron": iron, "Bark": bark, "Rock": rock, "Stone": stone,
+       "Sand": sand, "Scrub": scrub, "Waves": waves, "Foam": foam, "Cloth": cloth, "Rugs": rugs, "Net": net}
 
 
 def lit(t, c, rough, height, light, pixels=700):
@@ -329,6 +359,9 @@ for name in [w for w in words if w in ALL] or ALL:
     t, c, rough, height, mask, light = ALL[name]()
     paint.save(os.path.join(OUT, f"T_{name}.png"), np.concatenate((c, np.broadcast_to(rough, c.shape[:2])[..., None]), -1))
     paint.save(os.path.join(OUT, f"T_{name}Shape.png"), np.concatenate((t.normals(height), mask[..., None], light[..., None]), -1), screen=False)
+    if name in STONES:                                                # half as fine is enough, and it cannot be compressed
+        who, ox, oy = (np.asarray(v)[::2, ::2] for v in STONES[name])
+        paint.save(os.path.join(OUT, f"T_{name}Who.png"), np.stack((ox / 96 + 0.5, oy / 96 + 0.5, each(who, 9), each(who, 10)), -1), screen=False)
     if "look" in words:
         view = lit(t, c, rough, height, light)
         frame = np.zeros((700, 700, 3)); frame[:view.shape[0], :view.shape[1]] = view

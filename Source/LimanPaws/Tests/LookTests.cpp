@@ -407,7 +407,12 @@ bool FMapLookTest::RunTest(const FString& Parameters)
 	bool bCalm = false; // A crest of a wave would be painted as an island.
 	for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
 	{
-		if (GetNameSafe(It->GetStaticMeshComponent()->GetStaticMesh()) == TEXT("SM_Sea"))
+		const FString Piece = GetNameSafe(It->GetStaticMeshComponent()->GetStaticMesh());
+		if (Piece == TEXT("SM_Umbrella") || Piece == TEXT("SM_Wires") || Piece == TEXT("SM_MosaicLamps")) // They would cover the bazaar.
+		{
+			It->SetActorHiddenInGame(true);
+		}
+		if (Piece == TEXT("SM_Sea"))
 		{
 			It->GetStaticMeshComponent()->CreateDynamicMaterialInstance(0)->SetScalarParameterValue(TEXT("Height"), 0.f);
 			bCalm = true;

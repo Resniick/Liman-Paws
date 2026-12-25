@@ -67,6 +67,8 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
 3. Sunlight through leaves, petals and awnings, and rays through dust
 4. Capes of limestone, uneven paving, palms, olive trees, parasols, and plants on the hills and along the walls
 5. Warmer light, richer colors, and lamps that glow
+6. Then all of it louder: almost neon houses, a street of mosaic, umbrellas over the bazaar, the sun blazing in the sea, and waves that
+   burst over the quay in single drops
 
 ## After 0.2
 

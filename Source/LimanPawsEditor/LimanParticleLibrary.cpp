@@ -122,9 +122,9 @@ namespace LimanParticles
 		{
 			AddSpawning(Update, TEXT("/Niagara/Modules/Emitter/SpawnBurst_Instantaneous.SpawnBurst_Instantaneous"), "Spawn Count", FString::FromInt(Kind.Burst), Context);
 		}
-		if (Kind.Rate > 0.f)
+		if (!Kind.Rate.IsEmpty())
 		{
-			AddSpawning(Update, TEXT("/Niagara/Modules/Emitter/SpawnRate.SpawnRate"), "SpawnRate", FString::SanitizeFloat(Kind.Rate), Context);
+			AddSpawning(Update, TEXT("/Niagara/Modules/Emitter/SpawnRate.SpawnRate"), "SpawnRate", Kind.Rate, Context);
 		}
 		AddCode(FNiagaraExt_StackItemReference(System, Kind.Name, "ParticleSpawnScript"), Kind.Born, Context);
 		AddCode(FNiagaraExt_StackItemReference(System, Kind.Name, "ParticleUpdateScript"), Kind.Lives, Context);

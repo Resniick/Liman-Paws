@@ -13,6 +13,7 @@ from liman_paint import color as linear
 from liman_paint import unit
 
 DYED = (1.0, 1.0, 1.0, 0.0)
+ACCENT, THIRD = (1.0, 1.0, 1.0, 0.55), (1.0, 1.0, 1.0, 0.8)  # a second and a third color chosen where the thing is placed
 WHITE = (1.0, 1.0, 1.0, 1.0)
 GRAINED = ("Wood", "Paint")  # Boards: the grain runs along them, and each is cut from another place.
 

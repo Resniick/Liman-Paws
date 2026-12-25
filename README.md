@@ -8,8 +8,9 @@ reason, own a hang glider.
 
 ![A tabby cat on the pier of a sunny harbor town, with fishing boats and palms](docs/pictures/pier.jpg)
 
-| ![The town seen from the sea](docs/pictures/town.jpg) | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
-|---|---|---|
+| ![Umbrellas in every color hang over the bazaar](docs/pictures/town.jpg) | ![Waves burst over the edge of the quay](docs/pictures/waves.jpg) |
+|---|---|
+| ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
 **Status: 0.2.2.** One harbor, six people, and four missions from an old cat who wants a warm house before winter.
 Diving, the hang glider, other animals and larger missions come later; see the [roadmap](docs/roadmap.md).

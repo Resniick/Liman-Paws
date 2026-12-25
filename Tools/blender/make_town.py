@@ -21,17 +21,17 @@ from town_surfaces import CUT_OUT, PICTURES, PLAIN
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Saved", "Blender", "Town"))
 began = time.time()
-C, S, L, R, F = ("ceramics", "ÇİNİ", "#2b4f7a"), ("spices", "BAHARAT", "#7a3b1f"), ("lamps", "LAMBA", "#5a2f4a"), ("rugs", "HALI KİLİM", "#6b2222"), ("bread", "FIRIN", "#3f5a35")
+C, S, L, R, F = ("ceramics", "ÇİNİ", "#0a4fd0"), ("spices", "BAHARAT", "#e2480c"), ("lamps", "LAMBA", "#8a1fc0"), ("rugs", "HALI KİLİM", "#d8123c"), ("bread", "FIRIN", "#0a8f5a")
 
 PIECES = {
-    "HouseBay": lambda: houses.house("SM_HouseBay", 1000, 2, "#2f6d8c", bay=True, shops=(C, L)),
-    "HouseTall": lambda: houses.house("SM_HouseTall", 900, 3, "#4c7a5a", balcony=True, shops=(S, F)),
-    "HouseFlat": lambda: houses.house("SM_HouseFlat", 1100, 2, "#3f8f97", roof="flat", shops=(R, S, C)),
-    "HouseSmall": lambda: houses.house("SM_HouseSmall", 800, 2, "#8c4a34", balcony=True, shops=(F,)),
+    "HouseBay": lambda: houses.house("SM_HouseBay", 1000, 2, bay=True, shops=(C, L)),
+    "HouseTall": lambda: houses.house("SM_HouseTall", 900, 3, balcony=True, shops=(S, F)),
+    "HouseFlat": lambda: houses.house("SM_HouseFlat", 1100, 2, roof="flat", shops=(R, S, C)),
+    "HouseSmall": lambda: houses.house("SM_HouseSmall", 800, 2, balcony=True, shops=(F,)),
     "Block": things.block, "QuayEdge": things.edge_stones, "Stairs": things.stairs, "Parapet": things.parapet, "PierPiece": things.pier, "Rocks": things.rocks,
     "Bollard": things.bollard, "Bench": things.bench, "Lamp": things.lamp, "Crate": things.crate, "FishCrate": things.fish_crate, "NetPile": things.net_pile,
     "RopeCoil": things.rope_coil, "Barrel": things.barrel, "Boat": things.boat, "BoatStand": things.boat_stand, "Stall": things.stall, "Sacks": things.sacks, "Rugs": things.hanging_rug,
-    "Garland": things.garland, "Lights": things.lights, "Table": things.table, "Stool": things.stool, "TeaGlass": things.tea_glass, "TeaGlassPieces": things.tea_pieces,
+    "Garland": things.garland, "Lights": things.lights, "Umbrella": things.umbrella, "MosaicLamps": things.mosaic_lamps, "Wires": things.wires, "Table": things.table, "Stool": things.stool, "TeaGlass": things.tea_glass, "TeaGlassPieces": things.tea_pieces,
     "FlowerPot": things.flower_pot, "FlowerPotPieces": things.pot_pieces, "Planter": things.planter, "Cushion": things.cushion, "CatHouse": things.cat_house,
     "Fountain": things.fountain, "IceCreamCart": things.ice_cream_cart, "PlaneTree": things.plane_tree, "Cypress": things.cypress,
     "Bougainvillea": lambda: things.climber("SM_Bougainvillea", (8, 9), 0.72), "Vine": lambda: things.climber("SM_Vine", (3, 3), 0.0), "Weeds": things.weeds, "FallenLeaves": things.fallen,

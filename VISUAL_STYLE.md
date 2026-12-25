@@ -1,7 +1,8 @@
 # Visual style
 
-A warm afternoon in a small harbor on the Mediterranean, just after someone has washed the street. Sunlight is golden, shade is
-turquoise, the sea glitters, and everything smooth mirrors something.
+A harbor on the Mediterranean on the brightest afternoon of the year, painted by people who could not agree on a color and used them
+all. It should be a rush to look at: almost neon, with the sun blazing in the sea and waves that burst over the quay. When a choice is
+between tasteful and vivid, it is vivid. And nothing repeats: no two stones, waves, walls or petals are alike, and all of it is worn.
 
 This page lists the values behind that, and where each one is set. Everything is made by scripts in this repository from
 formulas, with Unreal Engine 5.9 and Blender: no picture, model or effect comes from anywhere else. Change a value in its
@@ -13,46 +14,62 @@ are lost.
 | Waves | `Tools/liman_waves.py` |
 | Materials | `Tools/import_town.py`, `Tools/make_trinket.py`, `Tools/import_people.py` |
 | Particles | `Tools/make_particles.py` |
+| The table of colors for the finished picture | `Tools/blender/make_vivid.py` |
 | Shapes and noise | `Tools/blender/town_land.py`, `town_houses.py`, `town_things.py`, `make_textures.py`, `make_leaves.py` |
-| Light, fog, plants, color grading | `Tools/build_harbor.py` |
+| Colors of the houses, light, fog, plants, color grading | `Tools/build_harbor.py` |
 | What each graphics quality leaves out | `Config/DefaultScalability.ini` |
 
 Lengths are in cm, colors are linear (red, green, blue).
 
 ## 1. Water
 
-`M_Sea` is Unreal's Single Layer Water on a mesh of our own, `SM_Sea`. Its corners stand 50 cm apart in the harbor and spread out
+`M_Sea` is Unreal's Single Layer Water on a mesh of our own, `SM_Sea`. Its corners stand 36 cm apart in the harbor and spread out
 towards the horizon.
 
-**Swell.** Five Gerstner waves really move the surface. Foam and ripples use the same formula, so they ride on it.
+**Swell.** Six Gerstner waves really move the surface. Foam, ripples and the drops at the quay use the same formula.
 
 | Direction | Length | Height above the middle | Steepness |
 |---|---|---|---|
-| 8° | 1900 | 9.0 | 0.55 |
-| -24° | 1180 | 6.5 | 0.60 |
-| 37° | 730 | 4.6 | 0.65 |
-| -52° | 430 | 3.0 | 0.70 |
-| 71° | 250 | 1.7 | 0.70 |
+| 8° | 2100 | 15.0 | 0.80 |
+| -24° | 1250 | 11.0 | 0.80 |
+| 37° | 760 | 7.5 | 0.82 |
+| -52° | 440 | 4.6 | 0.82 |
+| 71° | 270 | 2.8 | 0.80 |
+| -14° | 175 | 1.7 | 0.75 |
 
-Heights are multiplied by 0.62 at the quay, rising to 1.7 ninety meters out. Each wave runs as fast as real water does:
-√(9.81 m/s² × wave number).
+Heights are multiplied by 0.80 at the quay, rising to 1.9 ninety meters out. Above 42 cm a crest is pressed down to 0.3 of what is
+over. Each wave runs as fast as real water does: √(9.81 m/s² × wave number).
 
-**Ripples.** Four layers of normals, 1200, 430, 5300 and 150 cm wide, drift in four directions. Strength `Ripple` 0.85. A ripple
-too steep to mirror the sky is tilted back: a mirrored ray always points up by at least 0.03 + 0.55 × the upward part of the
-direction to the eye. Without that, the sea mirrors its own bottom in brown patches.
+**No two waves are alike.** Each of the six comes in groups (its height swells and fades by ± 62 % along its way), is only a few waves
+wide (± 42 % sideways), and its crests are bent. Around the five moored boats the sea is calm, at 0.13 of its height, because their
+boards are just above the water.
+
+**Ripples.** Four layers of normals, 1200, 430, 5300 and 150 cm wide, drift in four directions. Strength `Ripple` 0.85, × 0.55 to 1.45
+in gusts. A ripple too steep to mirror the sky is tilted back: a mirrored ray always points up by at least 0.03 + 0.55 × the upward
+part of the direction to the eye. Without that, the sea mirrors its own bottom in brown patches.
 
 | Value | Number |
 |---|---|
 | Roughness | 0.02 close by to 0.08 at 300 m; foam 0.75 |
-| Specular | 0.42 seen from above to 1.0 at a slant (Schlick, power 5) |
-| Sparks of sun, `Glitter` | 24, exponent 900 close by to 260 at 120 m, color (1.0, 0.88, 0.66) |
-| Absorption per cm | (0.0062, 0.00115, 0.00080) |
-| Scattering per cm | (0.00013, 0.00074, 0.00080), × (1 + 1.9 in thin crests against the sun + 0.9 in shafts + 14 in foam) |
+| Specular | 0.36 seen from above to 0.105 at a slant, where it would otherwise mirror pale haze |
+| Absorption per cm | (0.0080, 0.00075, 0.00050) by the quay to (0.0085, 0.0026, 0.00060) from 80 m out: turquoise, then cobalt |
+| Scattering per cm | (0.00006, 0.00150, 0.00142) to (0.00005, 0.00105, 0.00230), × (1 + 2.6 in thin crests against the sun + 0.9 in shafts), + 9 × in foam |
 | Phase | 0.25 |
 
-**Foam** gathers where the water is less than 18 to 46 cm deep, and within 20 to 58 cm of anything solid (from the global distance
-field), both swelling and shrinking with the swash. Bands run outward up to 120 cm from walls, posts, hulls and rocks. Sharp crests
-foam from about 17 m off the quay, more the further out.
+**The sun in the sea.** A road of light runs from the horizon to one's feet. It has three parts:
+
+| Part | Number |
+|---|---|
+| Gold at the edges, `Sheen` | 1.9 × (1.0, 0.50, 0.08) |
+| White-hot in the middle | 5 × (1.0, 0.86, 0.55), power 8 |
+| Single sparks, `Glitter` | 220 × (1.0, 0.86, 0.55). Each sits in a cell of its own, 4.6 cm wide close by, and twinkles. More than a quarter are stars with four points |
+
+Light can only be added, and gold on turquoise adds up to white. So inside the road the water itself is dark, at 0.16 of its
+scattering. The sun counts as lower than it stands (`Lower` 0.42), or its road would not reach the horizon.
+
+**Foam** is a net of bubbles with holes (`T_Foam`), pulled along by the ripples. It gathers where the water is less than 24 to 62 cm
+deep and within 26 to 95 cm of anything solid (from the global distance field), both swelling and shrinking with the swash. Bands run
+outward up to 190 cm from walls, posts, hulls and rocks. Sharp crests tear open into foam everywhere, and leave some behind.
 
 ## 2. Particles
 
@@ -60,14 +77,61 @@ Niagara systems in `/Game/Effects`, written as a few lines of shader code each.
 
 | System | When | What |
 |---|---|---|
-| `NS_Splash` | The cat falls into the sea | A crown of 110 drops, a column that jumps up from the middle, 14 puffs of mist, 18 patches of foam, and rings that widen to 344 cm |
-| `NS_Paddle` | While it paddles | 3.2 rings, 11 patches of foam and 34 drops a second, following the cat |
-| `NS_Spray` | Always, in nine places by rocks, wall and pier | 7 puffs of mist and 20 drops a second, stronger with every wave |
+| `NS_Splash` | The cat falls into the sea | A crown of 420 drops, 22 torn sheets of water, a column of some 75 drops from the middle, 14 puffs of mist, 18 patches of foam, and rings that widen to 344 cm |
+| `NS_Paddle` | While it paddles | 3.2 rings, 11 patches of foam and 75 drops a second, following the cat |
+| `NS_Spray` | When a wave hits, in 37 places along the quay, the posts of the pier, rocks and capes | Up to 1300 drops, 75 sheets and 14 puffs of mist a second in every four meters of wall |
+| `NS_Petals` | Always, by each bougainvillea on a wall | 7 tumbling petals a second, in pinks, reds and oranges |
 | `NS_Motes` | Always, in eleven places in alleys, bazaar, square and tea garden | 26 motes of dust and pollen a second, that flare up against the sun |
+
+**A drop** is a small lens, 0.9 to 3.8 cm wide. It shows the world upside down, sky below and sea above, with a dark rim and the sun in
+it as a white point.
+
+**A wave hits** when its crest stands at the wall, worked out by the same formula as the water: from 0.15 to 0.70 of the height that
+all waves have together. Drops leave at 200 to 850 cm/s, so the wildest rise more than 3 m. Drops are only made within 26 m of the eye, sheets
+and mist within 60 m, petals within 45 m.
 
 A splash grows with the fall: 0.55 of its size when slipping in, 1.0 at 450 cm/s, at most 1.5.
 
 ## 3. Surfaces in the sun
+
+### Color
+
+**Three colors for every house:** walls, shutters with flower boxes and border, and door. They are chosen in `build_harbor.py` (`FRONT`,
+`FRONT2`, `BACK`), and no two neighbors have the same walls. Something is painted on each: a border with waves, stripes 42 cm wide, one color that turns
+into the other, or diamonds under each floor. A row of glazed tiles runs under the band of stone.
+
+**Paint that glows a little.** Strong colors send out light of their own, pale ones none:
+
+| Surface | Share of its color |
+|---|---|
+| Awnings, umbrellas, parasols | 0.30 |
+| Plaster | 0.24 |
+| Painted wood | 0.22 |
+| Paving | 0.10 |
+
+**The street is a mosaic, laid stone by stone.** The material knows the middle of every stone, so a stone has one color:
+
+| Where | What |
+|---|---|
+| Quay | Waves of turquoise, cream, coral, orange and blue, 640 cm wide |
+| Lane | Scales that run through the rainbow every 27 m |
+| Fountain | A blue eye against bad luck, 19 m wide |
+| Plane tree | A sun with 14 rays, 18 m wide |
+| Tea garden | A chessboard of turquoise, pink and cream |
+| Rest of the terrace | Scales in seven colors |
+
+The stairs go through the rainbow in 24 steps. The rim of the quay is coral and white. The cliffs lie in layers of coral, apricot, cream and pink.
+
+### Nothing is the same twice
+
+| What | How it differs |
+|---|---|
+| Every paving stone | brightness ± 28 %, hue ± 10 %, tilt up to 4°, its own shine, cracks and chips; 15 % were never painted and 7 % replaced with another color |
+| Every wall | faded and stained by the place, lines that waver, 12 % of its patches mended in a fresher tone, streaks under the eaves, field stones where the plaster has gone |
+| Every board | painted by hand: ± 9 % in brightness, dirt where the paint ends |
+| Umbrellas | two of eight colors, any turn, tilted up to 13°, on wires that sag |
+
+### Shine
 
 Roughness, from the smoothest to the roughest place on each surface:
 
@@ -84,6 +148,7 @@ Roughness, from the smoothest to the roughest place on each surface:
 | Railings and lamp posts | 0.32–0.80 | paint to rust |
 | Bare planks | 0.42–0.62 | |
 | Cut stone | 0.42–0.72 | |
+| One in five painted paving stones | 0.14 | glazed, they flash in the sun |
 | Paving on the quay, cobbles in the lane and on the terrace | 0.34–0.92 | polished tops to joints |
 | Cobbled floors of the shops | 0.30–0.86 | |
 | Limestone | 0.62–0.85 | |
@@ -122,9 +187,10 @@ Two nets of light, 430 and 330 cm wide, slide over the seabed: color × (0.80 + 
 
 ## 6. Shapes
 
-Everything is built from formulas. New in this pass: cut corner stones and lintels on the houses, parasols on eight ribs, two capes of
-limestone, date palms and olive trees, and uneven paving. Curved roof tiles, ledges, shutters, balconies, tables and the
-gaps between the planks of the pier were there before.
+Everything is built from formulas. Over the bazaar hang about 215 umbrellas on eight ribs each, and eleven rows of lamps made of
+colored glass, on wires from the houses to posts on the terrace. Houses have cut corner stones, lintels, glazed tiles, ledges, shutters and
+balconies, and curved tiles on the roof. There are parasols, date palms, olive trees, two capes of layered limestone, and gaps between the
+planks of the pier.
 
 ## 7. Plants
 
@@ -142,6 +208,8 @@ below, any direction, tilted up to 4° (what hangs over a rail faces away from i
 | Oleander in town | 24 | 0.62–0.98 | 0.12 | 0.12 |
 | Bougainvillea over balconies and the terrace wall | 22 | 0.82–1.35 | 0.10 | 0.12 |
 
+Bougainvillea has petals in six colors, from orange to violet, and oleander on the capes in three.
+
 Seven palms and five more olive trees in town stand by themselves. Plants on the hills cast no shadow, and are darker to make up for it. Beyond
 30 m leaves stand still.
 
@@ -149,21 +217,21 @@ Seven palms and five more olive trees in town stand by themselves. Plants on the
 
 | Value | Number |
 |---|---|
-| Sun | 10.5 lux, 5400 K, color (1.0, 0.975, 0.93), pitch -28°, yaw 44°, 0.6° wide |
+| Sun | 10.5 lux, 5400 K, color (1.0, 0.975, 0.93), pitch -33°, yaw 22°, 0.6° wide. It stands over the sea, so that its reflection points at the town |
 | Sun in the haze (volumetric scattering) | 4.0 |
-| Sky atmosphere | luminance × (1.15, 1.35, 1.65), Mie scattering 0.0022 |
-| Sky light | captured in real time, 2.1, in the haze 0.6 |
-| Height fog | density 0.006, falloff 0.1 |
+| Sky atmosphere | luminance × (0.85, 1.25, 2.0), Mie scattering 0.0022 |
+| Sky light | captured in real time without clouds, 2.1, in the haze 0.6, color (1.0, 0.91, 0.76) so that faces in the shade are not purple |
+| Height fog | density 0.003, falloff 0.1, none beyond 2.5 km, so the horizon is sharp |
 | Volumetric fog | on, extinction × 1.2, color (255, 243, 224), scattering distribution 0.65, up to 70 m |
 
 **Rays** need dust to be seen. Five balls of it (local fog volumes) hang where the sun comes in at an angle. Extinction is per meter:
 
 | Where | Radius | Extinction |
 |---|---|---|
-| Two alleys to the sea | 4.25 m | 0.055 |
-| The bazaar | 6.5 m | 0.022 |
+| Two alleys to the sea | 4.25 m | 0.018 |
+| The bazaar | 6.5 m | 0.016 |
 | Under the plane tree | 7.5 m | 0.026 |
-| The tea garden | 5 m | 0.010 |
+| The tea garden | 5 m | 0.006 |
 
 They need `height_fog_extinction` as well (8.0, falloff 1.0): Unreal multiplies the ball with a layer of fog, and without a layer
 nothing shows. Under water the rays are part of the sea's material: shafts that lean away from the sun.
@@ -172,7 +240,7 @@ nothing shows. Under water the rays are part of the sea's material: shafts that 
 
 | What | Strength |
 |---|---|
-| Bulbs, lanterns, strings of lights | color × 7.0 |
+| Bulbs, lanterns, strings of lights, lamps of colored glass | color × 7.0 |
 | Lamps in the shops | 3.4 candela, color (255, 211, 155), reaching 420 cm |
 | Window panes that catch the sun | 16, exponent 220, color (1.0, 0.80, 0.52) |
 | Rooms with a lamp on | 0.35, in 28 % of the windows |
@@ -185,30 +253,36 @@ One post-process volume without bounds.
 
 | Value | Number |
 |---|---|
-| Saturation | 1.16 |
-| Contrast | 1.06 |
+| Saturation | 1.24, and the table of colors below |
+| Contrast | 1.09 |
 | Highlights | × (1.04, 1.01, 0.96), gold |
 | Shadows | × (0.94, 1.03, 1.08), turquoise |
-| Bloom | 0.32, from brightness 1.6 |
+| Bloom | 0.42, from brightness 1.9 |
 | Exposure | histogram, between EV100 0.1 and 0.8, bias 0, 2.5 up and 1.2 down |
 | Local exposure | shadows 0.66, highlights 0.85 |
 | Vignette | 0.2 |
 | Motion blur | none |
 
+**A table of colors** (`T_Vivid`, 16 × 16 × 16) comes last. Unreal turns bright colors pale, as film does; the table gives them their color
+back, up to 0.75 × what is missing. The more color there is already, the more it adds. White walls and clouds stay white, and skin gets 0.45 of
+it. It costs nothing while playing.
+
 ## How fast it is
 
 On an RTX 2060 (6 GB) at 2560 x 1440, in five places, in pictures a second:
 
-| Quality | Before | With all of this |
+| Quality | 0.2.2 | With all of this |
 |---|---|---|
-| 0, low | 77–83 | 71–76 |
+| 0, low | 77–83 | 65–70 |
 | 1, medium | 65–70 | 65–66 |
-| 2, high (what this card gets) | 63–64 | 62–64 |
-| 3, highest | 49–53 | 46–50 |
+| 2, high (what this card gets) | 63–64 | 59–64 |
+| 3, highest | 49–53 | 43–48 |
 
 Qualities 1 to 3 draw the world smaller when the card cannot keep up, down to 42 %. What paid for the new things at quality 2:
 
 - 48 looks into each cloud instead of 128 (more than 1 ms)
 - The cat's fur, hair by hair, is left out of Lumen's reflections of what is outside the picture (2.5 ms)
+- Clouds are left out of the sky that things mirror (0.6 ms). The sea is bluer for it
+- Umbrellas sway, but their shadows do not
 
 Low and medium quality have no volumetric fog, as is Unreal's default, so the sun draws no rays there.

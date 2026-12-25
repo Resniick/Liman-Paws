@@ -21,7 +21,7 @@ namespace LimanSolid
 	constexpr float Highest = 420.f; // cm: no cat gets further up the houses and trees
 
 	/** Hangs, grows or blows about, or is too small to stand on. */
-	const TSet<FString> Soft = { TEXT("SM_Garland"), TEXT("SM_Lights"), TEXT("SM_Weeds"), TEXT("SM_FallenLeaves"), TEXT("SM_Vine"), TEXT("SM_Bougainvillea"),
+	const TSet<FString> Soft = { TEXT("SM_Garland"), TEXT("SM_Lights"), TEXT("SM_Umbrella"), TEXT("SM_MosaicLamps"), TEXT("SM_Weeds"), TEXT("SM_FallenLeaves"), TEXT("SM_Vine"), TEXT("SM_Bougainvillea"),
 		TEXT("SM_Rug"), TEXT("SM_Rug2"), TEXT("SM_Rug3"), TEXT("SM_Rug4"), TEXT("SM_TeaGlass"), TEXT("SM_TeaGlassPieces"), TEXT("SM_FlowerPotPieces"),
 		TEXT("SM_Shrub"), TEXT("SM_Tuft"), TEXT("SM_Cascade"), TEXT("SM_PavingQuay"), TEXT("SM_PavingLane"), TEXT("SM_PavingTerrace"), // Paving is its own shape.
 		TEXT("SM_Sea"), TEXT("SM_SeaBed"), TEXT("SM_Headland"), TEXT("SM_Hill"), TEXT("SM_Lighthouse") }; // The cat never gets to any of these.

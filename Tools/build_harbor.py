@@ -20,8 +20,9 @@ import unreal
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import liman_assets
 from liman_mesh import rgb
+from liman_waves import BOATS
 
-SLABS, SETTS, SEA_FLOOR = (f"/Game/Materials/{name}" for name in ("MI_Ground", "MI_GroundSetts", "MI_SeaFloor"))
+SLABS, SETTS, SCALES, SEA_FLOOR = (f"/Game/Materials/{name}" for name in ("MI_Ground", "MI_GroundSetts", "MI_GroundTerrace", "MI_SeaFloor"))
 
 MAP = "/Game/Maps/L_Harbor"
 SEA, QUAY, TERRACE = -90, 0, 300
@@ -89,15 +90,16 @@ def piece(mesh):
     return asset
 
 
-def put(mesh, x, y, z, yaw=0.0, dye=None, scale=(1, 1, 1), pitch=0.0, roll=0.0, folder="Town"):
-    """Places a piece."""
+def put(mesh, x, y, z, yaw=0.0, dye=None, scale=(1, 1, 1), pitch=0.0, roll=0.0, folder="Town", accent=None, third=None):
+    """Places a piece, in up to three colors of its own."""
     asset = piece(mesh)
     actor = place_mesh(asset, x, y, z, unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw))
     actor.set_actor_scale3d(unreal.Vector(*scale))
     actor.set_folder_path(folder)
     part = actor.static_mesh_component
-    if dye:
-        part.set_default_custom_primitive_data_vector4(0, vector4(rgb(dye)))
+    for index, color in ((0, dye), (4, accent), (8, third)):
+        if color:
+            part.set_default_custom_primitive_data_vector4(index, vector4(rgb(color)))
     return actor
 
 
@@ -146,10 +148,10 @@ def invisible_wall(x, y, size_x, size_y):
 def land():
     ground(-1500, 60, -EDGE, EDGE, QUAY, 500, "#fff3e0")
     ground(60, 1800, -EDGE, EDGE, QUAY, 500, "#fff0dc", SETTS)
-    ground(1800, EDGE, -EDGE, EDGE, TERRACE, 800, "#fff4e4", SETTS)
+    ground(1800, EDGE, -EDGE, EDGE, TERRACE, 800, "#fff4e4", SCALES)
     paving("PavingQuay", QUAY, "#fff3e0", SLABS)
     paving("PavingLane", QUAY, "#fff0dc", SETTS)
-    paving("PavingTerrace", TERRACE, "#fff4e4", SETTS)
+    paving("PavingTerrace", TERRACE, "#fff4e4", SCALES)
     ground(-20000, -1500, -20000, 20000, -470, 100, "#ffffff", SEA_FLOOR)
     put("SeaBed", -1500, 0, SEA, folder="Ground")
     for side in (1, -1):                                              # the same cape at both ends of the town, mirrored
@@ -186,8 +188,19 @@ WALLS, LANE = [], []                                                  # where ho
 RAILS = []                                                            # balconies to hang flowers from: x, y, z and which way they face
 
 
-def house(kind, x, y, z, yaw=0, dye=None):
-    put(f"House{kind}", x, y, z, yaw=yaw, dye=dye)
+# Every house has a color for its walls, one for its shutters and the border, one for its door, and something painted on it: 0 only a border with
+# waves, 1 stripes, 2 a wall that turns from one color into the other, 3 diamonds under each floor. No two neighbors are alike.
+FRONT = [("Bay", 1000, "#ff3f92", "#00c2d8", "#ffd60a", 3), ("Small", 800, "#ffb000", "#d6197a", "#1a6bff", 0), None, ("Tall", 900, "#06bfe3", "#ff5a1f", "#ffe11a", 0), ("Flat", 1100, "#ffe11f", "#7a35f5", "#ff2f6a", 1)]
+FRONT2 = [("Small", 800, "#ff5423", "#00c9a7", "#ffe11a", 3), ("Bay", 1000, "#a24bff", "#ffcc00", "#ff3d94", 0), None, ("Tall", 900, "#ff6a5e", "#0a8fe8", "#fff04a", 2), ("Flat", 1100, "#1fd67a", "#ff2f8f", "#ffb300", 3),
+          ("Bay", 1000, "#1f86ff", "#ff7a00", "#ff3f9a", 1)]
+BACK = [("Tall", 900, "#ffc400", "#ff3b6b", "#00a5e0", 3), ("Flat", 1100, "#00c4b4", "#ff6a00", "#ffe94a", 0), ("Bay", 1000, "#ff4d3d", "#ffd21a", "#0f7dff", 1), ("Small", 800, "#6fd61a", "#a02cf0", "#ff4f1f", 0),
+        ("Tall", 900, "#ff56a8", "#ffa51a", "#00b8d0", 2), ("Bay", 1000, "#00a8ff", "#ff3d7f", "#ffe11a", 3), ("Flat", 1100, "#ff8a00", "#0cb8a0", "#d81f8f", 1), ("Small", 800, "#8a4cff", "#ffd000", "#ff5a2a", 3),
+        ("Tall", 900, "#12d0a0", "#ff4a8a", "#ffc21a", 0), ("Bay", 1000, "#ffd91a", "#1f7bff", "#ff3f3f", 0), ("Small", 800, "#ff3a80", "#1ad0c0", "#ffe02a", 2)]
+
+
+def house(kind, x, y, z, yaw=0, look=None):
+    wall, shutters, door, style = look
+    put(f"House{kind}", x, y, z, yaw=yaw, dye=wall, accent=shutters, third=door).static_mesh_component.set_default_custom_primitive_data_float(12, float(style))
     a, aside = math.radians(yaw), {"Tall": 0, "Small": 200}.get(kind)
     if aside is not None:
         for floor in range(1, 3 if kind == "Tall" else 2):
@@ -195,42 +208,58 @@ def house(kind, x, y, z, yaw=0, dye=None):
 
 
 def houses():
-    row = [("Bay", 1000, "#ead9b8"), ("Small", 800, "#d79a63"), None, ("Tall", 900, "#d9e0d6"), ("Flat", 1100, "#e8c98a")]
-    y = -5900
-    for piece in row:
-        if not piece:
-            y += 300  # An alley to the water.
-            continue
-        kind, width, color = piece
-        house(kind, 100, y + width / 2, QUAY, dye=color)
-        WALLS.append((100, y + 90, y + width - 90))
-        LANE.append((width, y + width / 2))
-        y += width + 40
-    row = [("Small", 800, "#cf7f5c"), ("Bay", 1000, "#dfe4dd"), None, ("Tall", 900, "#e9cf9a"), ("Flat", 1100, "#e7dcc6"), ("Bay", 1000, "#d99a72")]
-    y = 520
-    for piece in row:
-        if not piece:
-            y += 300
-            continue
-        kind, width, color = piece
-        house(kind, 100, y + width / 2, QUAY, dye=color)
-        WALLS.append((100, y + 90, y + width - 90))
-        LANE.append((width, y + width / 2))
-        y += width + 40
-    back = [("Tall", 900, "#e3c08b"), ("Flat", 1100, "#e8dec9"), ("Bay", 1000, "#cd8560"), ("Small", 800, "#dce3df"),
-            ("Tall", 900, "#ecd9ae"), ("Bay", 1000, "#d6a274"), ("Flat", 1100, "#e9e0cd"), ("Small", 800, "#d28d66"),
-            ("Tall", 900, "#dfe3d4"), ("Bay", 1000, "#e7c78f"), ("Small", 800, "#e6dac2")]
+    for row, y in ((FRONT, -5900), (FRONT2, 520)):
+        for piece in row:
+            if not piece:
+                y += 300                                              # An alley to the water.
+                continue
+            kind, width, *look = piece
+            house(kind, 100, y + width / 2, QUAY, look=look)
+            WALLS.append((100, y + 90, y + width - 90))
+            LANE.append((width, y + width / 2))
+            y += width + 40
     y = -5700
-    for kind, width, color in back:
-        house(kind, 5350, y + width / 2, TERRACE, dye=color)
+    for kind, width, *look in BACK:
+        house(kind, 5350, y + width / 2, TERRACE, look=look)
         WALLS.append((5350, y + 90, y + width - 90))
         y += width + 30
-    put("HouseFlat", 2900, -5350, TERRACE, yaw=-90, dye="#e2d3b4")
-    put("HouseBay", 2700, 5350, TERRACE, yaw=90, dye="#d8a87c")
-    house("Small", 3900, 5350, TERRACE, yaw=90, dye="#e8e1cf")
+    house("Flat", 2900, -5350, TERRACE, yaw=-90, look=("#ff7ac0", "#00a8c8", "#ffe11a", 0))
+    house("Bay", 2700, 5350, TERRACE, yaw=90, look=("#ffae00", "#e01f7a", "#1a80ff", 3))
+    house("Small", 3900, 5350, TERRACE, yaw=90, look=("#00c8e8", "#ff5a30", "#ffe94a", 0))
     plants()
     for i in range(6):
         put("Cypress", 3900 + i * 190, -5750, TERRACE, yaw=i * 50, scale=(1, 1, 0.9 + i % 3 * 0.12))
+
+
+PETALS = ("#ff1f8f", "#ff6a00", "#c81fff", "#ff2f3f", "#ffb01f", "#ff5fc0")   # bougainvillea comes in many colors
+
+
+def over_the_street():
+    """Umbrellas hang from wires over the bazaar, with lamps of colored glass between them."""
+    def light_piece(mesh, *where, **look):
+        """It hangs too high to be touched, and sways so little that its shadow need not. Only the posts of the wires are solid."""
+        part = put(mesh, *where, folder="Umbrellas", **look).static_mesh_component
+        if mesh != "Wires":
+            part.set_collision_profile_name("NoCollision")
+        part.set_editor_property("shadow_cache_invalidation_behavior", unreal.ShadowCacheInvalidationBehavior.RIGID)
+
+    def hang(x):                                                      # how low a wire hangs, as in town_things.wires()
+        t = (x - 600) / 1285
+        return -110 * t * (1 - t)
+
+    colors, dice = ("#ff2f55", "#ff8a00", "#ffd800", "#3ddc3a", "#00c8f0", "#3f6bff", "#b03cff", "#ff3fa8"), random.Random(23)
+    for low, high in ((-5350, -4650), (-3450, -1250), (250, 780), (1700, 4900)):
+        y = low
+        while y < high:
+            top = QUAY + 490 + dice.uniform(-26, 26)
+            light_piece("Wires", 600, y, top, dye=dice.choice(colors), accent=dice.choice(colors))
+            for column in range(5):
+                n, x = dice.randrange(len(colors)), 700 + column * 172 + dice.uniform(-22, 22)
+                light_piece("Umbrella", x, y + (column % 2) * 82, top + hang(x) - 5, yaw=dice.uniform(0, 360), pitch=dice.uniform(-13, 13), roll=dice.uniform(-13, 13),
+                    dye=colors[n], accent=colors[n] if dice.random() < 0.55 else colors[(n + dice.randrange(2, 6)) % 8])
+            y += 164
+    for x, row, low in ((1290, 1, -3450), (1290, 6, -3450), (1290, 11, -3450), (1290, 1, 250), (1290, 5, 1700), (1290, 9, 1700), (1290, 14, 1700), (640, 4, -3450), (640, 3, 1700), (640, 16, 1700), (640, 2, -5350)):
+        light_piece("MosaicLamps", x, low + row * 164 + 41, QUAY + 392 + hang(x))
 
 
 def plants():
@@ -238,7 +267,9 @@ def plants():
     for kind, x, y, z, yaw, size in (("Bougainvillea", -303, -5390, QUAY, 0, 1.0), ("Vine", -303, -2060, QUAY, 0, 0.95), ("Bougainvillea", -303, 1240, QUAY, 0, 1.05), ("Bougainvillea", 4947, -2700, TERRACE, 0, 1.1),
                                      ("Vine", 4947, 640, TERRACE, 0, 1.0), ("Bougainvillea", 4947, 3440, TERRACE, 0, 0.95), ("Vine", 503, -2950, QUAY, 180, 0.9), ("Bougainvillea", 503, 3540, QUAY, 180, 1.0),
                                      ("Vine", 1797, -900, QUAY, 0, 0.55), ("Bougainvillea", 1797, 2420, QUAY, 0, 0.55), ("Vine", 1797, 4420, QUAY, 0, 0.58)):
-        put(kind, x, y, z, yaw=yaw, scale=(size, size, size), folder="Plants")
+        put(kind, x, y, z, yaw=yaw, scale=(size, size, size), folder="Plants", dye=PETALS[int(abs(y)) // 10 % len(PETALS)] if kind == "Bougainvillea" else None)
+        if kind == "Bougainvillea":
+            effect("NS_Petals", x - 60 if yaw == 0 else x + 60, y, z)
     for x, y, z in ((-335, -4620, QUAY), (-335, -1830, QUAY), (-335, 2470, QUAY), (-335, 4540, QUAY), (4915, -4180, TERRACE), (4915, -1290, TERRACE), (4915, 1690, TERRACE)):
         put("Planter", x, y, z, folder="Plants")
     dice = random.Random(4)
@@ -270,13 +301,15 @@ class Land:
         return hit.get_editor_property("hit_position").z, abs((level[0] if isinstance(level, tuple) else level).z)
 
 
-def grow(name, mesh, places, dice, lean=0.14, light=0.16, shadow=True, dark=0.0):
+def grow(name, mesh, places, dice, lean=0.14, light=0.16, shadow=True, dark=0.0, petals=None):
     """Many of one plant. Each place is x, y, z, size and which way it faces, or None for any way. No two have the same size, turn or color.
     Those that cast no shadow are too pale inside, so they can be made darker."""
     actor = spawn(unreal.Greenery, 0, 0, 0, folder="Plants")
     actor.set_actor_label(name)
     many = actor.get_component_by_class(unreal.InstancedStaticMeshComponent)
     many.set_static_mesh(piece(mesh))
+    if petals:
+        many.set_default_custom_primitive_data_vector4(0, vector4(rgb(petals)))
     for key, value in dict(world_position_offset_disable_distance=3000, cast_shadow=shadow).items():       # far leaves stand still, which keeps their shadows cheap
         many.set_editor_property(key, value)
     turns = []
@@ -310,7 +343,8 @@ def greenery():
                 else:
                     grass.append((*place[:2], place[2] - 1, dice.uniform(0.7, 1.7), None))
     grow("Olives on the capes", "OliveTree", olives, dice)
-    grow("Oleander on the capes", "Shrub", shrubs, dice, 0.20, 0.20)
+    for i, petals in enumerate(("#ff2f9a", "#ff5f4a", "#d24bff")):
+        grow(f"Oleander on the capes {i + 1}", "Shrub", shrubs[i::3], dice, 0.20, 0.20, petals=petals)
     grow("Grass on the capes", "Tuft", grass, dice, 0.18, 0.22, shadow=False)
 
     hill, far_trees, far_shrubs = Land("Hill"), [], []
@@ -343,7 +377,9 @@ def greenery():
     grow("Oleander in town", "Shrub", bushes, dice, 0.12, 0.12)
     over = [(x, y, z, dice.uniform(0.82, 1.05), yaw) for i, (x, y, z, yaw) in enumerate(RAILS) if i % 3 != 2]
     over += [(1806, y, TERRACE + 64, dice.uniform(0.9, 1.35), 0) for y in (-5480, -5060, -3350, -2390, -1690, -260, 430, 3560, 4010, 5010, 5420)]
-    grow("Bougainvillea over rails", "Cascade", over, dice, 0.10, 0.12)
+    for i, petals in enumerate(PETALS):
+        if over[i::len(PETALS)]:
+            grow(f"Bougainvillea over rails {i + 1}", "Cascade", over[i::len(PETALS)], dice, 0.10, 0.12, petals=petals)
 
     for i, (x, y) in enumerate(((2560, 3930), (3480, 4330), (3450, -4350), (2420, -3560), (4560, 2950))):
         put("OliveTree", x, y, TERRACE - 2, yaw=i * 77, scale=(1 + i % 3 * 0.1,) * 3, folder="Plants")
@@ -354,8 +390,16 @@ def greenery():
 
 def life():
     """What moves by itself: spray where waves break, and dust in the sun."""
-    for x, y in ((-1700, -5650), (-1700, -5080), (-1700, 4950), (-1700, 5550), (-1590, -3500), (-1590, 1900), (-5090, -1100), (-2700, -6350), (-3150, 6500)):
-        effect("NS_Spray", x, y, SEA + 4)
+    for x, y, open_ in ((-1720, -5650, 1.1), (-1720, -5080, 1.1), (-1720, 4950, 1.1), (-1720, 5550, 1.1), (-2700, -6350, 1.25), (-3150, 6500, 1.25)):   # rocks and capes
+        effect("NS_Spray", x, y, SEA + 4).set_actor_scale3d(unreal.Vector(open_, open_, open_))
+    for i in range(27):                                               # the whole quay, 4 m at a time. Boats and the pier shelter what is behind them.
+        y = -5300 + i * 400
+        if min(abs(y - b) for b in (-1100, -4300, -2400, 2700)) > 260 and min(abs(y - b) for b in (-5080, 4950, 5550)) > 150:
+            effect("NS_Spray", -1562, y, SEA + 4)
+    for i in range(5):                                                # the posts of the pier, on both sides
+        for y in (-1300, -900):
+            effect("NS_Spray", -2350 - i * 620, y, SEA + 4).set_actor_scale3d(unreal.Vector(0.62, 0.62, 0.62))
+    effect("NS_Spray", -5110, -1100, SEA + 4)
     for x, y, z in ((1150, -4700, QUAY), (1130, -3000, QUAY), (1130, -1400, QUAY), (1130, 200, QUAY), (1130, 2550, QUAY), (1130, 4300, QUAY), (60, -3870, QUAY), (60, 2550, QUAY), (3100, -2250, TERRACE), (3300, 0, TERRACE), (-600, -700, QUAY)):
         effect("NS_Motes", x, y, z)
 
@@ -374,8 +418,8 @@ def shop_lights():
 
 
 def bazaar():
-    for i, (y, dye) in enumerate(((-3300, "#c4483a"), (-2750, "#2f7f93"), (-2050, "#4c7a4a"), (-1500, "#c98a2b"), (-300, "#a63a55"), (250, "#2f7f93"),
-                                  (2200, "#c4483a"), (2800, "#4c7a4a"), (3700, "#c98a2b"))):
+    for i, (y, dye) in enumerate(((-3300, "#ff2f45"), (-2750, "#00b0e8"), (-2050, "#22c84a"), (-1500, "#ffa800"), (-300, "#f0288a"), (250, "#7a45ff"),
+                                  (2200, "#ff5a14"), (2800, "#00c0a0"), (3700, "#ffc400"))):
         put("Stall", 1430, y, QUAY, dye=dye, folder="Bazaar")
         put("Crate", 1560, y + 175, QUAY, yaw=i * 23, folder="Bazaar")
         if i % 2:
@@ -384,7 +428,7 @@ def bazaar():
             put("Sacks", 1345, y - 178, QUAY, yaw=i * 40, folder="Bazaar")
     # A boat out of the water for the winter, half painted, where the quay opens to the bazaar.
     put("BoatStand", 640, -900, QUAY, yaw=64, folder="Boatyard")
-    put("Boat", 640, -900, QUAY + 23, yaw=64, dye="#2f6d8c", folder="Boatyard")
+    put("Boat", 640, -900, QUAY + 23, yaw=64, dye="#00a8f0", accent="#ff4f8f", folder="Boatyard")
     for kind, x, y, yaw in (("NetPile", 330, -1430, 35), ("FishCrate", 210, -1385, 10), ("FishCrate", 214, -1330, 96), ("Barrel", 250, -1500, 0), ("RopeCoil", 420, -640, 0), ("Planter", 640, 330, 90), ("Lamp", 560, 140, 0)):
         put(kind, x, y, QUAY, yaw=yaw, folder="Boatyard")
     put("FishCrate", 212, -1362, QUAY + 21, yaw=17, folder="Boatyard")
@@ -401,13 +445,13 @@ def waterfront():
         y = -5400 + i * 1200
         if abs(y + 1100) > 300:
             put("Bollard", -1410, y, QUAY, folder="Waterfront")
-    for y in (-5000, -3100, 1300, 3300, 4700):
-        put("Bench", -1180, y, QUAY, yaw=180, folder="Waterfront")
+    for y, dye, accent in ((-5000, "#00b8e0", "#ffd400"), (-3100, "#ff3f8a", "#ffe94a"), (1300, "#ff7a00", "#00c8b0"), (3300, "#7a40ff", "#ff8ac8"), (4700, "#14c45a", "#ffe02a")):
+        put("Bench", -1180, y, QUAY, yaw=180, folder="Waterfront", dye=dye, accent=accent)
     for y in (-4400, -1900, 200, 2300, 4100):
         put("Lamp", -1250, y, QUAY, folder="Waterfront")
     # Moored two metres off, as far as a cat likes to leap.
-    for x, y, yaw, dye in ((-1870, -4300, 82, "#2f6d8c"), (-1890, -2400, 96, "#c4483a"), (-2400, -585, 4, "#4c8f6a"), (-3600, -1615, -3, "#e0b04a"), (-1870, 2700, 88, "#c4483a")):
-        put("Boat", x, y, SEA - 38, yaw=yaw, dye=dye, folder="Waterfront")
+    for (x, y, yaw), (dye, accent) in zip(BOATS, (("#0a7cff", "#ffd400"), ("#ff3355", "#00c8d8"), ("#00c48a", "#ff7a00"), ("#ffb800", "#e0218a"), ("#8a3cff", "#ffe02a"))):
+        put("Boat", x, y, SEA - 38, yaw=yaw, dye=dye, accent=accent, folder="Waterfront")
     for x, y, yaw in ((-1330, -4520, 20), (-1310, -2820, 200), (-1320, 3050, 75), (-4820, -760, 120)):
         put("NetPile", x, y, QUAY, yaw=yaw, folder="Waterfront")
     for x, y, yaw in ((-1345, -4390, 80), (-1300, 2920, 15), (-1335, 1050, 95)):
@@ -431,8 +475,8 @@ def square():
     trunk = put("Block", 3350, -150, TERRACE + 400, scale=(0.75, 0.75, 4), folder="Edges")  # Only the seat around the tree is solid by itself.
     trunk.set_actor_hidden_in_game(True)
     put("Fountain", 3100, 1700, TERRACE, folder="Square")
-    for x, y, yaw in ((2900, 500, 90), (3800, 500, 90), (3350, -900, -90)):
-        put("Bench", x, y, TERRACE, yaw=yaw, folder="Square")
+    for x, y, yaw, dye, accent in ((2900, 500, 90, "#ff3f55", "#ffd400"), (3800, 500, 90, "#00a8f0", "#fff04a"), (3350, -900, -90, "#b03cff", "#00d0c0")):
+        put("Bench", x, y, TERRACE, yaw=yaw, folder="Square", dye=dye, accent=accent)
     for x, y in ((2150, -300), (2150, 2300), (4500, -1200), (4500, 1800), (2150, -2900)):
         put("Lamp", x, y, TERRACE, folder="Square")
     for i, (x, y) in enumerate(((2500, -1700), (3100, -1600), (2450, -2500), (3700, -2050), (3200, -2950))):
@@ -446,8 +490,8 @@ def square():
         for side in (-1, 1):
             a = math.radians(yaw)
             put("Lamp", x - side * 400 * math.sin(a), y + side * 400 * math.cos(a), TERRACE, folder="Tea garden")
-    # The sun is low: shade falls 4.3 m further on. So the parasols stand that far from the tables, and leave the view of them free.
-    for x, y, dye in ((2191, -1999, "#c4483a"), (3391, -2349, "#2f8f9d"), (2891, -3249, "#e0a63a"), (2950, 1010, "#2f8f9d"), (2330, 2990, "#c4483a")):
+    # The sun is low: shade falls 3.5 m further on. So the parasols stand that far from the tables, and leave the view of them free.
+    for x, y, dye in ((2173, -1832, "#ff2f55"), (3373, -2182, "#00b4f0"), (2873, -3082, "#ffb400"), (2950, 1010, "#ff3fa0"), (2330, 2990, "#7a40ff")):
         put("Parasol", x, y, TERRACE, yaw=x % 40, dye=dye, folder="Tea garden")
     put("IceCreamCart", 2450, 2900, TERRACE, folder="Square")
     for i in range(5):
@@ -544,7 +588,7 @@ def title_view():
 def light():
     """Late afternoon, with the sun over the sea. The eye adapts a little, between fixed limits, so it looks the same on every PC."""
     sun = spawn(unreal.DirectionalLight, 0, 0, 2000, folder="Light")
-    sun.set_actor_rotation(unreal.Rotator(pitch=-28, yaw=44), False)
+    sun.set_actor_rotation(unreal.Rotator(pitch=-33, yaw=22), False)
     rays = sun.get_component_by_class(unreal.DirectionalLightComponent)
     rays.set_mobility(unreal.ComponentMobility.MOVABLE)
     rays.set_intensity(10.5)
@@ -552,21 +596,23 @@ def light():
     for name, value in dict(use_temperature=True, temperature=5400.0, atmosphere_sun_light=True, volumetric_scattering_intensity=4.0, light_source_angle=0.6).items():
         rays.set_editor_property(name, value)
     air = spawn(unreal.SkyAtmosphere, 0, 0, 0, folder="Light").get_component_by_class(unreal.SkyAtmosphereComponent)
-    air.set_editor_property("sky_luminance_factor", unreal.LinearColor(1.15, 1.35, 1.65))
+    air.set_editor_property("sky_luminance_factor", unreal.LinearColor(0.85, 1.25, 2.0))
     air.set_editor_property("mie_scattering_scale", 0.0022)           # clean air after rain, so the sky is blue down to the horizon
     sky = spawn(unreal.SkyLight, 0, 0, 1500, folder="Light").get_component_by_class(unreal.SkyLightComponent)
     sky.set_mobility(unreal.ComponentMobility.MOVABLE)
     sky.set_editor_property("real_time_capture", True)
     sky.set_intensity(2.1)
+    sky.set_light_color(unreal.LinearColor(1.0, 0.91, 0.76))          # The sky is very blue. Without this, faces in the shade are purple.
     sky.set_editor_property("volumetric_scattering_intensity", 0.6)
-    spawn(unreal.VolumetricCloud, 0, 0, 0, folder="Light")
+    clouds = spawn(unreal.VolumetricCloud, 0, 0, 0, folder="Light").get_component_by_class(unreal.VolumetricCloudComponent)
+    clouds.set_editor_property("visible_in_real_time_sky_captures", False)   # Water mirrors a blue sky then, not white clouds, and that saves half a millisecond.
     fog = spawn(unreal.ExponentialHeightFog, 0, 0, 0, folder="Light").get_component_by_class(unreal.ExponentialHeightFogComponent)
-    for name, value in dict(fog_density=0.006, fog_height_falloff=0.1, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=0.65, volumetric_fog_albedo=unreal.Color(r=255, g=243, b=224, a=255),
+    for name, value in dict(fog_density=0.003, fog_height_falloff=0.1, fog_cutoff_distance=250000.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=0.65, volumetric_fog_albedo=unreal.Color(r=255, g=243, b=224, a=255),
                             volumetric_fog_extinction_scale=1.2, volumetric_fog_distance=7000.0).items():
         fog.set_editor_property(name, value)
     # Dust hangs where the sun comes in at an angle: in the alleys, over the lane, under the plane tree and in the tea garden. There it draws rays.
     # Unreal multiplies a ball of fog with a layer of fog. The layer is thick everywhere here, so only the ball counts. How thick it is, is per meter.
-    for x, y, z, size, thick in ((-40, -3870, 190, 0.85, 0.055), (-40, 2550, 190, 0.85, 0.055), (900, -900, 250, 1.3, 0.022), (3350, -150, TERRACE + 330, 1.5, 0.026), (3000, -2300, TERRACE + 150, 1.0, 0.010)):
+    for x, y, z, size, thick in ((-40, -3870, 190, 0.85, 0.018), (-40, 2550, 190, 0.85, 0.018), (900, -900, 250, 1.3, 0.016), (3350, -150, TERRACE + 330, 1.5, 0.026), (3000, -2300, TERRACE + 150, 1.0, 0.006)):
         dust = spawn(unreal.LocalFogVolume, x, y, z, folder="Light")
         dust.set_actor_scale3d(unreal.Vector(size, size, size))
         part = dust.get_component_by_class(unreal.LocalFogVolumeComponent)
@@ -585,10 +631,11 @@ GRADE = dict(
     auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.0,
     auto_exposure_min_brightness=0.1, auto_exposure_max_brightness=0.8, auto_exposure_speed_up=2.5, auto_exposure_speed_down=1.2,       # both limits in EV100
     local_exposure_shadow_contrast_scale=0.66, local_exposure_highlight_contrast_scale=0.85,
-    color_saturation=unreal.Vector4(1, 1, 1, 1.16), color_contrast=unreal.Vector4(1, 1, 1, 1.06),
+    color_saturation=unreal.Vector4(1, 1, 1, 1.24), color_contrast=unreal.Vector4(1, 1, 1, 1.09),
     color_gain_highlights=unreal.Vector4(1.04, 1.01, 0.96, 1.0),      # gold in the sun
     color_gain_shadows=unreal.Vector4(0.94, 1.03, 1.08, 1.0),         # turquoise in the shade
-    bloom_intensity=0.32, bloom_threshold=1.6,
+    bloom_intensity=0.42, bloom_threshold=1.9,
+    color_grading_lut=unreal.load_asset("/Game/Materials/T_Vivid"), color_grading_intensity=1.0,   # made by Tools/blender/make_vivid.py
     lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_reflection_quality=1.0, lumen_max_roughness_to_trace_reflections=0.42,
     indirect_lighting_intensity=1.9, vignette_intensity=0.2, motion_blur_amount=0.0)
 
@@ -605,6 +652,7 @@ square()
 people()
 kaptan()
 sunny_spots()
+over_the_street()
 rules()
 title_view()
 light()

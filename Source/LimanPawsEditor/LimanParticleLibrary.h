@@ -24,9 +24,9 @@ struct FLimanParticles
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Liman Paws")
 	int32 Burst = 0;
 
-	/** How many more appear each second. */
+	/** How many more appear each second, as a number or as shader code. Empty is none. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Liman Paws")
-	float Rate = 0.f;
+	FString Rate;
 
 	/** How long new ones keep coming, in seconds. 0 is for ever. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Liman Paws")

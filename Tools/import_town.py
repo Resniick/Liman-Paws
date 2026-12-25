@@ -50,11 +50,29 @@ def value(m, name, default, x=-1700, y=0, **more):
     return node(m, kind, x, y, parameter_name=name, default_value=default, **more)
 
 
+def chosen(m, name, index, y):
+    """A color chosen where the piece stands. Its fourth number is 1 if there is one."""
+    made = value(m, name, unreal.LinearColor(1, 1, 1, 0), x=-2000, y=y, use_custom_primitive_data=True, primitive_data_index=index)
+    return shader(m, -1850, y, "return float4(Rgb, Set);", unreal.CustomMaterialOutputType.CMOT_FLOAT4, {"Rgb": (made, "RGB"), "Set": (made, "A")})
+
+
 def tint(m):
-    """The color painted on the piece, times the color chosen where it stands if it is meant to be dyed."""
+    """The color painted on the piece, times the colors chosen where it stands. How solid the paint is says which: 0 the first, 0.55 the second, 0.8 the third,
+    1 none."""
     paint = node(m, unreal.MaterialExpressionVertexColor, -1700, -500)
-    dye = value(m, "Dye", unreal.LinearColor(1, 1, 1, 1), y=-300, use_custom_primitive_data=True, primitive_data_index=0)
-    return shader(m, -1400, -400, "return 2 * Paint * Paint * lerp(Dye.rgb, 1, step(0.5, Keep));", F3, {"Paint": (paint, ""), "Keep": (paint, "A"), "Dye": dye})
+    return shader(m, -1400, -400, """
+        float4 own = Keep < 0.3 ? Dye : Keep < 0.7 ? Accent : Keep < 0.9 ? Third : 0;
+        return 2 * Paint * Paint * (own.a > 0.5 ? own.rgb : 1);""", F3, {"Paint": (paint, ""), "Keep": (paint, "A"), "Dye": chosen(m, "Dye", 0, -300), "Accent": chosen(m, "Accent", 4, -150), "Third": chosen(m, "Third", 8, -50)})
+
+
+# Fresh paint and glazes give back a little more light than falls on them, as bright signs do. That keeps colors alive in the shade.
+NEON = """
+    float top_ = max(Skin.r, max(Skin.g, Skin.b)), low_ = min(Skin.r, min(Skin.g, Skin.b));
+    return Skin * Neon * saturate((top_ - low_) / max(top_, 0.02) * 1.5 - 0.35);"""
+
+
+def neon(m, skin, strength, x=-300, y=800):
+    output(shader(m, x, y, NEON, F3, {"Skin": skin, "Neon": value(m, "Neon", strength, x - 300, y)}), "", OUT.MP_EMISSIVE_COLOR)
 
 
 def meters(m, wide, high, shift=None):
@@ -116,6 +134,7 @@ def surface(pictures, thin=False):
         return saturate(lerp(c, float3(0.035, 0.050, 0.014) * (0.5 + Noise * 2), green * 0.75));""", F3,
                   {"Look": (look, "RGB"), "Tint": color, "Gray": value(m, "Gray", 0.0, -1050, 900), "Gain": value(m, "Gain", 1.0, -1050, 1000), **dry})
     output(skin, "", OUT.MP_BASE_COLOR)
+    neon(m, skin, 0.30 if thin else 0.0)
     if thin:
         output(shader(m, -300, 100, "return saturate(Skin * float3(1.0, 0.86, 0.66) * 0.75);", F3, {"Skin": skin}), "", OUT.MP_SUBSURFACE_COLOR)
     # The mask of the roof tiles is where lichen has eaten the glaze.
@@ -138,12 +157,17 @@ def paint(pictures):
     at, color = meters(m, 60, 240), tint(m)
     look, shape = sample(m, "Look", pictures["T_Wood"], at, 0), sample(m, "Shape", pictures["T_WoodShape"], at, 300, raw=True)
     worn = shader(m, -700, 600, "return smoothstep(Left, Left + 0.025, Wear);", F1, {"Wear": (shape, "B"), "Left": value(m, "Left", 0.665, -1050, 600)})
-    output(shader(m, -400, 0, """
+    where = node(m, unreal.MaterialExpressionWorldPosition, -1050, 900)
+    coat = shader(m, -400, 0, """
         float light = dot(Look, float3(0.3, 0.6, 0.1));
-        float3 coat = Tint * (0.86 + 0.9 * light) * lerp(1, 1.12, saturate(Wear * 1.5 - 0.5));
+        // Painted by hand, in many summers: no two boards have quite the same color.
+        float old = 0.5 + 0.5 * sin(Where.x * 0.021 + 2.1 * sin(Where.z * 0.017)) * sin(Where.y * 0.019 + 1.7 * sin(Where.z * 0.023 + 1));
+        float3 coat = Tint * (0.90 + 0.9 * light) * lerp(1, 1.12, saturate(Wear * 1.5 - 0.5)) * lerp(float3(0.90, 0.88, 0.92), float3(1.08, 1.05, 1.0), old);
         coat *= 1 - 0.35 * smoothstep(Left - 0.03, Left, Wear) * (1 - Worn);          // dirt gathers at the edge
         return saturate(lerp(coat, Look * 1.15, Worn));""", F3,
-                  {"Look": (look, "RGB"), "Tint": color, "Worn": worn, "Wear": (shape, "B"), "Left": value(m, "Left", 0.665, -1050, 600)}), "", OUT.MP_BASE_COLOR)
+                  {"Look": (look, "RGB"), "Tint": color, "Worn": worn, "Where": where, "Wear": (shape, "B"), "Left": value(m, "Left", 0.665, -1050, 600)})
+    output(coat, "", OUT.MP_BASE_COLOR)
+    neon(m, coat, 0.22)
     output(shader(m, -400, 250, "return lerp(0.30 + 0.20 * saturate((Rough - 0.80) / 0.12), Rough, Worn);", F1, {"Rough": (look, "A"), "Worn": worn}), "", OUT.MP_ROUGHNESS)
     output(shader(m, -400, 450, BUMPS.replace("Strength;", "lerp(0.65, 1.2, Worn);", 1), F3, {"Shape": (shape, "RGB"), "Worn": worn}), "", OUT.MP_NORMAL)
     output(shape, "A", OUT.MP_AMBIENT_OCCLUSION)
@@ -152,28 +176,59 @@ def paint(pictures):
 
 
 def plaster(pictures):
-    """Lime plaster in the color of the house. It has fallen off in places, most near the ground, and field stones show."""
+    """Lime plaster in the color of the house, painted by hand with a border in its second color. It has fallen off in places, most near the
+    ground, and field stones show. `Style` says what else is painted on it: 0 only the border, with waves, 1 stripes, 2 one color that turns
+    into the other, 3 diamonds under each floor."""
     m = new_material(f"{MATERIALS}/M_TownPlaster")
     shift, color = own_shift(m), tint(m)
-    at = meters(m, 400, 400, shift)
+    at, raw = meters(m, 400, 400, shift), node(m, unreal.MaterialExpressionTextureCoordinate, -1700, 1500)
     stones = shader(m, -1400, 700, "return At * 4 / 3;", F2, {"At": at})
     look, shape = sample(m, "Look", pictures["T_Plaster"], at, 0), sample(m, "Shape", pictures["T_PlasterShape"], at, 250, raw=True)
     under, under_shape = sample(m, "Under", pictures["T_Rubble"], stones, 500), sample(m, "UnderShape", pictures["T_RubbleShape"], stones, 750, raw=True)
     where, stand = node(m, unreal.MaterialExpressionWorldPosition, -1050, 1000), node(m, unreal.MaterialExpressionActorPositionWS, -1050, 1150)
+    runs = shader(m, -1400, 1700, "return float2(Raw.x / 1.7, (Where.z - Stand.z) / 2600) + frac(floor(Stand.xy / 10) * 0.0371);", F2, {"Raw": raw, "Where": where, "Stand": stand})
+    streaks = sample(m, "Streaks", pictures["T_PlasterShape"], runs, 1700, raw=True)
     left = shader(m, -750, 1000, """
         float up = (Where.z - Stand.z) / 100;
         float age = frac(dot(floor(Stand.xy / 10), float2(0.137, 0.071)));
-        return Left + 0.10 * (age - 0.5) - 0.13 * saturate(1 - up / 1.7);""", F1, {"Where": where, "Stand": stand, "Left": value(m, "Left", 0.72, -1050, 1300)})
+        return Left + 0.10 * (age - 0.5) - 0.13 * saturate(1 - up / 1.7);""", F1, {"Where": where, "Stand": stand, "Left": value(m, "Left", 0.735, -1050, 1300)})
     gone = shader(m, -750, 800, "return smoothstep(Left, Left + 0.012, Falls);", F1, {"Falls": (shape, "B"), "Left": left})
     places = {"Falls": (shape, "B"), "Left": left, "Gone": gone}
-    output(shader(m, -400, 0, """
-        float up = (Where.z - Stand.z) / 100;
-        float3 coat = Look * Tint * 1.20;
+    style = value(m, "Style", 0.0, -1050, 1450, use_custom_primitive_data=True, primitive_data_index=12)
+    skin = shader(m, -400, 0, """
+        float up = (Where.z - Stand.z) / 100, along = Raw.x;                                         // both in meters
+        float own = frac(dot(floor(Stand.xy / 10), float2(0.137, 0.071)));
+        float hand = (Falls - 0.5) * 0.14 + 0.010 * sin(along * 9 + own * 20);                       // nobody paints a straight line
+        float3 wash = Tint, cream = float3(1.0, 0.92, 0.76);
+        if (Accent.a > 0.5)
+        {
+            float floor_ = up - 3 * floor(up / 3);
+            if (Style > 0.5 && Style < 1.5) wash = lerp(wash, cream, smoothstep(-0.012, 0.012, abs(frac(along / 0.84) - 0.5) - 0.25 + hand * 0.12));
+            else if (Style > 1.5 && Style < 2.5) wash = lerp(wash, Accent.rgb, smoothstep(1.4, 6.4, up + hand * 9));
+            else if (Style > 2.5 && floor_ > 2.50 && floor_ < 2.92)
+            {
+                float2 q = float2(abs(frac(along / 0.36) - 0.5) * 2, abs(floor_ - 2.71) / 0.21);
+                float d = q.x + q.y + hand * 0.4;
+                wash = d < 0.42 ? wash : d < 0.92 ? Accent.rgb : cream;
+            }
+            float rim = 1.10 + hand * 0.35 + (Style < 0.5 ? 0.13 * abs(sin(along * 3.1416 / 0.46)) : 0);
+            wash = lerp(Accent.rgb, wash, smoothstep(rim - 0.006, rim + 0.006, up));
+            wash = lerp(wash, cream, smoothstep(0.034, 0.026, abs(up - rim - 0.03)));
+        }
+        // The sun, the brush and later repairs: one wall is never one color.
+        float2 cell = floor(float2(along / 1.9 + own * 5, up / 1.3 + own * 3)), in_ = frac(float2(along / 1.9 + own * 5, up / 1.3 + own * 3));
+        float mend = step(0.88, frac(sin(dot(cell + floor(own * 90), float2(12.9898, 78.233))) * 43758.5)) * smoothstep(0.06, 0.12, min(min(in_.x, 1 - in_.x), min(in_.y, 1 - in_.y)) + hand * 0.5);
+        wash *= lerp(float3(0.84, 0.80, 0.90), float3(1.12, 1.10, 1.02), saturate(Streaks.r * 0.5 + Falls * 0.6)) * (1 + 0.17 * mend);
+        float3 coat = lerp(Look, 1, 0.35) * wash * 1.12;
         float damp = saturate(1 - (up - Falls * 0.9 + 0.2) / 0.8);
-        coat *= lerp(1, float3(0.70, 0.62, 0.52), 0.60 * damp * damp);                              // splashes of a hundred winters
-        coat = lerp(coat, float3(0.62, 0.58, 0.50), 0.8 * smoothstep(Left - 0.018, Left - 0.004, Falls));  // the bare edge of the plaster
+        coat *= lerp(1, float3(0.74, 0.66, 0.60), 0.55 * damp * damp);                              // splashes of a hundred winters
+        coat *= lerp(1, float3(0.70, 0.66, 0.66), 0.55 * smoothstep(0.56, 0.72, Streaks.b) * smoothstep(0.3, 0.6, Falls + 0.2));  // where rain runs down
+        coat = lerp(coat, float3(0.66, 0.60, 0.50), 0.8 * smoothstep(Left - 0.018, Left - 0.004, Falls));  // the bare edge of the plaster
         float3 wall = Under * 1.15 * lerp(0.38, 1, smoothstep(Left + 0.010, Left + 0.045, Falls));  // stones lie deeper, in its shadow
-        return saturate(lerp(coat, wall, Gone));""", F3, {"Look": (look, "RGB"), "Under": (under, "RGB"), "Tint": color, "Where": where, "Stand": stand, **places}), "", OUT.MP_BASE_COLOR)
+        return saturate(lerp(min(coat, 0.93), wall, Gone));""", F3, {"Look": (look, "RGB"), "Under": (under, "RGB"), "Tint": color, "Where": where, "Stand": stand, "Raw": raw, "Accent": chosen(m, "Accent", 4, 1600), "Style": style,
+                                                                    "Streaks": (streaks, "RGB"), **places})
+    output(skin, "", OUT.MP_BASE_COLOR)
+    neon(m, skin, 0.24)
     output(shader(m, -400, 250, BUMPS.replace("(Shape.xy * 2 - 1) * Strength", "(lerp(Shape.xy, Below.xy, Gone) * 2 - 1) * lerp(1.35, 1, Gone)"), F3,
                   {"Shape": (shape, "RGB"), "Below": (under_shape, "RGB"), "Gone": gone}), "", OUT.MP_NORMAL)
     output(shader(m, -400, 450, "return lerp(lerp(0.75, 0.88, saturate((Coat - 0.87) / 0.06)), Wall, Gone);", F1, {"Coat": (look, "A"), "Wall": (under, "A"), "Gone": gone}), "", OUT.MP_ROUGHNESS)
@@ -183,18 +238,80 @@ def plaster(pictures):
     return m
 
 
+# What is laid in the street, stone by stone: `At` is the middle of a stone, in the world. Kind 0 is the quay, with waves, 1 the lane, a rainbow, 2 the
+# terrace: scales, with an eye against bad luck around the fountain, a sun under the plane tree and a chessboard in the tea garden.
+MOSAIC = """
+    struct Street
+    {
+        float dice(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+        float3 hue(float h) { return pow(saturate(abs(frac(h + float3(0, 0.6667, 0.3333)) * 6 - 3) - 1), 1.6) * 0.90 + float3(0.05, 0.05, 0.05); }
+        float3 pick(float n)
+        {
+            n = floor(frac(n) * 7);
+            return n < 1 ? float3(0.01, 0.52, 0.62) : n < 2 ? float3(0.95, 0.14, 0.07) : n < 3 ? float3(1.0, 0.52, 0.02) : n < 4 ? float3(0.95, 0.08, 0.32) : n < 5 ? float3(0.32, 0.10, 0.80) : n < 6 ? float3(0.30, 0.68, 0.06) : float3(0.02, 0.22, 0.85);
+        }
+        float3 laid(float2 At, float Kind)
+        {
+            float3 cream = float3(0.95, 0.80, 0.56);
+            if (Kind < 0.5)
+            {
+                float t = frac((At.x + 88 * sin(At.y * 0.0105) + 34 * sin(At.y * 0.0271 + 2)) / 640) * 5;
+                return t < 1.1 ? float3(0.01, 0.52, 0.62) : t < 1.9 ? cream : t < 2.9 ? float3(0.95, 0.17, 0.10) : t < 3.7 ? float3(1.0, 0.55, 0.05) : t < 4.2 ? cream : float3(0.02, 0.24, 0.80);
+            }
+            float2 q = At / 176; float2 id = 0; float in_ = 1;                                       // scales, each row half over the next
+            for (int k = -1; k <= 1; ++k)
+            {
+                float row = floor(q.y * 2) + k, odd = frac(row * 0.5) * 2 > 0.5 ? 0.5 : 0, middle = floor(q.x - odd) + 0.5 + odd, far = length(q - float2(middle, row * 0.5));
+                if (far < 0.5) { id = float2(middle, row); in_ = far * 2; break; }
+            }
+            if (Kind < 1.5)
+            {
+                float3 c = hue(At.y / 2700 + 0.06 * sin(At.x / 170 + At.y / 300) + 0.09 * (dice(id) - 0.5));
+                return in_ > 0.84 ? cream : lerp(c, 1, 0.10) * (in_ < 0.40 ? 1.15 : 0.85);
+            }
+            float2 eye = At - float2(3100, 1700), tree = At - float2(3350, -150);
+            float e = length(eye), s = length(tree);
+            if (e < 960) return e < 300 ? float3(0.01, 0.02, 0.09) : e < 470 ? float3(0.03, 0.42, 0.88) : e < 660 ? float3(0.95, 0.92, 0.84) : e < 900 ? float3(0.01, 0.07, 0.62) : float3(1.0, 0.62, 0.05);
+            if (s < 900)
+            {
+                float ray = frac(atan2(tree.y, tree.x) / 6.28318 * 14 + s * 0.0006);
+                return s > 850 ? float3(0.95, 0.14, 0.07) : ray < 0.5 ? float3(1.0, 0.58, 0.02) : float3(1.0, 0.24, 0.05);
+            }
+            if (At.x > 2050 && At.x < 4150 && At.y > -3400 && At.y < -1250)
+            {
+                float2 d = float2(At.x + At.y, At.x - At.y) / 212;
+                return frac((floor(d.x) + floor(d.y)) * 0.5) > 0.25 ? float3(0.01, 0.50, 0.58) : dice(floor(d)) < 0.5 ? cream : float3(0.95, 0.13, 0.36);
+            }
+            return in_ > 0.84 ? cream : pick(dice(id)) * (in_ < 0.40 ? 1.15 : 0.9);
+        }
+    };
+    Street street;"""
+
+
 def ground(pictures):
-    """Paving laid by the place in the world, so neighboring pieces fit. The sides of the ground are walls of field stones."""
+    """Paving laid by the place in the world, so neighboring pieces fit. The sides of the ground are walls of field stones. Every stone has its own
+    color, tilt, shine and cracks."""
     m = new_material(f"{MATERIALS}/M_TownGround")
     where, color = node(m, unreal.MaterialExpressionWorldPosition, -1700, 300), tint(m)
-    up = node(m, unreal.MaterialExpressionVertexNormalWS, -1700, 600)
+    up, distance = node(m, unreal.MaterialExpressionVertexNormalWS, -1700, 600), node(m, unreal.MaterialExpressionPixelDepth, -1700, 900)
     size = value(m, "Size", unreal.LinearColor(320, 320, 0, 0), y=750)
     top = shader(m, -1400, 100, "return Where.xy / Size.xy;", F2, {"Where": where, "Size": size})
     side = shader(m, -1400, 300, "return (abs(Up.x) > abs(Up.y) ? Where.yz * float2(1, -1) : Where.xz * float2(1, -1)) / 300;", F2, {"Where": where, "Up": up})
     far = shader(m, -1400, 500, "return Where.yx / 1730;", F2, {"Where": where})
     look, shape = sample(m, "Look", pictures["T_Slabs"], top, 0), sample(m, "Shape", pictures["T_SlabsShape"], top, 250, raw=True)
+    who = sample(m, "Who", pictures["T_SlabsWho"], top, 1500, raw=True)
     wall, wall_shape = sample(m, "Wall", pictures["T_Rubble"], side, 500), sample(m, "WallShape", pictures["T_RubbleShape"], side, 750, raw=True)
     big = sample(m, "Big", pictures["T_PlasterShape"], far, 1000, raw=True)
+    # The middle of this stone in the world (the picture's Y runs the other way), and a number of its own. Far away stones melt together.
+    stone = shader(m, -750, 1500, """
+        float2 middle = Where.xy + (Who.xy - 0.5) * float2(-96, 96), tile = floor(middle / Size.xy);
+        float own = frac(sin(dot(tile, float2(12.9898, 78.233)) + floor(Who.z * 255 + 0.5) * 3.713) * 43758.5453);
+        return float3(middle, own);""", F3, {"Where": where, "Who": (who, "RGB"), "Size": size})
+    # Each stone gets its own part of the picture of wear, turned its own way.
+    worn_at = shader(m, -1400, 1700, """
+        float2 p = (Where.xy - Stone.xy) / 260, turn = float2(cos(floor(Stone.z * 7) * 1.7), sin(floor(Stone.z * 7) * 1.7));
+        return float2(dot(p, turn), dot(p, float2(-turn.y, turn.x))) + frac(Stone.z * float2(17.3, 41.9));""", F2, {"Where": where, "Stone": stone})
+    wear, wear_shape = sample(m, "Wear", pictures["T_Wear"], worn_at, 1700), sample(m, "WearShape", pictures["T_WearShape"], worn_at, 1950, raw=True)
     flat = shader(m, -750, 600, "return saturate(Up.z * 4 - 2);", F1, {"Up": up})
     # Wet stone: spray along the rim of the quay, and where shopkeepers have washed the street. Joints hold water longest.
     wet = shader(m, -750, 800, """
@@ -202,23 +319,45 @@ def ground(pictures):
         float field = 0.5 + 0.28 * sin(q.x * 1.3 + 1.9 * sin(q.y * 0.7 + 1)) * sin(q.y * 1.1 + 1.6 * sin(q.x * 0.8)) + 0.7 * (Big - 0.4) + 0.22 * (0.75 - Open);
         float rim = saturate((-1235 - Where.x) / 200);
         return smoothstep(0.70, 0.78, field + 0.24 * rim + Washed) * Flat;""", F1, {"Where": where, "Big": (big, "B"), "Open": (shape, "A"), "Flat": flat, "Washed": value(m, "Washed", 0.0, -1050, 1250)})
-    output(shader(m, -400, 0, """
-        float3 paving = lerp(Look, dot(Look, 0.333) * float3(1.04, 1, 0.93), 0.25) * Tint * float3(0.97, 1, 1.05) * lerp(0.92, 1.38, saturate(Big * 1.6 - 0.25));
-        paving = lerp(paving, float3(0.46, 0.39, 0.29) * (0.6 + 0.6 * Look.g), 0.18 * smoothstep(0.56, 0.80, Big) * (1 - Open * 0.6));  // blown sand
-        paving *= lerp(1, 0.50, Wet);
-        return saturate(lerp(Wall * 1.3, paving, Flat));""", F3,
-                  {"Look": (look, "RGB"), "Wall": (wall, "RGB"), "Tint": color, "Big": (big, "B"), "Open": (shape, "A"), "Flat": flat, "Wet": wet}), "", OUT.MP_BASE_COLOR)
-    # Stones are polished by shoes, joints are not.
+    # How much of the stone's color is left: one in six was never painted, or has been replaced, and all are worn in the middle of the street.
+    kept = shader(m, -750, 1750, """
+        float own = frac(Stone.z * 13.71), near = saturate(1.6 - Far / 5000);
+        float left = 1 - near * step(own, 0.15);
+        left *= 1 - 0.75 * smoothstep(0.35, 0.95, Wear.b * (0.65 + 0.7 * frac(Stone.z * 5.3))) * lerp(0.6, 1, near);
+        left *= 1 - 0.8 * saturate(Wear.r + 0.6 * Wear.g);
+        return saturate(left * lerp(1, 0.62, smoothstep(0.50, 0.75, Big))) * smoothstep(0.45, 0.75, Open);""", F1, {"Stone": stone, "Far": distance, "Wear": (wear, "RGB"), "Big": (big, "B"), "Open": (shape, "A")})
+    skin = shader(m, -400, 0, MOSAIC + """
+        float own = Stone.z, near = saturate(1.6 - Far / 5000);
+        float grain = dot(Look, float3(0.3, 0.6, 0.1));
+        float3 bare = lerp(Look, grain * float3(1.10, 1.0, 0.80), 0.25) * Tint * lerp(0.92, 1.30, saturate(Big * 1.6 - 0.25));
+        bare *= 1 + near * 0.45 * (frac(own * 7.7) - 0.5);
+        bare = lerp(bare, float3(0.46, 0.39, 0.29) * (0.6 + 0.6 * Look.g), 0.18 * smoothstep(0.56, 0.80, Big) * (1 - Open * 0.6));  // blown sand
+        bare *= 1 - 0.45 * saturate(Wear.r + 0.7 * Wear.g);
+        float3 color = street.laid(Stone.xy, Kind);
+        if (frac(own * 29.3) < 0.07 * near) color = street.pick(own * 91.7);                        // mended with whatever stone there was
+        color *= (1 + near * (0.55 * (frac(own * 3.3) - 0.5) + 0.20 * float3(frac(own * 5.1) - 0.5, frac(own * 8.9) - 0.5, frac(own * 11.7) - 0.5))) * (0.55 + 0.95 * saturate(grain * 2.0));
+        float3 paving = lerp(bare, color * Vivid, Kept * 0.92);
+        paving *= lerp(1, 0.55, Wet);
+        return saturate(lerp(Wall * 1.3, min(paving, 0.90), Flat));""", F3,
+                  {"Look": (look, "RGB"), "Wall": (wall, "RGB"), "Tint": color, "Big": (big, "B"), "Open": (shape, "A"), "Flat": flat, "Wet": wet, "Stone": stone, "Far": distance, "Kept": kept, "Wear": (wear, "RGB"),
+                   "Kind": value(m, "Kind", 0.0, -1050, 2200), "Vivid": value(m, "Vivid", 0.80, -1050, 2300)})
+    output(skin, "", OUT.MP_BASE_COLOR)
+    neon(m, skin, 0.10)
+    # Stones are polished by shoes, joints are not. Here and there lies a glazed one, that flashes in the sun.
     output(shader(m, -400, 250, """
-        float dry = lerp(0.34, 0.92, saturate((Look - 0.46) / 0.49)) + 0.10 * (Big - 0.5);
-        return lerp(Wall, lerp(saturate(dry), lerp(0.10, 0.25, saturate(Look * 1.4 - 0.5)), Wet), Flat);""", F1, {"Look": (look, "A"), "Wall": (wall, "A"), "Big": (big, "B"), "Flat": flat, "Wet": wet}), "", OUT.MP_ROUGHNESS)
+        float dry = lerp(0.34, 0.92, saturate((Look - 0.46) / 0.49)) + 0.10 * (Big - 0.5) + 0.22 * (frac(Stone.z * 4.7) - 0.5);
+        dry = lerp(dry, 0.14, Kept * step(0.80, frac(Stone.z * 19.1)));
+        return lerp(Wall, lerp(clamp(dry, 0.12, 0.95), lerp(0.10, 0.25, saturate(Look * 1.4 - 0.5)), Wet), Flat);""", F1,
+                  {"Look": (look, "A"), "Wall": (wall, "A"), "Big": (big, "B"), "Flat": flat, "Wet": wet, "Stone": stone, "Kept": kept}), "", OUT.MP_ROUGHNESS)
     m.set_editor_property("tangent_space_normal", False)
     output(shader(m, -400, 450, """
-        float2 p = (Shape.xy * 2 - 1) * lerp(1, 0.45, Wet), q = WallShape.xy * 2 - 1;         // water fills the pits
+        float near = saturate(1.6 - Far / 3500);
+        float2 lean = (float2(frac(Stone.z * 23.1), frac(Stone.z * 31.7)) - 0.5) * 0.13 * near;      // no stone lies quite level
+        float2 p = (Shape.xy * 2 - 1 + (Wear.xy * 2 - 1) * 0.9 * near + lean) * lerp(1, 0.45, Wet), q = WallShape.xy * 2 - 1;         // water fills the pits
         float3 top = normalize(float3(p.x + Up.x, p.y + Up.y, sqrt(saturate(1 - dot(p, p)))));       // and the ground itself is not level
         float3 along = abs(Up.x) > abs(Up.y) ? float3(0, 1, 0) : float3(1, 0, 0);
         float3 front = along * q.x + float3(0, 0, -1) * q.y + Up * sqrt(saturate(1 - dot(q, q)));
-        return normalize(lerp(front, top, Flat));""", F3, {"Shape": (shape, "RGB"), "WallShape": (wall_shape, "RGB"), "Up": up, "Flat": flat, "Wet": wet}), "", OUT.MP_NORMAL)
+        return normalize(lerp(front, top, Flat));""", F3, {"Shape": (shape, "RGB"), "WallShape": (wall_shape, "RGB"), "Wear": (wear_shape, "RGB"), "Stone": stone, "Far": distance, "Up": up, "Flat": flat, "Wet": wet}), "", OUT.MP_NORMAL)
     output(shader(m, -400, 650, "return lerp(Wall, Look, Flat);", F1, {"Look": (shape, "A"), "Wall": (wall_shape, "A"), "Flat": flat}), "", OUT.MP_AMBIENT_OCCLUSION)
     output(number(m, 0.5), "", OUT.MP_SPECULAR)
     finish(m, f"{MATERIALS}/M_TownGround")
@@ -299,7 +438,11 @@ def leaves(pictures):
     at, color = node(m, unreal.MaterialExpressionTextureCoordinate, -1400, 100), tint(m)
     look, shape = sample(m, "Look", pictures["T_Leaves"], at, 0), sample(m, "Shape", pictures["T_LeavesShape"], at, 300, raw=True)
     own = {name: node(m, unreal.MaterialExpressionPerInstanceCustomData, -1050, 1750 + i * 120, data_index=i, const_default_value=0.0) for i, name in enumerate(("Lean", "Light"))}
-    green = shader(m, -600, 0, f"return saturate(Look * {OWN} * 1.06);", F3, {"Look": (look, "RGB"), "Tint": color, **own})
+    # Petals take the color chosen for the plant, if there is one.
+    green = shader(m, -600, 0, f"""
+        float petal = smoothstep(0.02, 0.12, max(Look.r, Look.b) - Look.g);
+        float3 look = lerp(Look * float3(0.90, 1.14, 0.78), Petals.a > 0.5 ? Petals.rgb * (0.25 + 0.95 * max(Look.r, Look.b)) : Look * float3(1.25, 0.95, 1.10), petal);
+        return saturate(look * {OWN} * 1.06);""", F3, {"Look": (look, "RGB"), "Tint": color, "Petals": chosen(m, "Petals", 0, 2100), **own})
     output(green, "", OUT.MP_BASE_COLOR)
     output(look, "A", OUT.MP_OPACITY_MASK)
     # Light that has gone through a green leaf is yellow-green. Petals keep their own color and let more through.
@@ -374,9 +517,8 @@ def sea(pictures):
     """Unreal's water in one layer: the bottom shows where it is shallow, and light turns green and then blue on its way down.
     On top of that a swell that really moves, ripples in four directions, sparks of sunlight, and foam around whatever stands in it."""
     m = new_material(f"{MATERIALS}/M_Sea")
-    absorbed, onward = node(m, unreal.MaterialExpressionConstant3Vector, -400, 1000, constant=unreal.LinearColor(0.0062, 0.00115, 0.00080, 1)), number(m, 0.25, -400, 1150)
+    onward = number(m, 0.25, -400, 1150)
     water = node(m, unreal.MaterialExpressionSingleLayerWaterMaterialOutput, -100, 800)
-    link(absorbed, "", water, "AbsorptionCoefficients")
     link(onward, "", water, "PhaseG")
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)  # needs that node, and what looks down to the bottom needs this
     m.set_editor_property("tangent_space_normal", False)  # the ripples are worked out in the world's directions
@@ -385,6 +527,8 @@ def sea(pictures):
     eye, light = node(m, unreal.MaterialExpressionCameraVectorWS, -1900, 650), sun(m, -1900, 800)
     move = swell(m, still, time, -1000, -900)
     output(move, "", OUT.MP_WORLD_POSITION_OFFSET)
+    # Turquoise by the quay, cobalt further out.
+    link(shader(m, -400, 1000, "return lerp(float3(0.0080, 0.00075, 0.00050), float3(0.0085, 0.0026, 0.00060), smoothstep(-2200, -9500, Where.x));", F3, {"Where": still}), "", water, "AbsorptionCoefficients")
     wave = slopes(m, still, time, far, -1000, -600)
     layers = []
     for i, (size, way) in enumerate(((1200, "0.020, 0.012"), (430, "-0.022, 0.050"), (5300, "0.006, -0.004"), (150, "0.11, -0.07"))):
@@ -393,7 +537,9 @@ def sea(pictures):
     names = {name: (layer, "RGB") for name, layer in zip(("One", "Two", "Three", "Four"), layers)}
     ripple = shader(m, -700, 300, """
         float calm = saturate(9000 / (Far + 1500)) * 0.85 + 0.15;                      // far away the ripples are smaller than a pixel
-        float2 p = ((One.xy * 2 - 1) * 0.95 + (Two.xy * 2 - 1) * 0.70 + (Four.xy * 2 - 1) * 0.34 * saturate(1600 / Far)) * calm + (Three.xy * 2 - 1) * 0.6;
+        // Gusts: here the wind ruffles the water, there it leaves it smooth. The wide layer says where, so no two places are alike.
+        float gust = 0.55 + 0.9 * smoothstep(0.35, 0.65, Three.x * 0.6 + One.y * 0.4);
+        float2 p = ((One.xy * 2 - 1) * 0.95 + (Two.xy * 2 - 1) * 0.70 + (Four.xy * 2 - 1) * 0.48 * saturate(2400 / Far)) * calm * gust + (Three.xy * 2 - 1) * 0.6;
         float3 up = normalize(float3(p * Ripple - Wave.xy, 1 - Wave.z * 0.5));
         // A steep ripple would mirror what lies under the water, or nothing but the horizon. Tilt it back towards what flat water mirrors.
         float3 seen = reflect(-Eye, up);
@@ -405,28 +551,57 @@ def sea(pictures):
     deep = node(m, unreal.MaterialExpressionSceneDepthWithoutWater, -1250, 1300, fallback_depth=100000.0)
     near = node(m, unreal.MaterialExpressionDistanceToNearestSurface, -1250, 1450)
     link(where, "", near, "World Position")
+    # A net of bubbles, pulled along by the ripples. Red is the net, green its bubbles, blue where there is much of it.
+    foam_at = shader(m, -1600, 1950, "return (Where.xy + (One.xy - 0.5) * 60) / 420 + Seconds * float2(0.012, 0.007);", F2, {"Where": where, "Seconds": time, "One": names["One"]})
+    lace = sample(m, "Lace", pictures["T_Foam"], foam_at, 1950, raw=False, x=-1250)
     foam = shader(m, -700, 1200, """
         float below = max(Floor - Far, 0) * abs(Eye.z);                                // straight down
-        float lace = saturate(0.20 + One.z * 0.9 + Two.z * 0.5);
+        float lace = saturate(0.10 + Lace.r * 1.15) * (0.45 + 0.75 * Lace.b);
+        float tail = saturate(Wave.z * 1.6 + 0.35);                                    // foam stays behind on the backs of waves
         float swash = 0.5 + 0.5 * sin(Seconds * 1.1 + Where.y * 0.006 + Where.x * 0.004);
-        float shore = saturate(1 - below / lerp(18, 46, swash));
-        float touch = saturate(1 - Near / lerp(20, 58, swash)) * saturate(1 - Far / 14000);
-        float band = smoothstep(0.55, 0.95, sin(Near * 0.075 - Seconds * 1.5 + Three.z * 5)) * saturate(1 - Near / 120) * 0.55 * saturate(1 - Far / 6000);
+        float shore = saturate(1 - below / lerp(24, 62, swash));
+        float touch = saturate(1 - Near / lerp(26, 95, swash)) * saturate(1 - Far / 14000);
+        float band = smoothstep(0.45, 0.95, sin(Near * 0.055 - Seconds * 1.5 + Three.z * 5)) * saturate(1 - Near / 190) * 0.8 * saturate(1 - Far / 6000);
         float edge = max(shore * shore, touch * touch);
-        float crest = smoothstep(0.30, 0.62, Wave.z + (One.z - 0.4) * 0.35) * saturate((-3200 - Where.x) / 5000) * 0.55;
-        return saturate(edge * 1.25 * lace + band * lace + crest * smoothstep(0.45, 0.8, One.z + Two.z * 0.5)) * Foam;""", F1,
-                  {"Floor": deep, "Far": far, "Near": near, "Eye": eye, "Seconds": time, "Where": where, "Wave": wave, "Foam": value(m, "Foam", 1.0, -1000, 1500), **names})
+        float crest = smoothstep(0.24, 0.50, Wave.z + (Lace.b - 0.5) * 0.30) * lerp(0.75, 1, saturate((-2600 - Where.x) / 4000));
+        float torn = crest * smoothstep(0.25, 0.75, Lace.r + Lace.g * 0.4) + 0.30 * tail * smoothstep(0.55, 0.9, Lace.r) * smoothstep(0.55, 0.75, Lace.b);
+        return saturate(edge * 1.5 * lace + edge * edge * 0.35 * Lace.g + band * lace + torn) * Foam;""", F1,
+                  {"Floor": deep, "Far": far, "Near": near, "Eye": eye, "Seconds": time, "Where": where, "Wave": wave, "Foam": value(m, "Foam", 1.0, -1000, 1500), "Lace": (lace, "RGB"), **names})
     output(shader(m, -400, 0, "return float3(0.92, 0.95, 0.95) * Foam;", F3, {"Foam": foam}), "", OUT.MP_BASE_COLOR)
     output(shader(m, -400, 600, "return lerp(lerp(0.02, 0.08, saturate(Far / 30000)), 0.75, Foam);", F1, {"Foam": foam, "Far": far}), "", OUT.MP_ROUGHNESS)
-    # Schlick's rule for how much more water mirrors when seen at a slant.
-    output(shader(m, -400, 700, "return lerp(0.42, 1.0, pow(1 - saturate(dot(Eye, Up)), 5));", F1, {"Eye": eye, "Up": ripple}), "", OUT.MP_SPECULAR)
+    # Water seen at a slant mirrors nearly everything, and by the horizon that is pale haze. Here it keeps more of its own color.
+    # Under 0.25 Unreal mirrors less at a slant as well: four times this number.
+    output(shader(m, -400, 700, "return lerp(0.36, 0.105, smoothstep(0.35, 0.95, 1 - saturate(dot(Eye, Up))));", F1, {"Eye": eye, "Up": ripple}), "", OUT.MP_SPECULAR)
     output(foam, "", OUT.MP_OPACITY)
-    # Each ripple that happens to stand right is a small mirror of the sun.
+    # The road of light under the sun. Every ripple that happens to stand right is a small mirror, so it is made of single sparks. They sit in
+    # a net that gets wider with the distance, and longer the flatter one looks, so each stays a few pixels large. The sun counts as lower
+    # than it stands in the sky: then its road reaches the horizon. Red and green say how far a ripple is from standing right, blue is the road.
+    road = shader(m, -700, 200, """
+        float2 way = normalize(Sun.xy + 1e-5);
+        float3 low = normalize(float3(way, Lower * Sun.z / max(length(Sun.xy), 0.1))), half_ = normalize(Eye + low);
+        float2 need = half_.xy / max(half_.z, 0.05), have = Up.xy / max(Up.z, 0.2);
+        need = float2(dot(need, way), dot(need, float2(-way.y, way.x)));               // along the road, and across it
+        have = float2(dot(have, way), dot(have, float2(-way.y, way.x)));
+        float2 off = (need - have * 0.8) / float2(0.30, 0.17);
+        return float3(need - have * 0.8, exp(-dot(off, off) * 0.5));""", F3, {"Up": ripple, "Eye": eye, "Sun": light, "Lower": value(m, "Lower", 0.42, -1000, 0)})
     output(shader(m, -400, 200, """
-        float3 up = normalize(Up + float3((Four.xy + Two.yx - 1) * 0.55, 0) * saturate(5000 / Far));
-        float spark = pow(saturate(dot(reflect(-Eye, up), Sun)), lerp(900, 260, saturate(Far / 12000)));
-        return float3(1.0, 0.88, 0.66) * spark * Glitter * (1 - Foam) * smoothstep(0.02, 0.2, Sun.z);""", F3,
-                  {"Up": ripple, "Eye": eye, "Sun": light, "Far": far, "Foam": foam, "Glitter": value(m, "Glitter", 24.0, -700, 200), "Two": names["Two"], "Four": names["Four"]}), "", OUT.MP_EMISSIVE_COLOR)
+        float2 way = normalize(Sun.xy + 1e-5), p = float2(dot(Where.xy, way), dot(Where.xy, float2(-way.y, way.x)));
+        float level = log2(max(Far, 150) / 420), longer = exp2(round(log2(1 / max(Eye.z, 0.03)))), sparks = 0;
+        for (int i = 0; i < 2; ++i)
+        {
+            float wide = 4.6 * exp2(floor(level) + i), share = i ? frac(level) : 1 - frac(level);
+            float2 at = p / float2(wide * longer, wide), cell = floor(at);
+            float3 own = frac(sin(float3(dot(cell, float2(127.1, 311.7)), dot(cell, float2(269.5, 183.3)), dot(cell, float2(419.2, 371.9)))) * 43758.5453);
+            float2 turn = (own.xy + frac(own.yx * 7.13) - 1) * float2(0.42, 0.30) + 0.09 * sin(Seconds * (1.6 + 3.4 * own.z) + own.xy * 6.28);
+            float2 miss = (Road.xy - turn) / 0.055, q = abs(at - cell - 0.5 - (own.yz - 0.5) * 0.2);
+            // Most are a dot. The brightest are stars with four points.
+            float star = step(0.72, own.x) * max(smoothstep(0.055, 0.0, q.x) * smoothstep(0.40, 0.05, q.y), smoothstep(0.055, 0.0, q.y) * smoothstep(0.40, 0.05, q.x));
+            float spot = max(smoothstep(0.30, 0.06, length(q)), star * 1.5);
+            sparks += exp(-dot(miss, miss) * 0.5) * spot * share * (0.4 + 1.6 * own.z);
+        }
+        float3 gold = float3(1.0, 0.50, 0.08), white = float3(1.0, 0.86, 0.55);
+        return (gold * Road.z * Road.z * Sheen + white * (sparks * Glitter + 5 * pow(Road.z, 8))) * (1 - 0.8 * Foam) * smoothstep(0.02, 0.2, Sun.z);""", F3,
+                  {"Road": road, "Eye": eye, "Sun": light, "Far": far, "Foam": foam, "Where": where, "Seconds": time, "Glitter": value(m, "Glitter", 220.0, -700, 100), "Sheen": value(m, "Sheen", 1.9, -700, 0)}), "", OUT.MP_EMISSIVE_COLOR)
 
     # What light does under the surface: more of it comes back out of thin crests that stand against the sun, and shafts lean away from it.
     shaft_at = shader(m, -1600, 1700, """
@@ -436,7 +611,9 @@ def sea(pictures):
     link(shader(m, -400, 800, """
         float thin = saturate(Rise.z / 9) * (0.35 + 0.65 * pow(saturate(0.5 - 0.5 * dot(Eye, Sun)), 3));
         float ray = pow(saturate(1 - length(Shaft.xy * 2 - 1) * 1.5), 2);
-        return float3(0.00013, 0.00074, 0.00080) * (1 + 1.9 * thin + 0.9 * ray + 14 * Foam);""", F3, {"Foam": foam, "Rise": move, "Eye": eye, "Sun": light, "Shaft": (shaft, "RGB")}), "", water, "ScatteringCoefficients")
+        float3 own = lerp(float3(0.00006, 0.00150, 0.00142), float3(0.00005, 0.00105, 0.00230), smoothstep(-2200, -9500, Where.x));
+        // Gold on bright turquoise would add up to white. So the water between the sparks is dark, as an eye sees it that looks towards the sun.
+        return own * (lerp(1, 0.16, saturate(Road.z * 1.4)) * (1 + 2.6 * thin * float3(0.6, 1.25, 1.0) + 0.9 * ray) + 9 * Foam);""", F3, {"Foam": foam, "Road": road, "Where": where, "Rise": move, "Eye": eye, "Sun": light, "Shaft": (shaft, "RGB")}), "", water, "ScatteringCoefficients")
     finish(m, f"{MATERIALS}/M_Sea")
     return m
 
@@ -447,6 +624,13 @@ def textures(names=()):
         name = os.path.splitext(os.path.basename(file))[0]
         if name == "T_Waves" or names and name not in names:
             continue                                                  # The sea only needs the shape of its waves.
+        if name == "T_Vivid":                                         # not a surface but the colors of the whole picture, see make_vivid.py
+            made[name] = liman_import.texture(file, f"{MATERIALS}/{name}", False, unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP, lod_group=unreal.TextureGroup.TEXTUREGROUP_COLOR_LOOKUP_TABLE,
+                                              mip_gen_settings=unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS, never_stream=True)
+            continue
+        if name.endswith("Who"):                                      # numbers, not colors: compressed, a stone would not know where its middle is
+            made[name] = liman_import.texture(file, f"{MATERIALS}/{name}", False, unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP, never_stream=True)
+            continue
         more = dict(never_stream=True)                                # Unreal cannot tell how large the materials draw them, and would bring blurry ones.
         if name == "T_Leaves":                                        # Leaves far away keep covering as much as they do close by.
             more.update(do_scale_mips_for_alpha_coverage=True, alpha_coverage_thresholds=unreal.Vector4(0, 0, 0, 0.38))
@@ -469,8 +653,8 @@ def materials(pictures):
             variant(slot, "cloth" if slot == "Cloth" else "surface", textures=both, colors=size, numbers=dict(WORN[slot], Eaten=float(slot == "Clay")))
         elif slot not in ("Ground",):
             variant(slot, {"Plaster": "plaster", "Paint": "paint", "Leaf": "leaf", "Net": "net"}[slot])
-    for slot, name, size in (("Ground", "Slabs", 320), ("GroundSetts", "Setts", 240)):
-        variant(slot, "ground", textures=dict(Look=pictures[f"T_{name}"], Shape=pictures[f"T_{name}Shape"]), colors=dict(Size=unreal.LinearColor(size, size, 0, 0)))
+    for slot, name, size, kind in (("Ground", "Slabs", 320, 0), ("GroundSetts", "Setts", 240, 1), ("GroundTerrace", "Setts", 240, 2)):
+        variant(slot, "ground", textures=dict(Look=pictures[f"T_{name}"], Shape=pictures[f"T_{name}Shape"], Who=pictures[f"T_{name}Who"]), colors=dict(Size=unreal.LinearColor(size, size, 0, 0)), numbers=dict(Kind=float(kind)))
     for slot, (rough, metal) in PLAIN.items():
         if slot in ("Sea", "SeaFloor"):
             continue

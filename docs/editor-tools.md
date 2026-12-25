@@ -33,9 +33,9 @@ Close the editor first, then run these in order. Each can be run again at any ti
    `Tools/import_people.py`: the six townspeople, their hair and a Blueprint for each
 6. `Tools/make_trinket.py`: the trinket and `BP_Trinket`
 7. `Tools/make_world_sounds.py`: a splash, a find and a pet
-8. `Tools/run-blender.ps1` with `Tools/blender/make_textures.py`, `make_leaves.py` and `make_town.py`, then
-   `Tools/import_town.py`: stone, plaster, wood, tiles and water, and the 59 pieces the town is put together from
-9. `Tools/make_particles.py`: splashes, spray and dust. They ride on the same waves as the water (`Tools/liman_waves.py`)
+8. `Tools/run-blender.ps1` with `Tools/blender/make_textures.py`, `make_leaves.py`, `make_vivid.py` and `make_town.py`, then
+   `Tools/import_town.py`: stone, plaster, wood, tiles and water, the table of colors, and the 62 pieces the town is put together from
+9. `Tools/make_particles.py`: splashes, waves that hit the quay, petals and dust. They use the same waves as the water (`Tools/liman_waves.py`)
 10. `Tools/make_missions.py`: the missions
 11. `Tools/make_map.py`: the picture of the map (see below)
 12. `Tools/build_harbor.py`: the map `L_Harbor` and `BP_LimanGameMode`
@@ -111,9 +111,11 @@ Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 - `Tools/run-tests.ps1 -Filter LimanScreen.JumpDown -Game`: the cat stopping at the edge of a bench and a barrel, and jumping down
 - `Tools/run-tests.ps1 -Filter LimanScreen.People -Game`: everyone in the harbor, whole and close by
 - `Tools/run-tests.ps1 -Filter LimanVisual.Bending -Render`: everyone bending down, to see whether clothes come through each other
-- `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in fourteen pictures, the cat on the quay, and the cat falling into the sea
+- `Tools/run-tests.ps1 -Filter LimanScreen.Town -Game`: a walk through the town in fourteen pictures, and the cat on the quay
+- `Tools/run-tests.ps1 -Filter LimanScreen.Sea -Game`: the sun in the sea, waves that hit the quay, and the cat falling into the water
 - `Tools/run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo`: how fast the game is on every
-  graphics quality, in five places. The log ends with what each part of a picture costs
+  graphics quality, in five places. The log ends with what each part of a picture costs. `LimanScreen.QuickSpeed` does the same for
+  the quality picked for this PC only, in under a minute
 
 Run the `LimanScreen` tests one at a time: each starts at the title.
 
@@ -148,6 +150,10 @@ Several filters go together with a `+`. Runs with different filters can also go 
 
 `Tools/find-private.ps1` looks through every file, assets included, for this computer's folders and user name. Unreal
 writes them into some imported files.
+
+`Tools/check-repository.ps1` takes a second and looks for folders of any person, files that should be in Git LFS, dead links, and sounds
+without credits. GitHub runs it on every push as well. `Tools/tests/check-repository.tests.ps1` tests it. Which tests of the game to run,
+and when, is in `.claude/rules/testing.md`.
 
 When C++ has changed, also run `Tools/build.ps1 -Merged` and `Tools/build.ps1 -Target LimanPaws -Configuration Shipping`.
 Tests run in the editor, where functions exist that the finished game does not have. And Unreal merges files once they
