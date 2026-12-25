@@ -2,6 +2,7 @@
 
 #include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatClimbComponent.h"
 #include "Cat/CatEdgeComponent.h"
 #include "Cat/CatLeapComponent.h"
 #include "Cat/CatStaminaComponent.h"
@@ -63,6 +64,7 @@ void UCatMovementComponent::BeginPlay()
 	Leap = GetOwner()->FindComponentByClass<UCatLeapComponent>();
 	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
 	Balance = GetOwner()->FindComponentByClass<UCatBalanceComponent>();
+	Climb = GetOwner()->FindComponentByClass<UCatClimbComponent>();
 }
 
 void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
@@ -118,6 +120,10 @@ FRotator UCatMovementComponent::ComputeOrientToMovementRotation(const FRotator& 
 	{
 		return Leap->GetDirection().Rotation();
 	}
+	if (Climb && Climb->IsClimbing())
+	{
+		return (-Climb->GetHold().Normal).Rotation();
+	}
 	const bool bHesitating = Edge && Edge->IsHesitating();
 	if (Balance && Balance->IsBalancing() && !bHesitating)
 	{
@@ -126,11 +132,23 @@ FRotator UCatMovementComponent::ComputeOrientToMovementRotation(const FRotator& 
 	return bHesitating ? (Leap && Leap->HasTarget() ? Leap->GetDirection() : Edge->GetOut()).Rotation() : Super::ComputeOrientToMovementRotation(CurrentRotation, DeltaTime, DeltaRotation);
 }
 
+void UCatMovementComponent::PhysCustom(float DeltaTime, int32 Iterations)
+{
+	if (Climb && DeltaTime >= MIN_TICK_TIME)
+	{
+		Climb->Move(DeltaTime);
+	}
+}
+
 void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	if (Leap)
 	{
 		Leap->Advance(DeltaTime);
+	}
+	if (Climb)
+	{
+		Climb->Advance(DeltaTime);
 	}
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (Balance && !IsMovingOnGround())
@@ -164,12 +182,15 @@ void UCatMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 			if (Edge->Advance(DeltaTime, GetCurrentAcceleration(), !Edge->IsAboveWater() || !Behavior || !Behavior->GetTarget(), bLooked && Leap->HasTarget()))
 			{
 				const bool bPlunge = Edge->IsAboveWater();
-				Leap->Spring(Edge->GetOut(), bPlunge ? LimanPlunge::PlungeHeight : LimanPlunge::HopHeight, bPlunge ? LimanPlunge::PlungeSpeed : LimanPlunge::HopSpeed);
+				if (!Climb || !Climb->ClimbDown(Edge->GetOut()))
+				{
+					Leap->Spring(Edge->GetOut(), bPlunge ? LimanPlunge::PlungeHeight : LimanPlunge::HopHeight, bPlunge ? LimanPlunge::PlungeSpeed : LimanPlunge::HopSpeed);
+				}
 				Edge->Leave();
 			}
 		}
 	}
-	if (Stamina)
+	if (Stamina && !(Climb && Climb->IsClimbing()))
 	{
 		Stamina->Advance(DeltaTime, IsSprinting(), Behavior && Behavior->IsResting());
 	}

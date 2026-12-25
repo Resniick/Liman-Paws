@@ -11,6 +11,7 @@ namespace LimanTags
 	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Groom, "Cat.Action.Groom");
 	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Loaf, "Cat.Action.Loaf");
 	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Swipe, "Cat.Action.Swipe");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Climb, "Cat.Action.Climb");
 
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Pet, "World.Event.Pet");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Trinket_Collected, "World.Event.Trinket.Collected");

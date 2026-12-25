@@ -2,7 +2,9 @@
 
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatCharacter.h"
+#include "Cat/CatClimbComponent.h"
 #include "Cat/CatControls.h"
+#include "Cat/CatMovementComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatStaminaComponent.h"
 #include "Core/LimanSaveGame.h"
@@ -17,6 +19,7 @@
 #include "NPC/HumanCharacter.h"
 #include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
+#include "World/ClimbArea.h"
 #include "World/SunnySpot.h"
 
 #define LOCTEXT_NAMESPACE "Hud"
@@ -125,6 +128,11 @@ FHudView ReadHud(const ACatCharacter& Cat)
 	else if (ASunnySpot::FindAt(Cat.GetWorld(), Cat.GetActorLocation()) && Action == ECatAction::None)
 	{
 		View.Hint = LOCTEXT("Sun", "Sit still and enjoy the sun");
+	}
+	else if (const AClimbArea* Ahead = Cat.GetClimb()->FindAhead(Cat.GetActorForwardVector()); Ahead && Ahead->bLeadsUp && Cat.GetCatMovement()->IsMovingOnGround())
+	{
+		View.Hint = LOCTEXT("Climb", "Jump up and climb");
+		View.HintAction = Cat.GetControls().Jump;
 	}
 	else if (Person && Action != ECatAction::Purr && Action != ECatAction::Groom)
 	{

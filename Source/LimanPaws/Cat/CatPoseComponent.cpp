@@ -2,6 +2,7 @@
 
 #include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatClimbComponent.h"
 #include "Cat/CatEdgeComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatLeapComponent.h"
@@ -33,6 +34,7 @@ void UCatPoseComponent::BeginPlay()
 	Leap = GetOwner()->FindComponentByClass<UCatLeapComponent>();
 	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
 	Balance = GetOwner()->FindComponentByClass<UCatBalanceComponent>();
+	Climb = GetOwner()->FindComponentByClass<UCatClimbComponent>();
 	if (Behavior)
 	{
 		Behavior->OnSwipe.AddDynamic(this, &UCatPoseComponent::HandleSwipe);
@@ -277,7 +279,33 @@ void UCatPoseComponent::FollowGround(float DeltaTime)
 	}
 	const float Height = GetOwner()->GetActorLocation().Z;
 	LastHeight = bWalking ? FMath::Clamp(FMath::FInterpTo(LastHeight, Height, DeltaTime, 14.f), Height - 9.f, Height + 9.f) : Height;
-	SetRelativeLocationAndRotation(Feet + FVector(0.f, 0.f, LastHeight - Height - Gap), FRotator(FMath::FInterpTo(GetRelativeRotation().Pitch, Slope, DeltaTime, 10.f), 0.f, 0.f));
+	GroundPitch = FMath::FInterpTo(GroundPitch, Slope, DeltaTime, 10.f);
+	SetRelativeLocationAndRotation(Feet + FVector(0.f, 0.f, LastHeight - Height - Gap), FRotator(GroundPitch, 0.f, 0.f));
+}
+
+void UCatPoseComponent::FollowWall(float DeltaTime)
+{
+	constexpr float TurnSeconds = 0.2f;
+	const float Upright = Climb ? Climb->GetUpright() : 0.f;
+	Input.Climb = FMath::FInterpConstantTo(Input.Climb, Upright, DeltaTime, 1.f / TurnSeconds);
+	if (Upright > 0.f)
+	{
+		const FClimbHold& Hold = Climb->GetHold();
+		const FQuat Wall = FRotationMatrix::MakeFromXZ(FVector::UpVector, Hold.Normal).ToQuat();
+		Steps.SetFrame(Wall);
+		OnTheWall = FTransform(Wall * FRotator(0.f, Climb->GetLean(), 0.f).Quaternion(), Hold.Point - GetOwner()->GetActorLocation());
+	}
+	if (Input.Climb > 0.f)
+	{
+		const FTransform& Ground = GetComponentTransform();
+		const float Share = FMath::SmoothStep(0.f, 1.f, Input.Climb);
+		SetWorldLocationAndRotation(FMath::Lerp(Ground.GetLocation(), GetOwner()->GetActorLocation() + OnTheWall.GetLocation(), Share),
+			FQuat::Slerp(Ground.GetRotation(), OnTheWall.GetRotation(), Share));
+	}
+	else
+	{
+		Steps.SetFrame(FQuat::Identity);
+	}
 }
 
 TOptional<float> UCatPoseComponent::GroundUnder(const FVector& Place) const
@@ -372,17 +400,28 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	LastYaw = Yaw;
 	MoveTail(DeltaTime);
 	KeepHeadOut(DeltaTime);
-	Input.Speed = FMath::FInterpTo(Input.Speed, float(Movement->Velocity.Size2D()), DeltaTime, 12.f);
+	const bool bClimbing = Climb && Climb->IsClimbing();
+	Input.Speed = FMath::FInterpTo(Input.Speed, float(bClimbing ? Movement->Velocity.Size() : Movement->Velocity.Size2D()), DeltaTime, 12.f);
 	Input.VerticalSpeed = bFalling ? Movement->Velocity.Z : 0.f;
 
 	FollowGround(DeltaTime);
+	FollowWall(DeltaTime);
 	const FTransform& Ground = GetComponentTransform();
 	const bool bBalancing = Balance && Balance->IsBalancing();
 	Blend(Input.Balance, bBalancing, 5.f);
 	Steps.Widest = bBalancing ? FMath::Max(Balance->GetWidth() / 2.f - 1.4f, 0.4f) : 100.f;
-	if (bFalling)
+	Steps.bClimbs = Input.Climb > 0.f;
+	if (bFalling || (Input.Climb > 0.f && Input.Climb < 1.f))
 	{
 		Steps.Stand(Ground);
+	}
+	else if (Input.Climb > 0.f)
+	{
+		Steps.Advance(DeltaTime, Ground, Movement->Velocity, 0.f, [this](const FVector& Place)
+		{
+			const FQuat& Wall = Steps.GetFrame();
+			return TOptional<float>(Wall.UnrotateVector(Climb->SurfaceUnder(Wall.RotateVector(Place))).Z);
+		});
 	}
 	else
 	{

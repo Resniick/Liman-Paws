@@ -70,10 +70,13 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
 6. More of everything: calm houses and stone in golden light, clouds that drift, umbrellas over the bazaar, the sun blazing in the sea, and now
    and then a wave that bursts over the quay in single drops
 
-## After 0.2
+## 0.3: up and about
 
-- Climbing
-- *Bazaar Bandit & Pest Control* and *Territorial Dispute*
+1. Climbing: plants on walls and the old plane tree, up to two roofs and down again
+2. *Bazaar Bandit & Pest Control* and *Territorial Dispute*
+
+## After that
+
 - Swimming, and *Deep Turquoise*
 - Gliding, and *Cliffside Aviator*
 - The full town

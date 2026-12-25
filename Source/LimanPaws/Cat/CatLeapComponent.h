@@ -64,8 +64,14 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Leap")
 	float GatherOnTheRun = 0.07f;
 
-	/** Starts a jump the way the cat is going, or facing when it stands. Returns false if it cannot jump now. */
-	bool Request();
+	/**
+	 * Starts a jump the way the cat is going, or facing when it stands. Returns false if it cannot jump now.
+	 * A plain one only goes up, also when there is something to land on.
+	 */
+	bool Request(bool bPlain = false);
+
+	/** The way it would go. */
+	FVector GetWay() const;
 
 	/** Looks for something to land on that way, without jumping yet. HasTarget and GetLanding tell what it found. */
 	void Consider(const FVector& Way);

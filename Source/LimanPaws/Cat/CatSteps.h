@@ -5,7 +5,7 @@
 
 struct FCatPaw
 {
-	FVector Place = FVector::ZeroVector; // in the world, on the ground when down
+	FVector Place = FVector::ZeroVector; // in the world as the frame turns it, on the ground when down
 	FVector From = FVector::ZeroVector;  // where this step began, relative to the body
 	float Air = 0.f;                     // 0 to 1 through the step
 	bool bDown = true;
@@ -16,7 +16,7 @@ struct FCatPaw
 	FVector Hold = FVector::ZeroVector;
 };
 
-/** Gives the height of the ground at a place in the world, if there is any about as high as the cat stands. */
+/** Gives the height of the ground at a place, if there is any about as high as the cat stands. Both as the frame turns them. */
 using FCatGroundAt = TFunctionRef<TOptional<float>(const FVector&)>;
 
 /** Decides when and where each paw steps. A paw that is down stays where it is in the world until it steps again. */
@@ -27,6 +27,16 @@ struct LIMANPAWS_API FCatSteps
 
 	/** The furthest to the side that a paw is put, in cm. Little for a cat on a beam: it puts one paw before the other. */
 	float Widest = 100.f;
+
+	/** Steps as one climbs: both front paws, then both hind paws. */
+	bool bClimbs = false;
+
+	/** On a wall, the turn from standing on the ground to standing on that. Paws that are down stay where they are. */
+	void SetFrame(const FQuat& Turn);
+	const FQuat& GetFrame() const { return Frame; }
+
+	/** Where a paw really is. */
+	FVector InTheWorld(int32 Paw) const { return Frame.RotateVector(Paws[Paw].Place); }
 
 	/** All paws right under the cat, also while it falls. The next Advance puts them on the ground. */
 	void Stand(const FTransform& Body);
@@ -45,6 +55,10 @@ private:
 
 	FVector Stance(int32 Index) const;
 
+	/** A place in the world as the frame turns it. */
+	FTransform Turned(const FTransform& Body) const { return FTransform(Frame.Inverse() * Body.GetRotation(), Frame.UnrotateVector(Body.GetLocation())); }
+
+	FQuat Frame = FQuat::Identity;
 	FTransform Last = FTransform::Identity;
 	bool bStanding = false; // the paws have been put on the ground once
 	bool bLanding = false;  // the paws were placed under the body and have not found the ground yet

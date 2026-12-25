@@ -41,6 +41,7 @@ window can stay black for up to half a minute while the game gets its graphics r
 | Jump | Space | A |
 | Sprint (hold) | Shift | RT |
 | Stalk | Ctrl | B |
+| Climb a plant or the old tree | Jump at it, then W A S D. Jump lets go | A at it, then left stick |
 | Meow | E | X |
 | Rub and purr (hold) | F | Y |
 | Talk, take or give | T | LB |

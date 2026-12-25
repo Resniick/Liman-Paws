@@ -3,8 +3,12 @@
 void UCatStaminaComponent::Advance(float Seconds, bool bSprinting, bool bResting)
 {
 	const float Change = bSprinting ? -SprintCost : bResting ? RestingRecovery : Recovery;
-	Current = FMath::Clamp(Current + Change * Seconds, 0.f, Max);
+	Spend(-Change * Seconds);
+}
 
+void UCatStaminaComponent::Spend(float Amount)
+{
+	Current = FMath::Clamp(Current - Amount, 0.f, Max);
 	if (Current <= 0.f)
 	{
 		bExhausted = true;

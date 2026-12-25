@@ -66,8 +66,26 @@ FVector FCatSteps::FindHold(FCatPaw& Paw, const FVector& Place, FCatGroundAt Gro
 	return Paw.Hold;
 }
 
-void FCatSteps::Stand(const FTransform& Body)
+void FCatSteps::SetFrame(const FQuat& Turn)
 {
+	if (Turn.Equals(Frame, 1.e-6f))
+	{
+		return;
+	}
+	const FQuat Change = Turn.Inverse() * Frame;
+	for (FCatPaw& Paw : Paws)
+	{
+		Paw.Place = Change.RotateVector(Paw.Place);
+		Paw.Shift = Change.RotateVector(Paw.Shift);
+		Paw.Sought = FVector(UE_BIG_NUMBER);
+	}
+	Last = FTransform(Change * Last.GetRotation(), Change.RotateVector(Last.GetLocation()));
+	Frame = Turn;
+}
+
+void FCatSteps::Stand(const FTransform& World)
+{
+	const FTransform Body = Turned(World);
 	for (int32 Index = 0; Index < 4; ++Index)
 	{
 		Paws[Index] = FCatPaw();
@@ -77,12 +95,14 @@ void FCatSteps::Stand(const FTransform& Body)
 	bStanding = bLanding = true;
 }
 
-void FCatSteps::Advance(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, FCatGroundAt GroundAt)
+void FCatSteps::Advance(float DeltaTime, const FTransform& World, const FVector& WorldVelocity, float TurnRate, FCatGroundAt GroundAt)
 {
+	const FTransform Body = Turned(World);
+	const FVector Velocity = Frame.UnrotateVector(WorldVelocity);
 	const FTransform From = Last;
 	if (!bStanding || FVector::Dist(From.GetLocation(), Body.GetLocation()) > Velocity.Size() * DeltaTime * 1.5f + MovedByForce)
 	{
-		Stand(Body);
+		Stand(World);
 		return;
 	}
 	if (bLanding)
@@ -110,7 +130,7 @@ void FCatSteps::Step(float DeltaTime, const FTransform& Body, const FVector& Vel
 	const FVector Along = Body.InverseTransformVectorNoScale(Velocity) * FVector(1.f, 1.f, 0.f);
 	const float Speed = Along.Size();
 	const bool bMoving = Speed > 12.f;
-	const FCatGait Gait = CatPose::GaitAt(Speed);
+	const FCatGait Gait = bClimbs ? CatPose::ClimbGait(Speed) : CatPose::GaitAt(Speed);
 	Stride = FMath::Frac(Stride + Gait.Strides * DeltaTime);
 
 	const float Swinging = 1.f - Gait.Down;
@@ -194,8 +214,9 @@ void FCatSteps::Step(float DeltaTime, const FTransform& Body, const FVector& Vel
 	}
 }
 
-void FCatSteps::Tell(FCatPoseInput& Input, const FTransform& Body) const
+void FCatSteps::Tell(FCatPoseInput& Input, const FTransform& World) const
 {
+	const FTransform Body = Turned(World);
 	Input.Stride = Stride;
 	for (int32 Index = 0; Index < 4; ++Index)
 	{

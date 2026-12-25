@@ -14,6 +14,7 @@ namespace LimanTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Groom);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Loaf);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Swipe);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Climb); // It got to the top of something, so many meters.
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Pet);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Trinket_Collected);

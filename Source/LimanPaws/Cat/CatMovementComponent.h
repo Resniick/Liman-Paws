@@ -6,11 +6,12 @@
 
 class UCatBalanceComponent;
 class UCatBehaviorComponent;
+class UCatClimbComponent;
 class UCatEdgeComponent;
 class UCatLeapComponent;
 class UCatStaminaComponent;
 
-/** How a cat walks, runs and jumps. */
+/** How a cat walks, runs and jumps. While it climbs, UCatClimbComponent moves it. */
 UCLASS()
 class LIMANPAWS_API UCatMovementComponent : public UCharacterMovementComponent
 {
@@ -60,6 +61,7 @@ public:
 	virtual bool CanWalkOffLedges() const override;
 	virtual FVector GetLedgeMove(const FVector& OldLocation, const FVector& Delta, const FFindFloorResult& OldFloor) const override;
 	virtual FRotator ComputeOrientToMovementRotation(const FRotator& CurrentRotation, float DeltaTime, FRotator& DeltaRotation) const override;
+	virtual void PhysCustom(float DeltaTime, int32 Iterations) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
@@ -77,6 +79,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCatBalanceComponent> Balance;
+
+	UPROPERTY()
+	TObjectPtr<UCatClimbComponent> Climb;
 
 	float SinceLook = 0.f; // seconds since the cat at the edge looked for something to land on
 	bool bLooked = false;

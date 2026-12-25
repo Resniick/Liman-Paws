@@ -3,8 +3,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatClimbComponent.h"
 #include "Cat/CatEdgeComponent.h"
 #include "Cat/CatLeapComponent.h"
+#include "Cat/CatMovementComponent.h"
+#include "Cat/CatStaminaComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/LimanSaveGame.h"
@@ -28,6 +31,7 @@
 #include "World/Breakable.h"
 #include "World/RecoveryPoint.h"
 #include "World/ShownAfter.h"
+#include "World/ClimbArea.h"
 #include "World/SunnySpot.h"
 #include "World/TrinketPickup.h"
 #include "World/WaterReturnVolume.h"
@@ -36,6 +40,7 @@
 namespace
 {
 	const TCHAR* HarborMap = TEXT("/Game/Maps/L_Harbor");
+	constexpr float OnRoofs = 500.f; // cm: anything higher takes climbing
 
 	template <typename T>
 	TArray<T*> All(const FTestGame& Game)
@@ -351,6 +356,10 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	}
 	for (const ATrinketPickup* Trinket : Trinkets)
 	{
+		if (Trinket->GetActorLocation().Z > OnRoofs)
+		{
+			continue; // EveryClimbLeadsSomewhere gets to those.
+		}
 		TestTrue(FString::Printf(TEXT("The cat can walk up to trinket %s"), *Trinket->TrinketId.ToString()), Walk.Reaches(Trinket->GetActorLocation(), 130.f, 130.f));
 	}
 	for (const ARecoveryPoint* Point : All<ARecoveryPoint>(Game))
@@ -448,6 +457,10 @@ bool FTrinketJumpTest::RunTest(const FString& Parameters)
 	const FWalkMap Walk(*Game.Instance->GetWorld(), Cat->GetActorLocation());
 	for (ATrinketPickup* Trinket : All<ATrinketPickup>(Game))
 	{
+		if (Trinket->GetActorLocation().Z > OnRoofs)
+		{
+			continue;
+		}
 		int32 Tried = 0;
 		for (const FVector& From : Walk.Around(Trinket->GetActorLocation(), 50.f, 130.f, 12))
 		{
@@ -476,6 +489,96 @@ bool FTrinketJumpTest::RunTest(const FString& Parameters)
 		}
 		TestFalse(FString::Printf(TEXT("Trinket %s was taken (%d tries)"), *Trinket->TrinketId.ToString(), Tried), Trinket->CanInteract(Cat));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborClimbTest, "LimanPaws.World.Harbor.EveryClimbLeadsSomewhere", LimanTestFlags)
+bool FHarborClimbTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Climbs"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
+	const auto Feet = [&] { return float(Cat->GetActorLocation().Z) - Cat->GetSimpleCollisionHalfHeight(); };
+	const auto Press = [&](const FKey& Key) { Game.Key(Key, true); Game.Run(0.05f); Game.Key(Key, false); };
+	TArray<ATrinketPickup*> High = All<ATrinketPickup>(Game).FilterByPredicate([](const ATrinketPickup* Trinket) { return Trinket->GetActorLocation().Z > OnRoofs; });
+	TArray<ASunnySpot*> Spots = All<ASunnySpot>(Game).FilterByPredicate([](const ASunnySpot* Spot) { return Spot->GetActorLocation().Z > OnRoofs; });
+	int32 LeadsUp = 0, Climbs = 0;
+	for (const AClimbArea* Area : All<AClimbArea>(Game))
+	{
+		++Climbs;
+		LeadsUp += Area->bLeadsUp;
+		const FVector Foot = Area->GetActorLocation(), In = Area->GetActorForwardVector();
+		const FString Name = FString::Printf(TEXT("The one at %.0f, %.0f"), Foot.X, Foot.Y);
+		bool bUp = false, bHeld = false;
+		float Highest = 0.f, Strength = 0.f;
+		for (const float Aside : { 0.f, 0.5f, -0.5f, 0.8f, -0.8f }) // There may be a pot or a planter in front of it.
+		{
+			const float Away = Area->IsRound() ? Area->Radius + 45.f : 75.f;
+			Cat->TeleportTo(Foot - In * Away + Area->GetActorRightVector() * (Area->IsRound() ? 0.f : Aside * Area->HalfWidth) + FVector(0.f, 0.f, 60.f), In.Rotation());
+			Player->SetControlRotation(In.Rotation());
+			Game.Run(2.5f); // Gets its strength back, too.
+			Cat->GetStamina()->Spend(-100.f);
+			Game.Key(EKeys::W, true);
+			Game.Run(0.4f);
+			Press(EKeys::SpaceBar);
+			Game.Run(0.7f);
+			bHeld |= Cat->GetClimb()->IsClimbing();
+			for (float Time = 0.f; Time < 12.f && Cat->GetClimb()->IsClimbing(); Time += 0.1f)
+			{
+				Game.Run(0.1f);
+				Highest = FMath::Max(Highest, Feet() - float(Foot.Z));
+				Strength = Cat->GetStamina()->Get();
+			}
+			Game.Run(0.6f);
+			Game.Key(EKeys::W, false);
+			Game.Run(0.5f);
+			bUp = bHeld && !Cat->GetClimb()->IsClimbing() && Feet() - Foot.Z > Area->Height - 60.f;
+			if (bUp || (bHeld && !Area->bLeadsUp))
+			{
+				break;
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%s: up to %.0f of %.0f cm, %s, strength left %.0f"), *Name, Highest, Area->Height, bUp ? TEXT("and over") : TEXT("not over"), Strength));
+		TestTrue(Name + TEXT(" can be climbed"), bHeld && Highest > Area->Height * 0.8f);
+		if (!Area->bLeadsUp)
+		{
+			continue;
+		}
+		TestTrue(Name + TEXT(" leads to somewhere to stand"), bUp && Cat->GetCatMovement()->IsMovingOnGround());
+		TestTrue(Name + TEXT(" leaves a third of its strength"), Strength > 30.f);
+		if (!bUp)
+		{
+			continue;
+		}
+		const FVector Top = Cat->GetActorLocation();
+		if (Foot.Z < 100.f && Top.Z > OnRoofs)
+		{
+			const FWalkMap Roof(*Game.Instance->GetWorld(), Top + In * 60.f); // From behind the parapet, which the grid is too coarse for.
+			AddInfo(FString::Printf(TEXT("From %s it can walk to %d spots"), *Top.ToCompactString(), Roof.Num()));
+			High.RemoveAll([&](const ATrinketPickup* Trinket) { return Roof.Reaches(Trinket->GetActorLocation(), 60.f, 60.f); });
+			Spots.RemoveAll([&](const ASunnySpot* Spot) { return Roof.Reaches(Spot->GetActorLocation(), 60.f, 30.f); });
+		}
+		// And down again, the way it came.
+		Cat->TeleportTo(Top, (-In).Rotation());
+		Player->SetControlRotation((-In).Rotation());
+		Game.Key(EKeys::W, true);
+		bool bClimbsDown = false;
+		for (float Time = 0.f; Time < 5.f && !bClimbsDown; Time += 0.1f)
+		{
+			Game.Run(0.1f);
+			bClimbsDown = Cat->GetClimb()->IsClimbing();
+		}
+		for (float Time = 0.f; Time < 14.f && Cat->GetClimb()->IsClimbing(); Time += 0.1f) { Game.Run(0.1f); }
+		Game.Run(0.4f);
+		Game.Key(EKeys::W, false);
+		TestTrue(FString::Printf(TEXT("%s is also the way down (%.0f)"), *Name, Feet() - Foot.Z), bClimbsDown && Feet() - Foot.Z < 90.f);
+	}
+	AddInfo(FString::Printf(TEXT("%d climbs, %d lead somewhere"), Climbs, LeadsUp));
+	TestTrue(TEXT("There are several that lead somewhere"), LeadsUp >= 6);
+	for (const ATrinketPickup* Trinket : High) { AddError(FString::Printf(TEXT("No way to trinket %s"), *Trinket->TrinketId.ToString())); }
+	for (const ASunnySpot* Spot : Spots) { AddError(FString::Printf(TEXT("No way to the cushion on %s"), *Spot->DisplayName.ToString())); }
 	return true;
 }
 
@@ -661,7 +764,7 @@ bool FStoryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("where the cat can go"), Walk.Reaches(Feet, 60.f, 20.f));
 	for (const ASunnySpot* Spot : All<ASunnySpot>(Game))
 	{
-		TestTrue(FString::Printf(TEXT("%s can be reached"), *Spot->GetName()), Walk.Reaches(Spot->GetActorLocation(), 45.f, 30.f));
+		TestTrue(FString::Printf(TEXT("%s can be reached"), *Spot->GetName()), Spot->GetActorLocation().Z > OnRoofs || Walk.Reaches(Spot->GetActorLocation(), 45.f, 30.f));
 	}
 
 	// Its paws are on the cushion as they are on the stones.

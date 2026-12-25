@@ -114,6 +114,9 @@ private:
 	void HandleWindowActivation(bool bActive);
 	bool IsMovingByChoice() const;
 
+	/** With all its paws busy. */
+	bool IsClimbing() const;
+
 	ECatAction Current = ECatAction::None;
 	TWeakObjectPtr<AActor> Target;
 	float MeowWait = 0.f;

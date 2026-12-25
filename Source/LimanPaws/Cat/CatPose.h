@@ -48,6 +48,7 @@ struct FCatPoseInput
 	float Squash = 0.f;        // landing after a jump
 	float Gather = 0.f;        // getting ready to jump: low, with the weight on the hind legs
 	float Balance = 0.f;       // on something narrow
+	float Climb = 0.f;         // up a wall or a trunk; the ground is then that
 	float Bunch = 0.f;         // the paws stand closer together than usual, for want of room
 	FVector2D Over = FVector2D::ZeroVector; // cm the body moves to stay above them
 	float TailRaise = 0.15f;   // see FCatTail
@@ -85,6 +86,9 @@ namespace CatPose
 	TConstArrayView<FName> Names();
 
 	FCatGait GaitAt(float Speed);
+
+	/** Up, down or along something steep: a pull with the front paws, a push with the hind paws. */
+	FCatGait ClimbGait(float Speed);
 
 	/** Where a paw is on a cat that stands still. */
 	FVector StandingPaw(int32 Paw);

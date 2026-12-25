@@ -954,9 +954,11 @@ def plane_tree():
         b.hull(p[i:i + 3, :-1].reshape(-1, 3))
     for i in range(0, 28, 2):
         b.hull(np.concatenate((p[:3, i:i + 3].reshape(-1, 3), [(0, 0, p[0, 0, 2]), (0, 0, p[2, 0, 2])])))
+    knot = [(31, 340), (44, 374), (48, 400), (46, 413), (14, 416), (0.5, 416)]   # where the branches part, open towards the sea: a cat sits well there
+    b.lathe("Bark", WHITE, knot, at=(13, 0, 0)).drum(knot[:5], at=(13, 0, 0))
     tips = []
     for i in range(7):
-        a = i * 2 * np.pi / 7 + b.dice.uniform(-0.2, 0.2)
+        a = np.radians(-135 + i * 45) + b.dice.uniform(-0.1, 0.1)
         up = b.dice.uniform(0.55, 1.1) if i else 2.5
         branch(b, (14 + 10 * np.cos(a), 10 * np.sin(a), 370 + b.dice.uniform(-25, 15)), (np.cos(a), np.sin(a), up), b.dice.uniform(250, 320), 20, 2, tips)
     at, way = np.array([q for q, _ in tips]), np.array([d for _, d in tips])

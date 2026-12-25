@@ -7,6 +7,7 @@
 class UCameraComponent;
 class UCatBalanceComponent;
 class UCatBehaviorComponent;
+class UCatClimbComponent;
 class UCatControls;
 class UCatEdgeComponent;
 class UCatLeapComponent;
@@ -33,10 +34,11 @@ public:
 	UCatPoseComponent* GetPose() const { return Pose; }
 	UCatLeapComponent* GetLeap() const { return Leap; }
 	UCatEdgeComponent* GetEdge() const { return Edge; }
+	UCatClimbComponent* GetClimb() const { return Climb; }
 	UInteractionComponent* GetInteraction() const { return Interaction; }
 	const UCatControls& GetControls() const { return *Controls; }
 
-	/** Gathers itself first, then leaps. */
+	/** Gathers itself first, then leaps. On a wall or a trunk it lets go. */
 	virtual void Jump() override;
 
 	virtual void PostInitializeComponents() override;
@@ -72,6 +74,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatBalanceComponent> Balance;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cat")
+	TObjectPtr<UCatClimbComponent> Climb;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatPoseComponent> Pose;

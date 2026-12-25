@@ -262,15 +262,40 @@ def over_the_street():
         light_piece("MosaicLamps", x, low + row * 164 + 41, QUAY + 392 + hang(x))
 
 
+def climb(name, x, y, z, yaw=0.0, folder="Plants", **values):
+    """Where claws hold. The values are those of AClimbArea; heights are of the middle of the cat, above the foot."""
+    area = spawn(unreal.ClimbArea, x, y, z, yaw, folder=folder)
+    area.set_actor_label(f"Climb {name}")
+    for key, value in values.items():
+        area.set_editor_property(key, value)
+
+
+# Plants that lead somewhere are as high as that: the edge of a flat roof on the quay, or of the terrace, above the ground they grow on.
+ROOF_EDGE, TERRACE_EDGE = 681, 364
+
+
+UNDER_BALCONIES = {(-303, -5390): 262, (-303, 1240): 262, (503, -2950): 262}
+
+
+def climbing_plant(kind, x, y, z, yaw, size):
+    """A plant up a wall, for the cat to climb. It gets as high as where the front paws reach over the edge."""
+    grown, middle = (569, -64) if kind == "Bougainvillea" else (538, -81)   # how high it was made, and where the middle of it is
+    edge = ROOF_EDGE if (x, y) in ((-303, -2060), (-303, 4060)) else TERRACE_EDGE if x == 1797 else None
+    tall = (edge - 15) / grown if edge else size
+    put(kind, x, y, z, yaw=yaw, scale=(size, size, tall), folder="Plants", dye=PETALS[int(abs(y)) // 10 % len(PETALS)] if kind == "Bougainvillea" else None)
+    side = 1 if yaw == 0 else -1
+    climb(f"{kind} {x} {y}", x, y + side * middle * size, z, yaw, height=edge - 21 if edge else UNDER_BALCONIES.get((x, y), grown * size - 25), half_width=120 * size, depth=25 * size, leads_up=bool(edge))
+    if kind == "Bougainvillea":
+        effect("NS_Petals", x - 60 if yaw == 0 else x + 60, y, z)
+
+
 def plants():
     """What grows along the walls: up them, in troughs, and between the stones."""
     for kind, x, y, z, yaw, size in (("Bougainvillea", -303, -5390, QUAY, 0, 1.0), ("Vine", -303, -2060, QUAY, 0, 0.95), ("Bougainvillea", -303, 1240, QUAY, 0, 1.05), ("Bougainvillea", 4947, -2700, TERRACE, 0, 1.1),
                                      ("Vine", 4947, 640, TERRACE, 0, 1.0), ("Bougainvillea", 4947, 3440, TERRACE, 0, 0.95), ("Vine", 503, -2950, QUAY, 180, 0.9), ("Bougainvillea", 503, 3540, QUAY, 180, 1.0),
                                      ("Vine", 1797, -900, QUAY, 0, 0.55), ("Bougainvillea", 1797, 2420, QUAY, 0, 0.55), ("Vine", 1797, 4420, QUAY, 0, 0.58),
                                      ("Bougainvillea", 1797, -2300, QUAY, 0, 0.58), ("Bougainvillea", 1797, 3350, QUAY, 0, 0.55), ("Bougainvillea", 4947, -4760, TERRACE, 0, 0.9), ("Bougainvillea", -303, -2990, QUAY, 0, 0.9), ("Bougainvillea", -303, 4060, QUAY, 0, 0.95)):
-        put(kind, x, y, z, yaw=yaw, scale=(size, size, size), folder="Plants", dye=PETALS[int(abs(y)) // 10 % len(PETALS)] if kind == "Bougainvillea" else None)
-        if kind == "Bougainvillea":
-            effect("NS_Petals", x - 60 if yaw == 0 else x + 60, y, z)
+        climbing_plant(kind, x, y, z, yaw, size)
     for x, y, z in ((-335, -4620, QUAY), (-335, -1830, QUAY), (-335, 2470, QUAY), (-335, 4540, QUAY), (-335, -5120, QUAY), (-335, 700, QUAY), (-335, 3560, QUAY), (4915, -3100, TERRACE), (4915, 200, TERRACE), (4915, 2900, TERRACE), (4915, -4180, TERRACE), (4915, -1290, TERRACE), (4915, 1690, TERRACE)):
         put("Planter", x, y, z, folder="Plants")
     for y in (1200, -4100):                                           # pots on the steps, along the walls, and weeds in the corners
@@ -478,8 +503,7 @@ def waterfront():
 
 def square():
     put("PlaneTree", 3350, -150, TERRACE, folder="Square")
-    trunk = put("Block", 3350, -150, TERRACE + 400, scale=(0.75, 0.75, 4), folder="Edges")  # Only the seat around the tree is solid by itself.
-    trunk.set_actor_hidden_in_game(True)
+    climb("plane tree", 3361, -150, TERRACE, folder="Square", height=392, lowest=30, radius=40, radius_at_top=37)
     put("Fountain", 3100, 1700, TERRACE, folder="Square")
     for x, y, yaw, dye, accent in ((2900, 500, 90, "#c0605a", "#ece2cc"), (3800, 500, 90, "#4a88ac", "#ece2cc"), (3350, -900, -90, "#5c9488", "#e6c77c")):
         put("Bench", x, y, TERRACE, yaw=yaw, folder="Square", dye=dye, accent=accent)
@@ -558,7 +582,8 @@ def kaptan():
 
 def sunny_spots():
     for name, shown, x, y, z, dye in (("Quay", "The quay", -1190, 500, QUAY, "#c9583f"), ("Terrace", "The terrace", 2010, 420, TERRACE, "#e0b04a"),
-                                      ("Pier", "The end of the pier", -4790, -1540, QUAY, "#3f8f97")):
+                                      ("Pier", "The end of the pier", -4790, -1540, QUAY, "#3f8f97"),
+                                      ("Roof", "The roof above the quay", -190, -2280, QUAY + 604, "#7a5a9a")):
         spot = spawn(unreal.SunnySpot, x, y, z, folder="Kaptan")
         spot.set_actor_label(f"Sunny{name}")
         cushion = spot.get_component_by_class(unreal.StaticMeshComponent)
@@ -571,7 +596,8 @@ def sunny_spots():
 def rules():
     spawn(unreal.PlayerStart, -850, -650, QUAY + 100, yaw=20)
     kind = unreal.load_asset("/Game/NPC/BP_Trinket").generated_class()
-    for name, x, y, z in (("Pier", -4930, -1640, QUAY + 116), ("Bazaar", 1690, -3050, QUAY + 22), ("Fountain", 3100, 1560, TERRACE + 80)):
+    for name, x, y, z in (("Pier", -4930, -1640, QUAY + 116), ("Bazaar", 1690, -3050, QUAY + 22), ("Fountain", 3100, 1560, TERRACE + 80),
+                          ("Roof", -150, 4330, QUAY + 626)):
         spawn(kind, x, y, z).set_editor_property("trinket_id", name)
     for x, y in ((-1200, -5300), (-1200, -2600), (-1200, -1100), (-3300, -1100), (-1200, 700), (-1200, 2900), (-1200, 5200)):
         spawn(unreal.RecoveryPoint, x, y, QUAY + 20)

@@ -39,7 +39,13 @@ FVector UCatLeapComponent::GetFeet() const
 	return GetOwner()->GetActorLocation() - FVector(0.f, 0.f, GetOwner()->GetSimpleCollisionHalfHeight());
 }
 
-bool UCatLeapComponent::Request()
+FVector UCatLeapComponent::GetWay() const
+{
+	const FVector Push = Movement ? Movement->GetCurrentAcceleration().GetSafeNormal2D() : FVector::ZeroVector;
+	return Push.IsZero() ? GetOwner()->GetActorForwardVector().GetSafeNormal2D() : Push;
+}
+
+bool UCatLeapComponent::Request(bool bPlain)
 {
 	if (!Movement || Phase != EPhase::None || !Movement->IsMovingOnGround())
 	{
@@ -49,11 +55,10 @@ bool UCatLeapComponent::Request()
 	{
 		Behavior->StopAction();
 	}
-	const FVector Push = Movement->GetCurrentAcceleration().GetSafeNormal2D();
-	Direction = Push.IsZero() ? GetOwner()->GetActorForwardVector().GetSafeNormal2D() : Push;
+	Direction = GetWay();
 	bOnTheRun = Movement->Velocity.Size2D() > LimanLeap::Runs;
 	bDown = false;
-	bTarget = Look(Direction);
+	bTarget = !bPlain && Look(Direction);
 	const FVector Way = Landing - GetFeet();
 	Effort = bTarget ? FMath::Clamp(FMath::Max(float(Way.Z) / HighestRise, 0.8f * (float(Way.Size2D()) - 60.f) / (ReachAcrossWater - 60.f)), 0.f, 1.f) : 0.f;
 	GatherSeconds = bOnTheRun ? GatherOnTheRun : FMath::Lerp(GatherForHop, GatherForHardest, Effort);
@@ -187,6 +192,10 @@ UCatLeapComponent::ETop UCatLeapComponent::FindTop(const FVector& Place, float& 
 			continue;
 		}
 		const float Height = Hit.ImpactPoint.Z;
+		if (Height >= Up && Hits.Num() > 1 && GetWorld()->OverlapAnyTestByObjectType(Hit.Location + FVector(0.f, 0.f, 1.f), FQuat::Identity, LimanLeap::Solid, FCollisionShape::MakeSphere(LimanLeap::Paw * 0.8f), Query))
+		{
+			continue; // Covered by what lies on it.
+		}
 		if (!bFound || (Height >= Up ? OutHeight < Up || Height < OutHeight : OutHeight < Up && Height > OutHeight))
 		{
 			OutHeight = Height;

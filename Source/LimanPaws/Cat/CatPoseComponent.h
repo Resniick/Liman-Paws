@@ -9,6 +9,7 @@
 
 class UCatBalanceComponent;
 class UCatBehaviorComponent;
+class UCatClimbComponent;
 class UCatEdgeComponent;
 class UCatLeapComponent;
 class UCatMovementComponent;
@@ -99,6 +100,9 @@ private:
 	/** Tilts with the ground, and evens out the jolt of a stair. */
 	void FollowGround(float DeltaTime);
 
+	/** Turns its belly towards what it climbs, and back again. */
+	void FollowWall(float DeltaTime);
+
 	/** How high the ground is under a paw, if there is any. */
 	TOptional<float> GroundUnder(const FVector& Place) const;
 
@@ -123,6 +127,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCatBalanceComponent> Balance;
 
+	UPROPERTY()
+	TObjectPtr<UCatClimbComponent> Climb;
+
 	TWeakObjectPtr<const AActor> LookingAt;
 	FCatPose Shown;
 	FCatPoseInput Input;
@@ -134,6 +141,8 @@ private:
 	FVector Feet = FVector::ZeroVector; // relative to the owner
 	float LastYaw = 0.f;
 	float LastHeight = 0.f;
+	float GroundPitch = 0.f;
+	FTransform OnTheWall = FTransform::Identity; // the wall as it stands on that, seen from the middle of the cat
 	float SwipeLeft = 0.f; // seconds
 	float RubSide = 0.f;
 };

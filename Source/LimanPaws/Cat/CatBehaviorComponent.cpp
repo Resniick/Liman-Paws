@@ -1,5 +1,6 @@
 #include "Cat/CatBehaviorComponent.h"
 
+#include "Cat/CatClimbComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Core/GameEventSubsystem.h"
@@ -125,7 +126,7 @@ void UCatBehaviorComponent::StopAction()
 
 AActor* UCatBehaviorComponent::FindPurrTarget() const
 {
-	return UCatInterestComponent::FindNearest(GetWorld(), ECatInterest::Person, GetOwner()->GetActorLocation(), PurrReach);
+	return IsClimbing() ? nullptr : UCatInterestComponent::FindNearest(GetWorld(), ECatInterest::Person, GetOwner()->GetActorLocation(), PurrReach);
 }
 
 FGameplayTag UCatBehaviorComponent::ResolveMeow(const FMeowContext& Context)
@@ -261,9 +262,15 @@ void UCatBehaviorComponent::HandleWindowActivation(bool bActive)
 	}
 }
 
+bool UCatBehaviorComponent::IsClimbing() const
+{
+	const UCatClimbComponent* Climb = GetOwner()->FindComponentByClass<UCatClimbComponent>();
+	return Climb && Climb->IsClimbing();
+}
+
 bool UCatBehaviorComponent::IsMovingByChoice() const
 {
 	const ACharacter* Cat = Cast<ACharacter>(GetOwner());
 	const UCharacterMovementComponent* Movement = Cat ? Cat->GetCharacterMovement() : nullptr;
-	return Movement && (Movement->IsFalling() || !Movement->GetCurrentAcceleration().IsNearlyZero());
+	return Movement && (Movement->IsFalling() || IsClimbing() || !Movement->GetCurrentAcceleration().IsNearlyZero());
 }

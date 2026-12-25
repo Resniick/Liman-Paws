@@ -57,6 +57,17 @@ namespace
 	}
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeapStackTest, "LimanPaws.Cat.Leap.LandsOnTopOfAStack", LimanTestFlags)
+bool FLeapStackTest::RunTest(const FString& Parameters)
+{
+	FCatGame Game;
+	AddTable(Game, 50.f, 40.f);
+	Game.SpawnBox(FVector(50.f + 40.f, 0.f, 55.f), FVector(80.f, 120.f, 30.f)); // Its top is at 70, and that of the lower one is covered.
+	Jump(Game, FVector::ForwardVector);
+	TestTrue(FString::Printf(TEXT("It stands on top (%.0f)"), FeetHeight(Game)), FeetHeight(Game) > 69.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLeapPlanTest, "LimanPaws.Cat.Leap.PassesOverTheEdge", LimanTestFlags)
 bool FLeapPlanTest::RunTest(const FString& Parameters)
 {

@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
+#include "Cat/CatClimbComponent.h"
 #include "Cat/CatControls.h"
 #include "Cat/CatEdgeComponent.h"
 #include "Cat/CatInterestComponent.h"
@@ -49,6 +50,7 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 	Leap = CreateDefaultSubobject<UCatLeapComponent>(TEXT("Leap"));
 	Edge = CreateDefaultSubobject<UCatEdgeComponent>(TEXT("Edge"));
 	Balance = CreateDefaultSubobject<UCatBalanceComponent>(TEXT("Balance"));
+	Climb = CreateDefaultSubobject<UCatClimbComponent>(TEXT("Climb"));
 	Voice = CreateDefaultSubobject<UCatVoiceComponent>(TEXT("Voice"));
 	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("Interaction"));
 
@@ -72,7 +74,12 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 
 void ACatCharacter::Jump()
 {
-	Leap->Request();
+	if (Climb->IsClimbing())
+	{
+		Climb->LetGo();
+		return;
+	}
+	Leap->Request(/*bPlain*/ Climb->SeesHold(Leap->GetWay()));
 }
 
 void ACatCharacter::PostInitializeComponents()

@@ -693,6 +693,79 @@ bool FSeaScreenTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** Up a vine onto a roof, down again, and up the old tree: as the player sees it, and from the side. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClimbScreenTest, "LimanScreen.Climb", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FClimbScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	const auto Place = [](const FVector& Where, float Yaw, float Pitch)
+	{
+		Later(0.f, [=]
+		{
+			Player()->GetPawn()->TeleportTo(Where, FRotator(0.f, Yaw, 0.f));
+			Player()->SetControlRotation(FRotator(Pitch, Yaw, 0.f));
+		});
+	};
+	const auto Start = []
+	{
+		Later(0.8f, [] { Press(EKeys::W, true); });
+		Later(0.4f, [] { Tap(EKeys::SpaceBar); });
+	};
+	/** From beside the cat, a little out from the wall. */
+	const auto Aside = [](const FVector& Off, float Field)
+	{
+		Later(0.f, [=]
+		{
+			const FVector Cat = Player()->GetPawn()->GetActorLocation();
+			ACameraActor* Eye = PlayedWorld()->SpawnActor<ACameraActor>(Cat + Off, (-Off).Rotation());
+			Eye->GetCameraComponent()->SetFieldOfView(Field);
+			Player()->SetViewTarget(Eye);
+		});
+	};
+	const auto Back = [] { Later(0.f, [] { Player()->SetViewTarget(Player()->GetPawn()); }); };
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, [] { SkipStory(); });
+	Place(FVector(-372.f, -2137.f, 20.f), 0.f, -8.f);
+	Picture(1.5f, TEXT("Climb01-Hint.png"));
+	Start();
+	Picture(0.75f, TEXT("Climb02-Caught.png"));
+	Picture(1.2f, TEXT("Climb03-Up.png"));
+	Picture(3.f, TEXT("Climb04-NearTheTop.png"));
+	Later(2.f, [this]
+	{
+		Press(EKeys::W, false);
+		TestTrue(TEXT("It is on the roof"), Player()->GetPawn()->GetActorLocation().Z > 600.f);
+	});
+	Picture(0.8f, TEXT("Climb05-Roof.png"));
+	Later(0.f, [] { Player()->SetControlRotation(FRotator(-14.f, 180.f, 0.f)); });
+	Picture(1.f, TEXT("Climb06-View.png"));
+	Place(FVector(-289.f, -2137.f, 700.f), 180.f, -20.f);
+	Later(0.8f, [] { Press(EKeys::W, true); });
+	for (int32 Number = 1; Number <= 8; ++Number)
+	{
+		Aside(FVector(-120.f, -150.f, 50.f), 45.f);
+		Picture(Number == 1 ? 0.5f : 0.05f, FString::Printf(TEXT("ClimbDown%d.png"), Number), false);
+	}
+	Later(0.f, [] { Press(EKeys::W, false); });
+	Back();
+	Place(FVector(3265.f, -150.f, 350.f), 0.f, -5.f);
+	Start();
+	Picture(1.8f, TEXT("Climb07-Tree.png"));
+	for (int32 Number = 1; Number <= 6; ++Number)
+	{
+		Aside(FVector(-45.f, -120.f, 30.f), 58.f);
+		Picture(0.03f, FString::Printf(TEXT("ClimbSide%d.png"), Number), false);
+	}
+	Back();
+	Later(0.f, [] { Press(EKeys::W, false); });
+	Later(0.5f, [] { Player()->SetControlRotation(FRotator(-10.f, 200.f, 0.f)); });
+	Picture(1.f, TEXT("Climb09-Fork.png"));
+	Place(FVector(-225.f, 4250.f, 640.f), 60.f, -15.f);
+	Picture(1.2f, TEXT("Climb10-Trinket.png"));
+	return true;
+}
+
 /** The story as a player meets it, with real keys: the opening, Kaptan and his offer, a broken glass, a warm cushion and the house. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStoryScreenTest, "LimanScreen.Story", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
 bool FStoryScreenTest::RunTest(const FString& Parameters)

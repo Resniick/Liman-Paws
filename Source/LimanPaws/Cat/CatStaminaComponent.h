@@ -33,6 +33,10 @@ public:
 	/** Moves time forward. Called once per frame by the cat's movement. */
 	void Advance(float Seconds, bool bSprinting, bool bResting);
 
+	/** Uses some at once, for anything but sprinting. */
+	void Spend(float Amount);
+
+	/** Strong enough for sprinting and climbing. */
 	bool CanSprint() const { return !bExhausted; }
 	float Get() const { return Current; }
 
