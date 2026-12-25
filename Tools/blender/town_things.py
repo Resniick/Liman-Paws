@@ -31,7 +31,7 @@ def edge_stones():
         if 200 - y - wide < 40:
             wide = 200 - y
         # Painted white and coral in turn, as harbors do so that nobody drives into the water. Ropes and shoes have worn it.
-        coat = paint(("#ff5238", "#fff6e6")[int((y + 200) // 100) % 2], b.dice.uniform(0.80, 1.05)) if b.dice.random() < 0.88 else paint("#c9bba0", b.dice.uniform(0.82, 1.08))
+        coat = paint(("#b9705f", "#e6dccb")[int((y + 200) // 100) % 2], b.dice.uniform(0.80, 1.05)) if b.dice.random() < 0.72 else paint("#c9bba0", b.dice.uniform(0.82, 1.08))
         b.box("Trim", coat, (72 + b.dice.uniform(-2, 2), wide - 1.2, 30), (-24, y + wide / 2, -28.5 + b.dice.uniform(-0.6, 0.3)), edge=2.6, own=True)
         y += wide
     b.add("Rubble", WHITE, [(-54, -200, -520), (-54, 200, -520), (-54, 200, -24), (-54, -200, -24)], [(-1, 0, 0)] * 4, np.array(((0, -520), (400, -520), (400, -24), (0, -24))) / 100, [(0, 1, 2, 3)])
@@ -39,7 +39,7 @@ def edge_stones():
     return b
 
 
-RAINBOW = ("#ff2d3f", "#ff5a1f", "#ff8c00", "#ffc400", "#ffe61f", "#a8e010", "#1fc85a", "#00c8b0", "#00b4f0", "#1f6cff", "#6a3cff", "#b82cf0", "#ff2fa8")
+RAINBOW = ("#bf4b4d", "#cb6a48", "#d68c48", "#ddae54", "#dcc66c", "#aebb66", "#78a874", "#5ca296", "#5f9cba", "#647fb4", "#7e70aa", "#a06ea4", "#bf6488")
 
 
 def stairs(steps=24, rise=12.5, run=35):
@@ -297,7 +297,7 @@ def boat():
         p = np.stack((np.repeat(x[:, None], 13, 1), side * beam[:, None] * out[None], keel[:, None] + (sheer - keel)[:, None] * up[None]), -1)
         color = np.ones((33, 13, 4))
         low = p[..., 2] < 40
-        color[...] = paint("#fdf6e4"); color[low] = paint("#ff3b2a"); color[:, -5:-3] = ACCENT; color[:, -3:] = DYED
+        color[...] = paint("#e0d9ca"); color[low] = paint("#e05d52"); color[:, -5:-3] = ACCENT; color[:, -3:] = DYED
         b.sheet("Paint", color, p, 0)
         inner = p.copy(); inner[..., 1] *= 0.955; inner[..., 2] += 1
         n = len(b.parts); b.sheet("Paint", "#cfd9d2", inner, 0)
@@ -336,7 +336,7 @@ def boat():
     half = beam[0] * np.interp(level, keel[0] + (sheer[0] - keel[0]) * up, out)
     for off, way in ((0, -1), (2.5, 1)):                          # The stern is cut off straight, and painted like the sides.
         for (z0, z1), (y0, y1) in zip(zip(level, level[1:]), zip(half, half[1:])):
-            color = paint("#cfd9d2") if way > 0 else paint("#ff3b2a") if z1 <= 40 else DYED if z0 >= sheer[0] - 9 else paint("#f1ece0")
+            color = paint("#cfd9d2") if way > 0 else paint("#e05d52") if z1 <= 40 else DYED if z0 >= sheer[0] - 9 else paint("#f1ece0")
             q = [(-y0, z0), (y0, z0), (y1, z1), (-y1, z1)]
             b.add("Paint", color, [(x[0] + off, y, z) for y, z in q], [(way, 0, 0)] * 4, [(y / 100, z / 100) for y, z in q], [(0, 1, 2, 3)])
     b.tube("Wood", BARE, [(x[0], -beam[0] * 0.985, sheer[0] + 1), (x[0], beam[0] * 0.985, sheer[0] + 1)], 4.2, 8)
@@ -363,7 +363,7 @@ def boat():
         b.rope("Iron", "#6d7274", a, c, 5, 0.6)
     for i in range(6):                                            # small flags
         q = np.array((318, 0, 112)) * (1 - i / 6 - 0.1) + np.array((cx + 40, 0, deck + 256)) * (i / 6 + 0.1)
-        b.sheet("Cloth", ("#ff2f45", "#ffc81a", "#00bfe6")[i % 3], [[q + (-9, 0, -4), q + (9, 0, 5)], [q + (-1, 2, -21), q + (1, 2, -21)]], 0.4)
+        b.sheet("Cloth", ("#e05463", "#e0bd4c", "#56c1d7")[i % 3], [[q + (-9, 0, -4), q + (9, 0, 5)], [q + (-1, 2, -21), q + (1, 2, -21)]], 0.4)
     a = np.linspace(0, 2 * np.pi, 21)
     b.tube("Enamel", "#e2622f", np.stack((cx + 24 * np.cos(a), 0 * a - 60.5, deck + 30 + 24 * np.sin(a)), 1), 5.5, 10, close=False)
     b.hull([(cx + 29 * np.cos(q), w, deck + 30 + 29 * np.sin(q)) for q in np.arange(12) * np.pi / 6 for w in (-65, -57)])
@@ -403,16 +403,16 @@ def rope_coil():
 def fruit(b, kind, at, r):
     dice = b.dice
     if kind == "orange":
-        c = paint("#ff7a08", dice.uniform(0.85, 1.15)); b.lathe("Fruit", c, [(0, -r), (r * 0.7, -r * 0.72), (r, 0), (r * 0.72, r * 0.70), (r * 0.12, r * 0.95), (0, r * 0.90)], at, yaw=dice.uniform(0, 360), pitch=dice.uniform(-60, 60), detail=10, sharp=80)
+        c = paint("#e08d46", dice.uniform(0.85, 1.15)); b.lathe("Fruit", c, [(0, -r), (r * 0.7, -r * 0.72), (r, 0), (r * 0.72, r * 0.70), (r * 0.12, r * 0.95), (0, r * 0.90)], at, yaw=dice.uniform(0, 360), pitch=dice.uniform(-60, 60), detail=10, sharp=80)
     elif kind == "lemon":
-        c = paint("#ffde14", dice.uniform(0.85, 1.1)); b.lathe("Fruit", c, [(0, -r * 1.35), (r * 0.3, -r * 1.1), (r * 0.8, -r * 0.55), (r * 0.9, 0), (r * 0.8, r * 0.55), (r * 0.3, r * 1.1), (0, r * 1.35)], at, yaw=dice.uniform(0, 360), pitch=dice.uniform(60, 110), detail=10, sharp=80)
+        c = paint("#e0cb4a", dice.uniform(0.85, 1.1)); b.lathe("Fruit", c, [(0, -r * 1.35), (r * 0.3, -r * 1.1), (r * 0.8, -r * 0.55), (r * 0.9, 0), (r * 0.8, r * 0.55), (r * 0.3, r * 1.1), (0, r * 1.35)], at, yaw=dice.uniform(0, 360), pitch=dice.uniform(60, 110), detail=10, sharp=80)
     elif kind == "tomato":
-        c = paint("#ff2410", dice.uniform(0.8, 1.15)); b.lathe("Fruit", c, [(0, -r * 0.8), (r * 0.8, -r * 0.6), (r, 0), (r * 0.7, r * 0.66), (r * 0.2, r * 0.72), (0, r * 0.62)], at, pitch=dice.uniform(-35, 35), roll=dice.uniform(-35, 35), detail=10, sharp=80)
+        c = paint("#e05649", dice.uniform(0.8, 1.15)); b.lathe("Fruit", c, [(0, -r * 0.8), (r * 0.8, -r * 0.6), (r, 0), (r * 0.7, r * 0.66), (r * 0.2, r * 0.72), (0, r * 0.62)], at, pitch=dice.uniform(-35, 35), roll=dice.uniform(-35, 35), detail=10, sharp=80)
         b.lathe("Fruit", "#4a6b2a", [(r * 0.45, r * 0.74), (0, r * 0.76)], at, detail=5)
     elif kind == "melon":
-        c = paint("#4cb01c", dice.uniform(0.8, 1.1)); b.lathe("Fruit", c, [(0, -r), (r * 0.7, -r * 0.72), (r, 0), (r * 0.72, r * 0.70), (0, r)], at, yaw=dice.uniform(0, 360), pitch=dice.uniform(-80, 80), detail=14, sharp=80)
+        c = paint("#6fb050", dice.uniform(0.8, 1.1)); b.lathe("Fruit", c, [(0, -r), (r * 0.7, -r * 0.72), (r, 0), (r * 0.72, r * 0.70), (0, r)], at, yaw=dice.uniform(0, 360), pitch=dice.uniform(-80, 80), detail=14, sharp=80)
     else:                                                         # aubergine
-        c = paint("#5c1478", dice.uniform(0.8, 1.5)); yaw = dice.uniform(-20, 20)
+        c = paint("#663778", dice.uniform(0.8, 1.5)); yaw = dice.uniform(-20, 20)
         b.lathe("Fruit", c, [(0, -r * 2.2), (r * 0.8, -r * 1.7), (r, -r * 0.7), (r * 0.7, r * 0.8), (r * 0.4, r * 1.7), (0, r * 1.8)], at, yaw=yaw, pitch=84, detail=10, sharp=80)
         b.lathe("Fruit", "#4a6b2a", [(r * 0.5, r * 1.5), (r * 0.2, r * 2.0), (r * 0.15, r * 2.6), (0, r * 2.6)], at, yaw=yaw, pitch=84, detail=8)
 
@@ -466,7 +466,7 @@ def stall():
         b.lathe("Iron", DARK, [(11, 4), (3, 10), (2, 13), (0, 13)], (20, y, 186), detail=16).drum([(11, 4), (3, 10)], (20, y, 186))
     # Hanging bunches: garlic, peppers, dried aubergines
     for i in range(7):
-        y, c = -96 + i * 32, ("#ff2412", "#fff0d8", "#7a1f8a")[i % 3]
+        y, c = -96 + i * 32, ("#e0554a", "#e0d3be", "#7f428a")[i % 3]
         b.tube("Cloth", "#cdb68c", [(44, y, 226), (44, y, 160)], 0.4, 4)
         for k in range(8):
             a = k * 2.4
@@ -521,7 +521,7 @@ def garland():
     b.tube("Cloth", "#d8ccb0", y(np.linspace(0, 1, 40)), 0.7, 5, close=False)
     for i in range(24):
         t = (i + 0.5) / 24
-        q, c = y(np.array(t)), ("#ff2f45", "#ffc81a", "#00bfe6", "#ff4fb0", "#35d84a", "#ff7a14", "#8a45ff")[i % 7]
+        q, c = y(np.array(t)), ("#e05463", "#e0bd4c", "#56c1d7", "#e05fa6", "#65d273", "#e08b4a", "#996ee0")[i % 7]
         tilt = b.dice.uniform(-7, 7)
         v, u = np.meshgrid(np.linspace(0, 1, 5), np.linspace(-1, 1, 5), indexing="ij")
         wide = 13 * (1 - v)
@@ -572,7 +572,7 @@ def mosaic_lamps():
     b.tube("Iron", DARK, [(0, -120, 0), (0, 120, 0)], 1.6, 8)
     for s in (-1, 1):                                             # cords to the wires above
         b.tube("Iron", DARK, [(0, s * 41, 0), (0, s * 41, 96)], 0.5, 5)
-    colors = ("#ff2a2a", "#ff9a10", "#ffe030", "#20e070", "#10c8ff", "#3060ff", "#c040ff", "#ff40a0")
+    colors = ("#e05252", "#e0a049", "#e0cb54", "#5fd590", "#5ec2e0", "#6884e0", "#ba6de0", "#e05a9d")
     for i in range(7):
         y, long, r = -102 + i * 34, 24 + 26 * (i % 3) + b.dice.uniform(-6, 6), b.dice.uniform(8.5, 12.5)
         b.tube("Brass", GOLD, [(0, y, 0), (0, y, -long)], 0.35, 5)
@@ -585,7 +585,7 @@ def mosaic_lamps():
             v0, v1 = np.pi * (0.15 + 0.70 * k / rows), np.pi * (0.15 + 0.70 * (k + 1) / rows)
             for j in range(around):
                 u0, u1 = (j + 0.5 * (k % 2)) * 2 * np.pi / around, (j + 1 + 0.5 * (k % 2)) * 2 * np.pi / around
-                c = paint("#fff2c8") if k in (0, rows - 1) else paint(colors[(first + (0 if (j + k) % 2 else 3) + (k == 2)) % len(colors)])
+                c = paint("#e0d5b0") if k in (0, rows - 1) else paint(colors[(first + (0 if (j + k) % 2 else 3) + (k == 2)) % len(colors)])
                 corners = [np.array((np.sin(v) * np.cos(u), np.sin(v) * np.sin(u), np.cos(v))) for v, u in ((v0 + 0.03, u0 + 0.05), (v0 + 0.03, u1 - 0.05), (v1 - 0.03, u1 - 0.05), (v1 - 0.03, u0 + 0.05))]
                 b.add("Glow", c * (*(np.ones(3) * b.dice.uniform(0.16, 0.30)), 1), [at + q * r for q in corners], corners, np.zeros((4, 2)), [(0, 1, 2, 3)])
         b.lathe("Iron", "#17181a", [(r * 0.96 * np.sin(v), -r * 0.96 * np.cos(v)) for v in np.linspace(0.3, np.pi - 0.3, 9)], at, detail=14)
@@ -600,7 +600,7 @@ def lights():
     for i in range(14):
         q = y(np.array((i + 0.5) / 14))
         b.lathe("Iron", "#26282a", [(1.6, -5), (1.6, 0), (0, 0.5)], q, detail=8)
-        b.lathe("Glow", ("#ffd98c", "#ff6a4a", "#ffd98c", "#4ad8ff", "#ffd98c", "#ff5ab8", "#ffd98c", "#7aff6a")[i % 8], [(0, -13), (2.6, -11.5), (3.4, -8.6), (1.6, -5)], q, detail=10)
+        b.lathe("Glow", ("#ffd98c", "#e0755d", "#ffd98c", "#70c8e0", "#ffd98c", "#e063aa", "#ffd98c", "#84e079")[i % 8], [(0, -13), (2.6, -11.5), (3.4, -8.6), (1.6, -5)], q, detail=10)
     return b
 
 
@@ -862,7 +862,7 @@ def ice_cream_cart():
     b.box("Paint", TRIM, (80, 150, 62), (0, 0, 34), edge=2.0, grain="y")
     for s in (-1, 1):
         for y in (-48, 0, 48):
-            b.box("Paint", "#ff4f96", (2, 38, 40), (s * 40.6, y, 44), edge=0.8, grain="y").box("Paint", "#f6eedd", (2, 30, 32), (s * 41.6, y, 48), edge=0.8, grain="y")
+            b.box("Paint", "#e05f93", (2, 38, 40), (s * 40.6, y, 44), edge=0.8, grain="y").box("Paint", "#f6eedd", (2, 30, 32), (s * 41.6, y, 48), edge=0.8, grain="y")
     b.box("Trim", "#efe9dd", (92, 162, 5), (0, 0, 96), edge=1.6)
     for i, c in enumerate(("#f2e6d2", "#6b3f2a", "#e58aa0", "#9cc48a")):
         y = -51 + i * 34
@@ -885,14 +885,14 @@ def ice_cream_cart():
         a = np.linspace(0, 2 * np.pi, 25)
         y = 82 * s
         b.tube("Iron", "#26282a", np.stack((-20 + 26 * np.cos(a), 0 * a + y, 28 + 26 * np.sin(a)), 1), 2.2, 8, close=False)
-        b.tube("Paint", "#ff8a10", np.stack((-20 + 23 * np.cos(a), 0 * a + y, 28 + 23 * np.sin(a)), 1), 1.8, 6, close=False)
+        b.tube("Paint", "#e09649", np.stack((-20 + 23 * np.cos(a), 0 * a + y, 28 + 23 * np.sin(a)), 1), 1.8, 6, close=False)
         for i in range(10):
             t = i * np.pi / 5
             b.tube("Paint", "#c9583f", [(-20, y, 28), (-20 + 23 * np.cos(t), y, 28 + 23 * np.sin(t))], 0.9, 6)
         b.lathe("Brass", GOLD, [(0, -5), (4, -5), (4, 5), (0, 5)], (-20, y, 28), roll=90, detail=14)
         b.box("Wood", BARE, (5, 5, 34), (32, 66 * s, 0), edge=0.8)
     b.tube("Iron", "#8d9294", [(30, 0, 96), (30, 0, 292)], 2.0, 10).bar((30, 0, 96), (30, 0, 292), 2)
-    colors, n = ("#ff4a3a", "#ffe94a"), 8
+    colors, n = ("#e06358", "#e0d05d"), 8
     for i in range(n):                                            # umbrella
         a0, a1 = i * 2 * np.pi / n, (i + 1) * 2 * np.pi / n
         u, r = np.meshgrid(np.linspace(0, 1, 7), np.linspace(0.02, 1, 9), indexing="ij")
@@ -1095,10 +1095,10 @@ def hill():
     i, k = np.meshgrid(np.arange(rows - 1), np.arange(cols - 1), indexing="ij")
     # Woods in the folds, meadows higher up, fields of flowers here and there, and warm stone where it is steep.
     tint = lambda c, share, over: over * (1 - share[..., None]) + paint(c) * share[..., None]
-    c = np.ones((rows, cols, 1)) * paint("#a8e04a")
-    c = tint("#3fae5a", np.clip((0.52 - pick(g)) * 7, 0, 1), c)
-    c = tint("#ffd84a", np.clip((pick(f) - 0.56) * 9, 0, 1), c)
-    c = tint("#ff8ad0", np.clip((pick(t.clouds(700, 4, 903)) - 0.60) * 14, 0, 1), c)
-    c = tint("#ff9a5c", np.clip((0.80 - n[..., 2]) * 8, 0, 1), c)
+    c = np.ones((rows, cols, 1)) * paint("#dfe4b4")
+    c = tint("#a4bd8c", np.clip((0.52 - pick(g)) * 7, 0, 1), c)
+    c = tint("#efdca4", np.clip((pick(f) - 0.56) * 9, 0, 1), c)
+    c = tint("#e6c4cc", np.clip((pick(t.clouds(700, 4, 903)) - 0.62) * 12, 0, 1), c)
+    c = tint("#e8c8a6", np.clip((0.80 - n[..., 2]) * 8, 0, 1), c)
     b.add("Scrub", c.reshape(-1, 4), p.reshape(-1, 3), n.reshape(-1, 3), (p[..., :2] / 100).reshape(-1, 2), np.stack((i * cols + k, i * cols + k + 1, (i + 1) * cols + k + 1, (i + 1) * cols + k), -1).reshape(-1, 4))
     return b

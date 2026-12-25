@@ -21,7 +21,7 @@ from town_surfaces import CUT_OUT, PICTURES, PLAIN
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Saved", "Blender", "Town"))
 began = time.time()
-C, S, L, R, F = ("ceramics", "ÇİNİ", "#0a4fd0"), ("spices", "BAHARAT", "#e2480c"), ("lamps", "LAMBA", "#8a1fc0"), ("rugs", "HALI KİLİM", "#d8123c"), ("bread", "FIRIN", "#0a8f5a")
+C, S, L, R, F = ("ceramics", "ÇİNİ", "#5680cf"), ("spices", "BAHARAT", "#d56d45"), ("lamps", "LAMBA", "#9d57c0"), ("rugs", "HALI KİLİM", "#d24663"), ("bread", "FIRIN", "#3c8f6e")
 
 PIECES = {
     "HouseBay": lambda: houses.house("SM_HouseBay", 1000, 2, bay=True, shops=(C, L)),

@@ -285,7 +285,7 @@ def flat_roof(b, depth, width, z):
         b.tube("Wood", BARE, [(-60, s * width * 0.32, h), (-60, s * width * 0.32, h + 200)], 3.4, 8)
     b.rope("Cloth", "#e8e2d2", (-60, -width * 0.32, h + 192), (-60, width * 0.32, h + 192), 12, 0.5)
     y = -width * 0.27
-    for color, wide, high in (("#ff5f8f", 118, 92), ("#ff4a1f", 46, 62), ("#28d0e6", 46, 62), ("#ffcf1f", 74, 48), ("#3f7cff", 52, 80), ("#8ae02a", 96, 98)):
+    for color, wide, high in (("#e0658a", 118, 92), ("#e06a4e", 46, 62), ("#62c9d7", 46, 62), ("#e0c14e", 74, 48), ("#6c91e0", 52, 80), ("#9fd562", 96, 98)):
         if y + wide > width * 0.3:
             break
         laundry(b, (-60, y + wide / 2, h + 184 - 6 * (1 - (y / (width * 0.32)) ** 2)), wide, high, color)
@@ -308,7 +308,7 @@ def awning(b, y, z, wide, out=135, x=0.0, rods=True, color=DYED):
     made = Build(f"awning{y}")
     stripes = max(4, int(round(wide / 32)))
     for i in range(stripes):
-        stripe = paint("#fff4dc") if i % 2 else color
+        stripe = paint("#e0d7c2") if i % 2 else color
         ys = np.linspace(-wide / 2 + i * wide / stripes, -wide / 2 + (i + 1) * wide / stripes, 5)
         t = np.linspace(0, 1, 7)[:, None]
         px = 3 + out * t
@@ -339,7 +339,7 @@ def shop(b, kind, y, wide, high, color, sign):
     w = wide / 2 + 18
     made.add("Setts", (1.1, 1.0, 0.9, 1), [(-deep, -w, floor), (0, -w, floor), (0, w, floor), (-deep, w, floor)], [(0, 0, 1)] * 4, np.array(((-deep, -w), (0, -w), (0, w), (-deep, w))) / 100, [(0, 1, 2, 3)])
     top = high + 26
-    inside = "#ffcf7a"
+    inside = "#d9c8a4"
     made.wall("Plaster", inside, (-deep, -w, floor), (0, 1, 0), 2 * w, top)
     for s in (-1, 1):
         made.add("Plaster", inside, [(-deep, s * w, floor), (0, s * w, floor), (0, s * w, floor + top), (-deep, s * w, floor + top)], [(0, -s, 0)] * 4, np.array(((0, 0), (deep, 0), (deep, top), (0, top))) / 100, [(0, 1, 2, 3)])
@@ -354,7 +354,7 @@ def shop(b, kind, y, wide, high, color, sign):
         for z in (72, 116, 160):
             shelf(floor + z)
     if kind == "ceramics":
-        blues = ("#0f56d8", "#12b4e6", "#fbf6e6", "#08b8a4", "#ff4326", "#2a3cc8")
+        blues = ("#5883d2", "#5bbad7", "#dfdacc", "#4cb8ac", "#e06451", "#5e6ac8")
         for z in (72, 116, 160):
             for q in np.arange(-w + 18, w - 12, 25):
                 if dice.random() < 0.6:
@@ -363,9 +363,9 @@ def shop(b, kind, y, wide, high, color, sign):
                     r = dice.uniform(10, 14)
                     made.lathe("Tiles", WHITE, [(0, 1), (r * 0.6, 1), (r, 3.4), (r, 4), (r * 0.6, 1.8), (0, 1.8)], (-deep + 9, q, floor + z + 3 + r), pitch=-76, detail=18)
         for i, q in enumerate(np.linspace(-w + 30, w - 30, 3)):
-            jar(made, ("#1258e0", "#ffd23a", "#06b8a6")[i], (-40, q, floor), 19, 50 + 6 * i)
+            jar(made, ("#5b84d5", "#e0c158", "#4bb8ad")[i], (-40, q, floor), 19, 50 + 6 * i)
     elif kind == "spices":
-        colors = ("#ff3b12", "#ffb400", "#b0601c", "#e01a3c", "#ffe02a", "#7fae1c", "#ff8a1f", "#c81f6a")
+        colors = ("#e0644a", "#e0b243", "#b07340", "#d54a62", "#e0cc52", "#8fae4f", "#e0944e", "#c84881")
         for i in range(8):
             x, q = -30 - 44 * (i // 4), -w + 30 + (i % 4) * (2 * w - 60) / 3
             made.lathe("Cloth", "#cdb68c", [(0, 0), (17, 0), (20, 12), (19, 30), (21, 35), (19, 37), (16, 33)], (x, q, floor + 18 * (i // 4)), detail=14)
@@ -377,7 +377,7 @@ def shop(b, kind, y, wide, high, color, sign):
                 made.lathe("Enamel", colors[dice.integers(8)], [(0, 0), (6, 0), (6.4, 2), (6.4, 15), (5, 18), (0, 18)], (-deep + 12, q, floor + z + 3), detail=12)
                 made.lathe("Wood", BARE, [(5.2, 18), (5.2, 21), (0, 21.4)], (-deep + 12, q, floor + z + 3), detail=12)
     elif kind == "lamps":
-        glass = ("#ff3a24", "#ffb01c", "#0fb4f0", "#1fe08a", "#b43cff", "#ff3d9a")
+        glass = ("#e05e50", "#e0ad4d", "#5cb9db", "#5fd5a0", "#b36be0", "#e0599a")
         for i in range(13):
             x, q, z, r = dice.uniform(-105, -12), -w + 18 + i * (2 * w - 36) / 12, dice.uniform(high - 95, high - 28), dice.uniform(9, 15)
             made.tube("Iron", GOLD, [(x, q, z + r), (x, q, floor + top)], 0.35, 5)
@@ -391,7 +391,7 @@ def shop(b, kind, y, wide, high, color, sign):
             q = -w + 22 + i * 20
             made.lathe("Rugs", WHITE, [(0, 0), (9, 0), (9, 150), (0, 150)], (-deep + 20, q, floor), pitch=5, detail=14, solid=True)
         for i in range(9):
-            made.box("Cloth", ("#e01e2c", "#1450c8", "#ffa61c", "#18a05a", "#f0328c")[i % 5], (74 - i % 3 * 4, 100, 5), (-58, w - 66, floor + i * 5), yaw=dice.uniform(-3, 3), edge=1.8, solid=True)
+            made.box("Cloth", ("#d54b55", "#567cc8", "#e0a74d", "#48a073", "#db5494")[i % 5], (74 - i % 3 * 4, 100, 5), (-58, w - 66, floor + i * 5), yaw=dice.uniform(-3, 3), edge=1.8, solid=True)
         rug(made, (-deep + 4, 0.18 * w, floor + 60), 2)
     else:                                                         # bread and sweets behind a counter
         made.box("Paint", DYED, (46, 2 * w - 50, 84), (-54, 14, floor), edge=1.0, grain="z", solid=True).box("Trim", TRIM, (54, 2 * w - 42, 5), (-54, 14, floor + 84), edge=1.0, solid=True)

@@ -190,12 +190,12 @@ RAILS = []                                                            # balconie
 
 # Every house has a color for its walls, one for its shutters and the border, one for its door, and something painted on it: 0 only a border with
 # waves, 1 stripes, 2 a wall that turns from one color into the other, 3 diamonds under each floor. No two neighbors are alike.
-FRONT = [("Bay", 1000, "#ff3f92", "#00c2d8", "#ffd60a", 3), ("Small", 800, "#ffb000", "#d6197a", "#1a6bff", 0), None, ("Tall", 900, "#06bfe3", "#ff5a1f", "#ffe11a", 0), ("Flat", 1100, "#ffe11f", "#7a35f5", "#ff2f6a", 1)]
-FRONT2 = [("Small", 800, "#ff5423", "#00c9a7", "#ffe11a", 3), ("Bay", 1000, "#a24bff", "#ffcc00", "#ff3d94", 0), None, ("Tall", 900, "#ff6a5e", "#0a8fe8", "#fff04a", 2), ("Flat", 1100, "#1fd67a", "#ff2f8f", "#ffb300", 3),
-          ("Bay", 1000, "#1f86ff", "#ff7a00", "#ff3f9a", 1)]
-BACK = [("Tall", 900, "#ffc400", "#ff3b6b", "#00a5e0", 3), ("Flat", 1100, "#00c4b4", "#ff6a00", "#ffe94a", 0), ("Bay", 1000, "#ff4d3d", "#ffd21a", "#0f7dff", 1), ("Small", 800, "#6fd61a", "#a02cf0", "#ff4f1f", 0),
-        ("Tall", 900, "#ff56a8", "#ffa51a", "#00b8d0", 2), ("Bay", 1000, "#00a8ff", "#ff3d7f", "#ffe11a", 3), ("Flat", 1100, "#ff8a00", "#0cb8a0", "#d81f8f", 1), ("Small", 800, "#8a4cff", "#ffd000", "#ff5a2a", 3),
-        ("Tall", 900, "#12d0a0", "#ff4a8a", "#ffc21a", 0), ("Bay", 1000, "#ffd91a", "#1f7bff", "#ff3f3f", 0), ("Small", 800, "#ff3a80", "#1ad0c0", "#ffe02a", 2)]
+FRONT = [("Bay", 1000, "#e3917c", "#2f7f93", "#dcae4e", 3), ("Small", 800, "#e8b45c", "#8a4152", "#335f94", 0), None, ("Tall", 900, "#8cc2d0", "#c4623f", "#e4c063", 0), ("Flat", 1100, "#f0d488", "#66659f", "#b04d55", 1)]
+FRONT2 = [("Small", 800, "#d87550", "#3c8f84", "#e8cb72", 3), ("Bay", 1000, "#b9a2d0", "#d8a83e", "#a4525a", 0), None, ("Tall", 900, "#eba38c", "#3a7ca6", "#ecd38c", 0), ("Flat", 1100, "#93c4a0", "#a4525a", "#d99e40", 3),
+          ("Bay", 1000, "#7baad4", "#c9743e", "#a4525a", 0)]
+BACK = [("Tall", 900, "#ecc266", "#9c4a58", "#3c84ac", 3), ("Flat", 1100, "#7fbab2", "#c9743e", "#ecd38c", 0), ("Bay", 1000, "#dc7c66", "#e2bb5a", "#3a6fa4", 0), ("Small", 800, "#b4c47c", "#7a5a98", "#c4623f", 0),
+        ("Tall", 900, "#e2a0b4", "#d79a40", "#3c8f98", 3), ("Bay", 1000, "#84b6d8", "#a4525a", "#ecd38c", 3), ("Flat", 1100, "#e09a58", "#3c8f84", "#8a4152", 1), ("Small", 800, "#a996cc", "#dcb24c", "#c4623f", 3),
+        ("Tall", 900, "#8ecab0", "#a4525a", "#dcae4e", 0), ("Bay", 1000, "#eed27a", "#3f74ac", "#b85048", 0), ("Small", 800, "#dc8498", "#4a9a94", "#ecd38c", 0)]
 
 
 def house(kind, x, y, z, yaw=0, look=None):
@@ -223,15 +223,15 @@ def houses():
         house(kind, 5350, y + width / 2, TERRACE, look=look)
         WALLS.append((5350, y + 90, y + width - 90))
         y += width + 30
-    house("Flat", 2900, -5350, TERRACE, yaw=-90, look=("#ff7ac0", "#00a8c8", "#ffe11a", 0))
-    house("Bay", 2700, 5350, TERRACE, yaw=90, look=("#ffae00", "#e01f7a", "#1a80ff", 3))
-    house("Small", 3900, 5350, TERRACE, yaw=90, look=("#00c8e8", "#ff5a30", "#ffe94a", 0))
+    house("Flat", 2900, -5350, TERRACE, yaw=-90, look=("#e8a6b8", "#3a8ba0", "#e4c063", 0))
+    house("Bay", 2700, 5350, TERRACE, yaw=90, look=("#ecbc5c", "#94485a", "#3a74a8", 3))
+    house("Small", 3900, 5350, TERRACE, yaw=90, look=("#86c2d0", "#c96a48", "#ecd38c", 0))
     plants()
     for i in range(6):
         put("Cypress", 3900 + i * 190, -5750, TERRACE, yaw=i * 50, scale=(1, 1, 0.9 + i % 3 * 0.12))
 
 
-PETALS = ("#ff1f8f", "#ff6a00", "#c81fff", "#ff2f3f", "#ffb01f", "#ff5fc0")   # bougainvillea comes in many colors
+PETALS = ("#e04e97", "#e08543", "#c263e0", "#e0545f", "#e0ad4e", "#e065b0")   # bougainvillea comes in many colors
 
 
 def over_the_street():
@@ -247,12 +247,12 @@ def over_the_street():
         t = (x - 600) / 1285
         return -110 * t * (1 - t)
 
-    colors, dice = ("#ff2f55", "#ff8a00", "#ffd800", "#3ddc3a", "#00c8f0", "#3f6bff", "#b03cff", "#ff3fa8"), random.Random(23)
+    colors, dice = ("#e0546e", "#e09843", "#e0c843", "#69d367", "#57c5db", "#6c87e0", "#b16be0", "#e059a3"), random.Random(23)
     for low, high in ((-5350, -4650), (-3450, -1250), (250, 780), (1700, 4900)):
         y = low
         while y < high:
             top = QUAY + 490 + dice.uniform(-26, 26)
-            light_piece("Wires", 600, y, top, dye=dice.choice(colors), accent=dice.choice(colors))
+            light_piece("Wires", 600, y, top, dye="#e6dccb", accent=dice.choice(colors))
             for column in range(5):
                 n, x = dice.randrange(len(colors)), 700 + column * 172 + dice.uniform(-22, 22)
                 light_piece("Umbrella", x, y + (column % 2) * 82, top + hang(x) - 5, yaw=dice.uniform(0, 360), pitch=dice.uniform(-13, 13), roll=dice.uniform(-13, 13),
@@ -343,7 +343,7 @@ def greenery():
                 else:
                     grass.append((*place[:2], place[2] - 1, dice.uniform(0.7, 1.7), None))
     grow("Olives on the capes", "OliveTree", olives, dice)
-    for i, petals in enumerate(("#ff2f9a", "#ff5f4a", "#d24bff")):
+    for i, petals in enumerate(("#e0549c", "#e06d5d", "#c470e0")):
         grow(f"Oleander on the capes {i + 1}", "Shrub", shrubs[i::3], dice, 0.20, 0.20, petals=petals)
     grow("Grass on the capes", "Tuft", grass, dice, 0.18, 0.22, shadow=False)
 
@@ -418,8 +418,8 @@ def shop_lights():
 
 
 def bazaar():
-    for i, (y, dye) in enumerate(((-3300, "#ff2f45"), (-2750, "#00b0e8"), (-2050, "#22c84a"), (-1500, "#ffa800"), (-300, "#f0288a"), (250, "#7a45ff"),
-                                  (2200, "#ff5a14"), (2800, "#00c0a0"), (3700, "#ffc400"))):
+    for i, (y, dye) in enumerate(((-3300, "#e05463"), (-2750, "#56b8d8"), (-2050, "#5bc875"), (-1500, "#e0ab43"), (-300, "#db5094"), (250, "#8f6ee0"),
+                                  (2200, "#e0774a"), (2800, "#4cc0ad"), (3700, "#e0bc43"))):
         put("Stall", 1430, y, QUAY, dye=dye, folder="Bazaar")
         put("Crate", 1560, y + 175, QUAY, yaw=i * 23, folder="Bazaar")
         if i % 2:
@@ -428,7 +428,7 @@ def bazaar():
             put("Sacks", 1345, y - 178, QUAY, yaw=i * 40, folder="Bazaar")
     # A boat out of the water for the winter, half painted, where the quay opens to the bazaar.
     put("BoatStand", 640, -900, QUAY, yaw=64, folder="Boatyard")
-    put("Boat", 640, -900, QUAY + 23, yaw=64, dye="#00a8f0", accent="#ff4f8f", folder="Boatyard")
+    put("Boat", 640, -900, QUAY + 23, yaw=64, dye="#57b3db", accent="#e05f8e", folder="Boatyard")
     for kind, x, y, yaw in (("NetPile", 330, -1430, 35), ("FishCrate", 210, -1385, 10), ("FishCrate", 214, -1330, 96), ("Barrel", 250, -1500, 0), ("RopeCoil", 420, -640, 0), ("Planter", 640, 330, 90), ("Lamp", 560, 140, 0)):
         put(kind, x, y, QUAY, yaw=yaw, folder="Boatyard")
     put("FishCrate", 212, -1362, QUAY + 21, yaw=17, folder="Boatyard")
@@ -445,12 +445,12 @@ def waterfront():
         y = -5400 + i * 1200
         if abs(y + 1100) > 300:
             put("Bollard", -1410, y, QUAY, folder="Waterfront")
-    for y, dye, accent in ((-5000, "#00b8e0", "#ffd400"), (-3100, "#ff3f8a", "#ffe94a"), (1300, "#ff7a00", "#00c8b0"), (3300, "#7a40ff", "#ff8ac8"), (4700, "#14c45a", "#ffe02a")):
+    for y, dye, accent in ((-5000, "#3f8c9c", "#ece2cc"), (-3100, "#c8705c", "#ece2cc"), (1300, "#4f8f78", "#e6c77c"), (3300, "#8878ac", "#ece2cc"), (4700, "#d0984a", "#ece2cc")):
         put("Bench", -1180, y, QUAY, yaw=180, folder="Waterfront", dye=dye, accent=accent)
     for y in (-4400, -1900, 200, 2300, 4100):
         put("Lamp", -1250, y, QUAY, folder="Waterfront")
     # Moored two metres off, as far as a cat likes to leap.
-    for (x, y, yaw), (dye, accent) in zip(BOATS, (("#0a7cff", "#ffd400"), ("#ff3355", "#00c8d8"), ("#00c48a", "#ff7a00"), ("#ffb800", "#e0218a"), ("#8a3cff", "#ffe02a"))):
+    for (x, y, yaw), (dye, accent) in zip(BOATS, (("#5c9ae0", "#e0c643"), ("#e0556c", "#53c8d2"), ("#4ec4a1", "#e08e43"), ("#e0b543", "#d54c97"), ("#9a6be0", "#e0cc52"))):
         put("Boat", x, y, SEA - 38, yaw=yaw, dye=dye, accent=accent, folder="Waterfront")
     for x, y, yaw in ((-1330, -4520, 20), (-1310, -2820, 200), (-1320, 3050, 75), (-4820, -760, 120)):
         put("NetPile", x, y, QUAY, yaw=yaw, folder="Waterfront")
@@ -475,7 +475,7 @@ def square():
     trunk = put("Block", 3350, -150, TERRACE + 400, scale=(0.75, 0.75, 4), folder="Edges")  # Only the seat around the tree is solid by itself.
     trunk.set_actor_hidden_in_game(True)
     put("Fountain", 3100, 1700, TERRACE, folder="Square")
-    for x, y, yaw, dye, accent in ((2900, 500, 90, "#ff3f55", "#ffd400"), (3800, 500, 90, "#00a8f0", "#fff04a"), (3350, -900, -90, "#b03cff", "#00d0c0")):
+    for x, y, yaw, dye, accent in ((2900, 500, 90, "#c0605a", "#ece2cc"), (3800, 500, 90, "#4a88ac", "#ece2cc"), (3350, -900, -90, "#5c9488", "#e6c77c")):
         put("Bench", x, y, TERRACE, yaw=yaw, folder="Square", dye=dye, accent=accent)
     for x, y in ((2150, -300), (2150, 2300), (4500, -1200), (4500, 1800), (2150, -2900)):
         put("Lamp", x, y, TERRACE, folder="Square")
@@ -491,7 +491,7 @@ def square():
             a = math.radians(yaw)
             put("Lamp", x - side * 400 * math.sin(a), y + side * 400 * math.cos(a), TERRACE, folder="Tea garden")
     # The sun is low: shade falls 3.5 m further on. So the parasols stand that far from the tables, and leave the view of them free.
-    for x, y, dye in ((2173, -1832, "#ff2f55"), (3373, -2182, "#00b4f0"), (2873, -3082, "#ffb400"), (2950, 1010, "#ff3fa0"), (2330, 2990, "#7a40ff")):
+    for x, y, dye in ((2173, -1832, "#c8604f"), (3373, -2182, "#4a94ac"), (2873, -3082, "#dba94e"), (2950, 1010, "#d08a80"), (2330, 2990, "#8878ac")):
         put("Parasol", x, y, TERRACE, yaw=x % 40, dye=dye, folder="Tea garden")
     put("IceCreamCart", 2450, 2900, TERRACE, folder="Square")
     for i in range(5):
@@ -631,11 +631,11 @@ GRADE = dict(
     auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.0,
     auto_exposure_min_brightness=0.1, auto_exposure_max_brightness=0.8, auto_exposure_speed_up=2.5, auto_exposure_speed_down=1.2,       # both limits in EV100
     local_exposure_shadow_contrast_scale=0.66, local_exposure_highlight_contrast_scale=0.85,
-    color_saturation=unreal.Vector4(1, 1, 1, 1.24), color_contrast=unreal.Vector4(1, 1, 1, 1.09),
+    color_saturation=unreal.Vector4(1, 1, 1, 1.14), color_contrast=unreal.Vector4(1, 1, 1, 1.07),
     color_gain_highlights=unreal.Vector4(1.04, 1.01, 0.96, 1.0),      # gold in the sun
     color_gain_shadows=unreal.Vector4(0.94, 1.03, 1.08, 1.0),         # turquoise in the shade
     bloom_intensity=0.42, bloom_threshold=1.9,
-    color_grading_lut=unreal.load_asset("/Game/Materials/T_Vivid"), color_grading_intensity=1.0,   # made by Tools/blender/make_vivid.py
+    color_grading_lut=unreal.load_asset("/Game/Materials/T_Vivid"), color_grading_intensity=0.4,   # made by Tools/blender/make_vivid.py
     lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_reflection_quality=1.0, lumen_max_roughness_to_trace_reflections=0.42,
     indirect_lighting_intensity=1.9, vignette_intensity=0.2, motion_blur_amount=0.0)
 

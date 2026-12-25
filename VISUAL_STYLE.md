@@ -1,8 +1,9 @@
 # Visual style
 
 A harbor on the Mediterranean on the brightest afternoon of the year, painted by people who could not agree on a color and used them
-all. It should be a rush to look at: almost neon, with the sun blazing in the sea and waves that burst over the quay. When a choice is
-between tasteful and vivid, it is vivid. And nothing repeats: no two stones, waves, walls or petals are alike, and all of it is worn.
+all. It should be a joy to look at, with the sun blazing in the sea and waves that burst over the quay. Colorful, but always something that
+paint, cloth, stone or a plant could really have: neither neon nor dull. And nothing repeats: no two stones, waves, walls or petals are
+alike, and all of it is worn.
 
 This page lists the values behind that, and where each one is set. Everything is made by scripts in this repository from
 formulas, with Unreal Engine 5.9 and Blender: no picture, model or effect comes from anywhere else. Change a value in its
@@ -97,36 +98,33 @@ A splash grows with the fall: 0.55 of its size when slipping in, 1.0 at 450 cm/s
 ### Color
 
 **Three colors for every house:** walls, shutters with flower boxes and border, and door. They are chosen in `build_harbor.py` (`FRONT`,
-`FRONT2`, `BACK`), and no two neighbors have the same walls. Something is painted on each: a border with waves, stripes 42 cm wide, one color that turns
-into the other, or diamonds under each floor. A row of glazed tiles runs under the band of stone.
+`FRONT2`, `BACK`), and no two neighbors have the same walls. Something is painted on each: a border with
+waves, stripes 42 cm wide, or diamonds under each floor. A row of glazed tiles runs under the band of stone.
 
-**Paint that glows a little.** Strong colors send out light of their own, pale ones none:
+**Colors that exist.** Walls are lime paint in ochre, terracotta, coral, powder blue, sage, rose and lilac. Real paint always gives back some
+light of every color, so nothing is purer than about 70 % saturation (60 % for blue, green and violet) or brighter than 90 %. Nothing glows by
+itself except lamps.
 
-| Surface | Share of its color |
-|---|---|
-| Awnings, umbrellas, parasols | 0.30 |
-| Plaster | 0.24 |
-| Painted wood | 0.22 |
-| Paving | 0.10 |
-
-**The street is a mosaic, laid stone by stone.** The material knows the middle of every stone, so a stone has one color:
+**The street is a mosaic, laid stone by stone.** The material knows the middle of every stone, so a stone has one color. They are
+colors of real stone and tile: terracotta, ochre, sea green, slate, rose, olive and plum, mixed at 0.72 with bare limestone:
 
 | Where | What |
 |---|---|
-| Quay | Waves of turquoise, cream, coral, orange and blue, 640 cm wide |
-| Lane | Scales that run through the rainbow every 27 m |
+| Quay | Waves of sea green, cream, terracotta, ochre and slate, 640 cm wide |
+| Lane | Scales that run through all seven colors every 27 m |
 | Fountain | A blue eye against bad luck, 19 m wide |
 | Plane tree | A sun with 14 rays, 18 m wide |
-| Tea garden | A chessboard of turquoise, pink and cream |
+| Tea garden | A chessboard of sea green, rose and cream |
 | Rest of the terrace | Scales in seven colors |
 
-The stairs go through the rainbow in 24 steps. The rim of the quay is coral and white. The cliffs lie in layers of coral, apricot, cream and pink.
+The stairs go through a faded rainbow in 24 steps. The rim of the quay was painted red and white, and more than a quarter of its stones have lost it.
+The cliffs lie in layers of cream, sand and pale rose.
 
 ### Nothing is the same twice
 
 | What | How it differs |
 |---|---|
-| Every paving stone | brightness ± 28 %, hue ± 10 %, tilt up to 4°, its own shine, cracks and chips; 15 % were never painted and 7 % replaced with another color |
+| Every paving stone | brightness ± 28 %, hue ± 10 %, tilt up to 4°, its own shine, cracks and chips; 28 % are plain limestone and 7 % replaced with another color |
 | Every wall | faded and stained by the place, lines that waver, 12 % of its patches mended in a fresher tone, streaks under the eaves, field stones where the plaster has gone |
 | Every board | painted by hand: ± 9 % in brightness, dirt where the paint ends |
 | Umbrellas | two of eight colors, any turn, tilted up to 13°, on wires that sag |
@@ -253,8 +251,8 @@ One post-process volume without bounds.
 
 | Value | Number |
 |---|---|
-| Saturation | 1.24, and the table of colors below |
-| Contrast | 1.09 |
+| Saturation | 1.14, and the table of colors below |
+| Contrast | 1.07 |
 | Highlights | × (1.04, 1.01, 0.96), gold |
 | Shadows | × (0.94, 1.03, 1.08), turquoise |
 | Bloom | 0.42, from brightness 1.9 |
@@ -264,7 +262,7 @@ One post-process volume without bounds.
 | Motion blur | none |
 
 **A table of colors** (`T_Vivid`, 16 × 16 × 16) comes last. Unreal turns bright colors pale, as film does; the table gives them their color
-back, up to 0.75 × what is missing. The more color there is already, the more it adds. White walls and clouds stay white, and skin gets 0.45 of
+back, up to 0.75 × what is missing. It is mixed in at 0.4. The more color there is already, the more it adds. White walls and clouds stay white, and skin gets 0.45 of
 it. It costs nothing while playing.
 
 ## How fast it is
@@ -275,7 +273,7 @@ On an RTX 2060 (6 GB) at 2560 x 1440, in five places, in pictures a second:
 |---|---|---|
 | 0, low | 77–83 | 65–70 |
 | 1, medium | 65–70 | 65–66 |
-| 2, high (what this card gets) | 63–64 | 59–64 |
+| 2, high (what this card gets) | 63–64 | 62–67 |
 | 3, highest | 49–53 | 43–48 |
 
 Qualities 1 to 3 draw the world smaller when the card cannot keep up, down to 42 %. What paid for the new things at quality 2:

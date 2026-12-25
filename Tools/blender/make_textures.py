@@ -95,7 +95,7 @@ def rubble():
     mortar = 0.55 + (t.clouds(3.0, 4, 54) - 0.5) * 0.7
     height = mix(mortar, np.maximum(face, mortar), stone)
     c = tint(color("#a4937a"), each(who, 5, 0.66, 1.18) * (0.78 + 0.44 * t.clouds(7, 5, 55)), each(who, 6, -0.28, 0.30))
-    for seed, other in enumerate(("#d98a63", "#cf9a3e", "#7fa3a6", "#c98391", "#d8c9a8")):       # stones of many colors, from all over the coast
+    for seed, other in enumerate(("#bd8c72", "#c4a673", "#8d9f9f", "#bd9790", "#d0c4ab")):       # stones of many colors, from all over the coast
         c = mix(c, tint(color(other), (0.80 + 0.40 * t.clouds(6, 4, 251 + seed)) * each(who, 261 + seed, 0.8, 1.15)), 0.80 * step(0.80, 0.82, each(who, 271 + seed)))
     c = mix(c, tint(color("#8a8c80"), 0.7 + 0.5 * t.clouds(5, 4, 56)), 0.75 * step(0.66, 0.72, each(who, 7)))
     lichen = step(0.70, 0.76, t.clouds(8, 5, 57)) * step(0.45, 0.6, t.clouds(1.4, 3, 58))

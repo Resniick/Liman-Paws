@@ -135,14 +135,14 @@ def headland():
     flat = p.reshape(-1, 3)
     side = np.abs(np.cross(flat[faces[:, 1]] - flat[faces[:, 0]], flat[faces[:, 3]] - flat[faces[:, 0]])).argmax(1)
     # The sea laid it down in layers, and rust and shells gave each its color.
-    layers = np.stack([paint(c) for c in ("#ff9a6a", "#ffd9a0", "#ff7f6e", "#fff0d2", "#ffb45a", "#f79ac0", "#ffe6b8", "#e88ad0", "#ffc27a", "#ff8a5c")])
+    layers = np.stack([paint(c) for c in ("#e8cba4", "#f2e4ca", "#e0b48c", "#f5ecda", "#ead0a6", "#e2bda6", "#f0dfc2", "#dcb6a4", "#ecd2aa", "#dfae88")])
     at = (p[..., 2] + 130 * (f.at(big, gx * 1.7, gy * 1.7) - 0.5) + 60 * (f.at(crag, gx, gy) - 0.4) + 500) / 78
     low, part = np.floor(at).astype(int), step(0.62, 1.0, at - np.floor(at))[..., None]
     tint = layers[low % 10] * (1 - part) + layers[(low + 1) % 10] * part
     tint[..., :3] *= (0.82 + 0.36 * f.at(fine, gx, gy))[..., None]
     for axis, across in enumerate(((1, 2), (0, 2), (0, 1))):
         b.add("Rock", tint.reshape(-1, 4), flat, n.reshape(-1, 3), flat[:, across] / 270, faces[~level & (side == axis)])
-    b.add("Scrub", "#ccff9a", p.reshape(-1, 3), n.reshape(-1, 3), (p[..., :2] / 100).reshape(-1, 2), faces[level])
+    b.add("Scrub", "#f0f6d4", p.reshape(-1, 3), n.reshape(-1, 3), (p[..., :2] / 100).reshape(-1, 2), faces[level])
     dice = b.dice
     for _ in range(46):                                               # fallen blocks at its foot
         i = dice.integers(4, len(x) - 60); j = dice.integers(2, len(y) - 20)

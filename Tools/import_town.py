@@ -65,16 +65,6 @@ def tint(m):
         return 2 * Paint * Paint * (own.a > 0.5 ? own.rgb : 1);""", F3, {"Paint": (paint, ""), "Keep": (paint, "A"), "Dye": chosen(m, "Dye", 0, -300), "Accent": chosen(m, "Accent", 4, -150), "Third": chosen(m, "Third", 8, -50)})
 
 
-# Fresh paint and glazes give back a little more light than falls on them, as bright signs do. That keeps colors alive in the shade.
-NEON = """
-    float top_ = max(Skin.r, max(Skin.g, Skin.b)), low_ = min(Skin.r, min(Skin.g, Skin.b));
-    return Skin * Neon * saturate((top_ - low_) / max(top_, 0.02) * 1.5 - 0.35);"""
-
-
-def neon(m, skin, strength, x=-300, y=800):
-    output(shader(m, x, y, NEON, F3, {"Skin": skin, "Neon": value(m, "Neon", strength, x - 300, y)}), "", OUT.MP_EMISSIVE_COLOR)
-
-
 def meters(m, wide, high, shift=None):
     """Texture coordinates for a picture of this size in cm. The pieces have theirs in meters."""
     at = node(m, unreal.MaterialExpressionTextureCoordinate, -1700, 100)
@@ -134,7 +124,6 @@ def surface(pictures, thin=False):
         return saturate(lerp(c, float3(0.035, 0.050, 0.014) * (0.5 + Noise * 2), green * 0.75));""", F3,
                   {"Look": (look, "RGB"), "Tint": color, "Gray": value(m, "Gray", 0.0, -1050, 900), "Gain": value(m, "Gain", 1.0, -1050, 1000), **dry})
     output(skin, "", OUT.MP_BASE_COLOR)
-    neon(m, skin, 0.30 if thin else 0.0)
     if thin:
         output(shader(m, -300, 100, "return saturate(Skin * float3(1.0, 0.86, 0.66) * 0.75);", F3, {"Skin": skin}), "", OUT.MP_SUBSURFACE_COLOR)
     # The mask of the roof tiles is where lichen has eaten the glaze.
@@ -167,7 +156,6 @@ def paint(pictures):
         return saturate(lerp(coat, Look * 1.15, Worn));""", F3,
                   {"Look": (look, "RGB"), "Tint": color, "Worn": worn, "Where": where, "Wear": (shape, "B"), "Left": value(m, "Left", 0.665, -1050, 600)})
     output(coat, "", OUT.MP_BASE_COLOR)
-    neon(m, coat, 0.22)
     output(shader(m, -400, 250, "return lerp(0.30 + 0.20 * saturate((Rough - 0.80) / 0.12), Rough, Worn);", F1, {"Rough": (look, "A"), "Worn": worn}), "", OUT.MP_ROUGHNESS)
     output(shader(m, -400, 450, BUMPS.replace("Strength;", "lerp(0.65, 1.2, Worn);", 1), F3, {"Shape": (shape, "RGB"), "Worn": worn}), "", OUT.MP_NORMAL)
     output(shape, "A", OUT.MP_AMBIENT_OCCLUSION)
@@ -228,7 +216,6 @@ def plaster(pictures):
         return saturate(lerp(min(coat, 0.93), wall, Gone));""", F3, {"Look": (look, "RGB"), "Under": (under, "RGB"), "Tint": color, "Where": where, "Stand": stand, "Raw": raw, "Accent": chosen(m, "Accent", 4, 1600), "Style": style,
                                                                     "Streaks": (streaks, "RGB"), **places})
     output(skin, "", OUT.MP_BASE_COLOR)
-    neon(m, skin, 0.24)
     output(shader(m, -400, 250, BUMPS.replace("(Shape.xy * 2 - 1) * Strength", "(lerp(Shape.xy, Below.xy, Gone) * 2 - 1) * lerp(1.35, 1, Gone)"), F3,
                   {"Shape": (shape, "RGB"), "Below": (under_shape, "RGB"), "Gone": gone}), "", OUT.MP_NORMAL)
     output(shader(m, -400, 450, "return lerp(lerp(0.75, 0.88, saturate((Coat - 0.87) / 0.06)), Wall, Gone);", F1, {"Coat": (look, "A"), "Wall": (under, "A"), "Gone": gone}), "", OUT.MP_ROUGHNESS)
@@ -244,19 +231,23 @@ MOSAIC = """
     struct Street
     {
         float dice(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
-        float3 hue(float h) { return pow(saturate(abs(frac(h + float3(0, 0.6667, 0.3333)) * 6 - 3) - 1), 1.6) * 0.90 + float3(0.05, 0.05, 0.05); }
-        float3 pick(float n)
+        float3 pick(float n)                                                                     // terracotta, ochre, sea green, slate, rose, olive, plum
         {
             n = floor(frac(n) * 7);
-            return n < 1 ? float3(0.01, 0.52, 0.62) : n < 2 ? float3(0.95, 0.14, 0.07) : n < 3 ? float3(1.0, 0.52, 0.02) : n < 4 ? float3(0.95, 0.08, 0.32) : n < 5 ? float3(0.32, 0.10, 0.80) : n < 6 ? float3(0.30, 0.68, 0.06) : float3(0.02, 0.22, 0.85);
+            return n < 1 ? float3(0.47, 0.18, 0.09) : n < 2 ? float3(0.60, 0.36, 0.12) : n < 3 ? float3(0.16, 0.34, 0.31) : n < 4 ? float3(0.14, 0.26, 0.38) : n < 5 ? float3(0.54, 0.26, 0.22) : n < 6 ? float3(0.31, 0.33, 0.14) : float3(0.28, 0.18, 0.28);
+        }
+        float3 along(float n)                                                                    // the same stones, one after the other
+        {
+            float at = frac(n) * 7, one = floor(at);
+            return lerp(pick((one + 0.5) / 7), pick((one + 1.5) / 7), smoothstep(0.3, 0.7, at - one));
         }
         float3 laid(float2 At, float Kind)
         {
-            float3 cream = float3(0.95, 0.80, 0.56);
+            float3 cream = float3(0.72, 0.60, 0.43);
             if (Kind < 0.5)
             {
                 float t = frac((At.x + 88 * sin(At.y * 0.0105) + 34 * sin(At.y * 0.0271 + 2)) / 640) * 5;
-                return t < 1.1 ? float3(0.01, 0.52, 0.62) : t < 1.9 ? cream : t < 2.9 ? float3(0.95, 0.17, 0.10) : t < 3.7 ? float3(1.0, 0.55, 0.05) : t < 4.2 ? cream : float3(0.02, 0.24, 0.80);
+                return t < 1.1 ? float3(0.16, 0.36, 0.36) : t < 1.9 ? cream : t < 2.9 ? float3(0.50, 0.21, 0.12) : t < 3.7 ? float3(0.62, 0.39, 0.15) : t < 4.2 ? cream : float3(0.15, 0.26, 0.40);
             }
             float2 q = At / 176; float2 id = 0; float in_ = 1;                                       // scales, each row half over the next
             for (int k = -1; k <= 1; ++k)
@@ -266,21 +257,21 @@ MOSAIC = """
             }
             if (Kind < 1.5)
             {
-                float3 c = hue(At.y / 2700 + 0.06 * sin(At.x / 170 + At.y / 300) + 0.09 * (dice(id) - 0.5));
-                return in_ > 0.84 ? cream : lerp(c, 1, 0.10) * (in_ < 0.40 ? 1.15 : 0.85);
+                float3 c = along(At.y / 2700 + 0.06 * sin(At.x / 170 + At.y / 300) + 0.09 * (dice(id) - 0.5));
+                return in_ > 0.84 ? cream : c * (in_ < 0.40 ? 1.15 : 0.90);
             }
             float2 eye = At - float2(3100, 1700), tree = At - float2(3350, -150);
             float e = length(eye), s = length(tree);
-            if (e < 960) return e < 300 ? float3(0.01, 0.02, 0.09) : e < 470 ? float3(0.03, 0.42, 0.88) : e < 660 ? float3(0.95, 0.92, 0.84) : e < 900 ? float3(0.01, 0.07, 0.62) : float3(1.0, 0.62, 0.05);
+            if (e < 960) return e < 300 ? float3(0.05, 0.06, 0.10) : e < 470 ? float3(0.16, 0.38, 0.52) : e < 660 ? float3(0.78, 0.72, 0.60) : e < 900 ? float3(0.06, 0.13, 0.33) : float3(0.62, 0.39, 0.15);
             if (s < 900)
             {
                 float ray = frac(atan2(tree.y, tree.x) / 6.28318 * 14 + s * 0.0006);
-                return s > 850 ? float3(0.95, 0.14, 0.07) : ray < 0.5 ? float3(1.0, 0.58, 0.02) : float3(1.0, 0.24, 0.05);
+                return s > 850 ? float3(0.45, 0.17, 0.09) : ray < 0.5 ? float3(0.64, 0.41, 0.15) : float3(0.52, 0.24, 0.11);
             }
             if (At.x > 2050 && At.x < 4150 && At.y > -3400 && At.y < -1250)
             {
                 float2 d = float2(At.x + At.y, At.x - At.y) / 212;
-                return frac((floor(d.x) + floor(d.y)) * 0.5) > 0.25 ? float3(0.01, 0.50, 0.58) : dice(floor(d)) < 0.5 ? cream : float3(0.95, 0.13, 0.36);
+                return frac((floor(d.x) + floor(d.y)) * 0.5) > 0.25 ? float3(0.16, 0.35, 0.34) : dice(floor(d)) < 0.5 ? cream : float3(0.52, 0.23, 0.18);
             }
             return in_ > 0.84 ? cream : pick(dice(id)) * (in_ < 0.40 ? 1.15 : 0.9);
         }
@@ -319,10 +310,10 @@ def ground(pictures):
         float field = 0.5 + 0.28 * sin(q.x * 1.3 + 1.9 * sin(q.y * 0.7 + 1)) * sin(q.y * 1.1 + 1.6 * sin(q.x * 0.8)) + 0.7 * (Big - 0.4) + 0.22 * (0.75 - Open);
         float rim = saturate((-1235 - Where.x) / 200);
         return smoothstep(0.70, 0.78, field + 0.24 * rim + Washed) * Flat;""", F1, {"Where": where, "Big": (big, "B"), "Open": (shape, "A"), "Flat": flat, "Washed": value(m, "Washed", 0.0, -1050, 1250)})
-    # How much of the stone's color is left: one in six was never painted, or has been replaced, and all are worn in the middle of the street.
+    # How much of the stone's color is left: one in four is plain limestone, and all are worn in the middle of the street.
     kept = shader(m, -750, 1750, """
         float own = frac(Stone.z * 13.71), near = saturate(1.6 - Far / 5000);
-        float left = 1 - near * step(own, 0.15);
+        float left = 1 - near * step(own, 0.28);
         left *= 1 - 0.75 * smoothstep(0.35, 0.95, Wear.b * (0.65 + 0.7 * frac(Stone.z * 5.3))) * lerp(0.6, 1, near);
         left *= 1 - 0.8 * saturate(Wear.r + 0.6 * Wear.g);
         return saturate(left * lerp(1, 0.62, smoothstep(0.50, 0.75, Big))) * smoothstep(0.45, 0.75, Open);""", F1, {"Stone": stone, "Far": distance, "Wear": (wear, "RGB"), "Big": (big, "B"), "Open": (shape, "A")})
@@ -336,13 +327,12 @@ def ground(pictures):
         float3 color = street.laid(Stone.xy, Kind);
         if (frac(own * 29.3) < 0.07 * near) color = street.pick(own * 91.7);                        // mended with whatever stone there was
         color *= (1 + near * (0.55 * (frac(own * 3.3) - 0.5) + 0.20 * float3(frac(own * 5.1) - 0.5, frac(own * 8.9) - 0.5, frac(own * 11.7) - 0.5))) * (0.55 + 0.95 * saturate(grain * 2.0));
-        float3 paving = lerp(bare, color * Vivid, Kept * 0.92);
+        float3 paving = lerp(bare, color * Vivid, Kept * 0.72);
         paving *= lerp(1, 0.55, Wet);
         return saturate(lerp(Wall * 1.3, min(paving, 0.90), Flat));""", F3,
                   {"Look": (look, "RGB"), "Wall": (wall, "RGB"), "Tint": color, "Big": (big, "B"), "Open": (shape, "A"), "Flat": flat, "Wet": wet, "Stone": stone, "Far": distance, "Kept": kept, "Wear": (wear, "RGB"),
-                   "Kind": value(m, "Kind", 0.0, -1050, 2200), "Vivid": value(m, "Vivid", 0.80, -1050, 2300)})
+                   "Kind": value(m, "Kind", 0.0, -1050, 2200), "Vivid": value(m, "Vivid", 1.0, -1050, 2300)})
     output(skin, "", OUT.MP_BASE_COLOR)
-    neon(m, skin, 0.10)
     # Stones are polished by shoes, joints are not. Here and there lies a glazed one, that flashes in the sun.
     output(shader(m, -400, 250, """
         float dry = lerp(0.34, 0.92, saturate((Look - 0.46) / 0.49)) + 0.10 * (Big - 0.5) + 0.22 * (frac(Stone.z * 4.7) - 0.5);
@@ -441,7 +431,7 @@ def leaves(pictures):
     # Petals take the color chosen for the plant, if there is one.
     green = shader(m, -600, 0, f"""
         float petal = smoothstep(0.02, 0.12, max(Look.r, Look.b) - Look.g);
-        float3 look = lerp(Look * float3(0.90, 1.14, 0.78), Petals.a > 0.5 ? Petals.rgb * (0.25 + 0.95 * max(Look.r, Look.b)) : Look * float3(1.25, 0.95, 1.10), petal);
+        float3 look = lerp(Look * float3(0.94, 1.06, 0.86), Petals.a > 0.5 ? Petals.rgb * (0.25 + 0.95 * max(Look.r, Look.b)) : Look * float3(1.25, 0.95, 1.10), petal);
         return saturate(look * {OWN} * 1.06);""", F3, {"Look": (look, "RGB"), "Tint": color, "Petals": chosen(m, "Petals", 0, 2100), **own})
     output(green, "", OUT.MP_BASE_COLOR)
     output(look, "A", OUT.MP_OPACITY_MASK)
