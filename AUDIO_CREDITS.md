@@ -8,6 +8,8 @@
 | Morning in Antalya | `SourceAudio/Music/Ambient/morning_in_antalya.mp3` | Exploring, harbor, gentle missions |
 | Cobblestone Paws | `SourceAudio/Music/Ambient/cobblestone_paws.mp3` | Exploring, harbor, gentle missions |
 
+In the game they are `SW_HarborAtDaybreak`, `SW_MorningInAntalya` and `SW_CobblestonePaws`.
+
 These three tracks are **AI-generated**. They were made on 23 December 2026 with Google's Lyria music
 model through the Gemini app. Each one carries Google's inaudible SynthID watermark and an embedded C2PA
 record stating that it was created by Google Generative AI.
@@ -23,10 +25,13 @@ and muffles the ambient music and adds a synthesized tension layer.
 
 | Sound | File | Origin |
 |---|---|---|
-| Meow, 4 kinds | `SourceAudio/Cat/meow_1.wav` to `meow_4.wav` | Computed by `Tools/blender/make_meow.py` |
+| Meow, 4 kinds | `SourceAudio/Cat/meow_1.wav`, `meow_2.wav`, `meow_3.wav`, `meow_4.wav` | Computed by `Tools/blender/make_meow.py` |
 | Yowl, 2 kinds | `SourceAudio/Cat/yowl_1.wav`, `yowl_2.wav` | Computed by `Tools/blender/make_meow.py` |
 | Kaptan's meow | `SourceAudio/Cat/kaptan_1.wav` | Computed by `Tools/blender/make_meow.py` |
 | Purr, hiss, splash and the rest | none | Synthesized inside Unreal Engine with MetaSounds |
+
+In the game the voices are `SW_CatMeow1`, `SW_CatMeow2`, `SW_CatMeow3`, `SW_CatMeow4`, `SW_CatYowl1`, `SW_CatYowl2` and
+`SW_KaptanMeow1`.
 
 All of them were made for this project. They contain no recorded or third-party samples and are covered by the MIT
 license.
