@@ -81,8 +81,10 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
   - **The ice cream seller.** A traditional Turkish dondurma seller at the ice cream cart, who teases his customers: he holds out the cone on
     his long paddle, and it is gone again when they reach for it. A customer stands there, and he is in the middle of playing with them.
   - **Chess with the old man.** A small table with a chess board and a chair on each side. An old Turkish man sits on one of them, and the cat
-    can take the other and play a whole game against him. The rules and the opponent are a chess engine of our own, with no outside code. He is
-    pretty good: a rating of at least 1500, which has to be measured and not guessed.
+    can take the other and play a whole game against him. The rules and the opponent are a chess engine of our own, with no outside code. He
+    thinks ahead, and judges positions with a small neural network that we train ourselves on games it plays against itself. He is pretty
+    good, at least about 1500. Each version has to beat the one before it over many games, and the author plays him in the game to judge how
+    strong he really is.
 - Swimming, and *Deep Turquoise*
 - Gliding, and *Cliffside Aviator*
 - The full town
