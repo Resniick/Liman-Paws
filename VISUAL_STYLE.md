@@ -1,9 +1,9 @@
 # Visual style
 
-A harbor on the Mediterranean on the brightest afternoon of the year, painted by people who could not agree on a color and used them
-all. It should be a joy to look at, with the sun blazing in the sea and waves that burst over the quay. Colorful, but always something that
-paint, cloth, stone or a plant could really have: neither neon nor dull. And nothing repeats: no two stones, waves, walls or petals are
-alike, and all of it is worn.
+A harbor on the Mediterranean late on a clear afternoon. Walls and streets are calm: lime wash and stone. The color comes from the light, low and
+golden, and from small things: umbrellas, flowers, shutters, doors, awnings, rugs and boats. The sea is quiet, with the sun blazing in it, and only
+now and then a wave bursts over the quay. Everything is something that paint, cloth, stone or a plant could really be. And nothing repeats: no
+two stones, waves, walls or petals are alike, and all of it is worn.
 
 This page lists the values behind that, and where each one is set. Everything is made by scripts in this repository from
 formulas, with Unreal Engine 5.9 and Blender: no picture, model or effect comes from anywhere else. Change a value in its
@@ -38,14 +38,14 @@ towards the horizon.
 | 71° | 270 | 2.8 | 0.80 |
 | -14° | 175 | 1.7 | 0.75 |
 
-Heights are multiplied by 0.80 at the quay, rising to 1.9 ninety meters out. Above 42 cm a crest is pressed down to 0.3 of what is
+Heights are multiplied by 0.48 at the quay, rising to 1.05 ninety meters out. Above 42 cm a crest is pressed down to 0.3 of what is
 over. Each wave runs as fast as real water does: √(9.81 m/s² × wave number).
 
 **No two waves are alike.** Each of the six comes in groups (its height swells and fades by ± 62 % along its way), is only a few waves
 wide (± 42 % sideways), and its crests are bent. Around the five moored boats the sea is calm, at 0.13 of its height, because their
 boards are just above the water.
 
-**Ripples.** Four layers of normals, 1200, 430, 5300 and 150 cm wide, drift in four directions. Strength `Ripple` 0.85, × 0.55 to 1.45
+**Ripples.** Four layers of normals, 1200, 430, 5300 and 150 cm wide, drift in four directions. Strength `Ripple` 0.72, × 0.55 to 1.45
 in gusts. A ripple too steep to mirror the sky is tilted back: a mirrored ray always points up by at least 0.03 + 0.55 × the upward
 part of the direction to the eye. Without that, the sea mirrors its own bottom in brown patches.
 
@@ -66,7 +66,7 @@ part of the direction to the eye. Without that, the sea mirrors its own bottom i
 | Single sparks, `Glitter` | 220 × (1.0, 0.86, 0.55). Each sits in a cell of its own, 4.6 cm wide close by, and twinkles. More than a quarter are stars with four points |
 
 Light can only be added, and gold on turquoise adds up to white. So inside the road the water itself is dark, at 0.16 of its
-scattering. The sun counts as lower than it stands (`Lower` 0.42), or its road would not reach the horizon.
+scattering. The sun counts as lower than it stands (`Lower` 0.66), or its road would not reach the horizon.
 
 **Foam** is a net of bubbles with holes (`T_Foam`), pulled along by the ripples. It gathers where the water is less than 24 to 62 cm
 deep and within 26 to 95 cm of anything solid (from the global distance field), both swelling and shrinking with the swash. Bands run
@@ -87,8 +87,8 @@ Niagara systems in `/Game/Effects`, written as a few lines of shader code each.
 **A drop** is a small lens, 0.9 to 3.8 cm wide. It shows the world upside down, sky below and sea above, with a dark rim and the sun in
 it as a white point.
 
-**A wave hits** when its crest stands at the wall, worked out by the same formula as the water: from 0.15 to 0.70 of the height that
-all waves have together. Drops leave at 200 to 850 cm/s, so the wildest rise more than 3 m. Drops are only made within 26 m of the eye, sheets
+**A wave hits** when its crest stands at the wall, worked out by the same formula as the water: from 0.90 to 1.18 of the height that
+all waves have together. Only the highest do: each place is hit about every 25 seconds, and half the time nothing splashes anywhere. Drops leave at 200 to 850 cm/s, so the wildest rise more than 3 m. Drops are only made within 26 m of the eye, sheets
 and mist within 60 m, petals within 45 m.
 
 A splash grows with the fall: 0.55 of its size when slipping in, 1.0 at 450 cm/s, at most 1.5.
@@ -97,34 +97,22 @@ A splash grows with the fall: 0.55 of its size when slipping in, 1.0 at 450 cm/s
 
 ### Color
 
-**Three colors for every house:** walls, shutters with flower boxes and border, and door. They are chosen in `build_harbor.py` (`FRONT`,
-`FRONT2`, `BACK`), and no two neighbors have the same walls. Something is painted on each: a border with
-waves, stripes 42 cm wide, or diamonds under each floor. A row of glazed tiles runs under the band of stone.
+**Houses** are lime washed in white, cream, sand, pale ochre and faded terracotta, as lime and earth give. On about half of them the lowest meter is
+darker, to hide the dirt of the street. Shutters with flower boxes and doors are blue, sea green, green, brick red or yellow. All are chosen in
+`build_harbor.py` (`FRONT`, `FRONT2`, `BACK`). A row of glazed tiles runs under the band of stone. Nothing glows by itself except lamps.
 
-**Colors that exist.** Walls are lime paint in ochre, terracotta, coral, powder blue, sage, rose and lilac. Real paint always gives back some
-light of every color, so nothing is purer than about 70 % saturation (60 % for blue, green and violet) or brighter than 90 %. Nothing glows by
-itself except lamps.
+**The street is stone from the hills behind the town.** The material knows the middle of every stone, so each has one color: sand, cream, warm grey,
+grey, honey or brown, mixed at 0.72 with plain limestone. On the terrace, rings of dark and pale stone lie around the fountain, and one dark ring
+around the plane tree. Some stones are stained, and moss grows in the joints where few people walk.
 
-**The street is a mosaic, laid stone by stone.** The material knows the middle of every stone, so a stone has one color. They are
-colors of real stone and tile: terracotta, ochre, sea green, slate, rose, olive and plum, mixed at 0.72 with bare limestone:
-
-| Where | What |
-|---|---|
-| Quay | Waves of sea green, cream, terracotta, ochre and slate, 640 cm wide |
-| Lane | Scales that run through all seven colors every 27 m |
-| Fountain | A blue eye against bad luck, 19 m wide |
-| Plane tree | A sun with 14 rays, 18 m wide |
-| Tea garden | A chessboard of sea green, rose and cream |
-| Rest of the terrace | Scales in seven colors |
-
-The stairs go through a faded rainbow in 24 steps. The rim of the quay was painted red and white, and more than a quarter of its stones have lost it.
-The cliffs lie in layers of cream, sand and pale rose.
+The stairs and the rim of the quay are limestone. Every step is laid of stones that differ in shade, depth and height and in how worn their edges are, and
+about one in eight is a darker replacement. Pots of geraniums stand along the sides. The cliffs lie in layers of cream, sand and pale rose.
 
 ### Nothing is the same twice
 
 | What | How it differs |
 |---|---|
-| Every paving stone | brightness ± 28 %, hue ± 10 %, tilt up to 4°, its own shine, cracks and chips; 28 % are plain limestone and 7 % replaced with another color |
+| Every paving stone | brightness ± 28 %, hue ± 4 %, tilt up to 4°, its own shine, cracks and chips; 28 % are plain limestone and 5 % replaced with a darker stone |
 | Every wall | faded and stained by the place, lines that waver, 12 % of its patches mended in a fresher tone, streaks under the eaves, field stones where the plaster has gone |
 | Every board | painted by hand: ± 9 % in brightness, dirt where the paint ends |
 | Umbrellas | two of eight colors, any turn, tilted up to 13°, on wires that sag |
@@ -146,7 +134,6 @@ Roughness, from the smoothest to the roughest place on each surface:
 | Railings and lamp posts | 0.32–0.80 | paint to rust |
 | Bare planks | 0.42–0.62 | |
 | Cut stone | 0.42–0.72 | |
-| One in five painted paving stones | 0.14 | glazed, they flash in the sun |
 | Paving on the quay, cobbles in the lane and on the terrace | 0.34–0.92 | polished tops to joints |
 | Cobbled floors of the shops | 0.30–0.86 | |
 | Limestone | 0.62–0.85 | |
@@ -204,9 +191,9 @@ below, any direction, tilted up to 4° (what hangs over a rail faces away from i
 | Bushes on the hills | 351 | 1.4–2.8 | 0.20 | 0.20, and 0.20 darker |
 | Grass in town | 244 | 0.45–1.05 | 0.18 | 0.20 |
 | Oleander in town | 24 | 0.62–0.98 | 0.12 | 0.12 |
-| Bougainvillea over balconies and the terrace wall | 22 | 0.82–1.35 | 0.10 | 0.12 |
+| Bougainvillea over balconies and the terrace wall | 25 | 0.82–1.35 | 0.10 | 0.12 |
 
-Bougainvillea has petals in six colors, from orange to violet, and oleander on the capes in three.
+Bougainvillea has petals in six colors, from coral to violet, and oleander on the capes in three.
 
 Seven palms and five more olive trees in town stand by themselves. Plants on the hills cast no shadow, and are darker to make up for it. Beyond
 30 m leaves stand still.
@@ -215,12 +202,16 @@ Seven palms and five more olive trees in town stand by themselves. Plants on the
 
 | Value | Number |
 |---|---|
-| Sun | 10.5 lux, 5400 K, color (1.0, 0.975, 0.93), pitch -33°, yaw 22°, 0.6° wide. It stands over the sea, so that its reflection points at the town |
+| Sun | 13.0 lux, 5100 K, color (1.0, 0.975, 0.93), pitch -21°, yaw 22°, 0.6° wide. It stands over the sea, so that its reflection points at the town |
 | Sun in the haze (volumetric scattering) | 4.0 |
-| Sky atmosphere | luminance × (0.85, 1.25, 2.0), Mie scattering 0.0022 |
+| Sky atmosphere | luminance × (1.0, 1.2, 1.65), Mie scattering 0.0022 |
 | Sky light | captured in real time without clouds, 2.1, in the haze 0.6, color (1.0, 0.91, 0.76) so that faces in the shade are not purple |
 | Height fog | density 0.003, falloff 0.1, none beyond 2.5 km, so the horizon is sharp |
 | Volumetric fog | on, extinction × 1.2, color (255, 243, 224), scattering distribution 0.65, up to 70 m |
+
+**Clouds** drift in two layers. The low ones are Unreal's volumetric clouds (`MI_Clouds`), 5 to 14 km up: coverage -0.10, density 0.014, wind 2.6, and a
+third layer of noise for finer edges. High above them hang ice clouds drawn out by the wind (`M_HighClouds`): five layers of noise, stretched
+almost 5 : 1, at most 0.55 solid, on a dome of 3 km. They are brighter towards the sun.
 
 **Rays** need dust to be seen. Five balls of it (local fog volumes) hang where the sun comes in at an angle. Extinction is per meter:
 
@@ -251,9 +242,9 @@ One post-process volume without bounds.
 
 | Value | Number |
 |---|---|
-| Saturation | 1.14, and the table of colors below |
+| Saturation | 1.08, and the table of colors below |
 | Contrast | 1.07 |
-| Highlights | × (1.04, 1.01, 0.96), gold |
+| Highlights | × (1.02, 1.00, 0.99), a touch of gold |
 | Shadows | × (0.94, 1.03, 1.08), turquoise |
 | Bloom | 0.42, from brightness 1.9 |
 | Exposure | histogram, between EV100 0.1 and 0.8, bias 0, 2.5 up and 1.2 down |
@@ -262,7 +253,7 @@ One post-process volume without bounds.
 | Motion blur | none |
 
 **A table of colors** (`T_Vivid`, 16 × 16 × 16) comes last. Unreal turns bright colors pale, as film does; the table gives them their color
-back, up to 0.75 × what is missing. It is mixed in at 0.4. The more color there is already, the more it adds. White walls and clouds stay white, and skin gets 0.45 of
+back, up to 0.75 × what is missing. It is mixed in at 0.25. The more color there is already, the more it adds. White walls and clouds stay white, and skin gets 0.45 of
 it. It costs nothing while playing.
 
 ## How fast it is

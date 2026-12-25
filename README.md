@@ -8,7 +8,7 @@ reason, own a hang glider.
 
 ![A tabby cat on the pier of a sunny harbor town, with fishing boats and palms](docs/pictures/pier.jpg)
 
-| ![Umbrellas in every color hang over the bazaar](docs/pictures/town.jpg) | ![Waves burst over the edge of the quay](docs/pictures/waves.jpg) |
+| ![Umbrellas in every color hang over the bazaar](docs/pictures/town.jpg) | ![The low sun blazes in the sea](docs/pictures/waves.jpg) |
 |---|---|
 | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
