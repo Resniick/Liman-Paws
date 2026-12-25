@@ -69,6 +69,12 @@ git lfs install
 git clone https://github.com/Resniick/Liman-Paws.git
 ```
 
+Then start the newest version from that folder. It compiles first if needed:
+
+```
+powershell -ExecutionPolicy Bypass -File play.ps1
+```
+
 ## How it is made
 
 - Unreal Engine 5.9, using only features built into the engine.
