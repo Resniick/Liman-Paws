@@ -5,6 +5,7 @@
 #include "Cat/CatStaminaComponent.h"
 #include "Core/GameEventSubsystem.h"
 #include "Core/LimanTags.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -26,6 +27,7 @@ namespace LimanClimb
 	constexpr float PullsUp = 45.f;        // cm above its feet that it reaches with its front paws
 	constexpr float NearTheGround = 60.f;  // cm above the foot of the area
 	constexpr float FurthestOut = 34.f;    // cm it goes round things that stick out
+	constexpr float LooksUp = 120.f;       // cm of free way overhead that make it worth going there
 	constexpr float LowerSeconds = 0.8f;   // over the edge, backwards
 	constexpr float BelowTheEdge = 22.f;   // cm from the top of the area to where that ends
 }
@@ -59,7 +61,7 @@ void UCatClimbComponent::Catch(const AClimbArea& On)
 	Area = &On;
 	Hold = On.At(GetOwner()->GetActorLocation());
 	Started = Hold.Up;
-	Lean = Bulge = SinceLook = 0.f;
+	Lean = Bulge = SinceLook = Past = 0.f;
 	Lowering = -1.f;
 	Movement->Velocity = FVector::ZeroVector;
 	Movement->SetMovementMode(MOVE_Custom);
@@ -158,6 +160,16 @@ void UCatClimbComponent::Move(float Seconds)
 	Aside = FMath::Abs(Aside) < 0.3f * FMath::Abs(Up) ? 0.f : Aside;
 	Up = FMath::Abs(Up) < 0.3f * FMath::Abs(Aside) ? 0.f : Up;
 	const bool bTired = Stamina && !Stamina->CanSprint();
+	const float Overhead = FMath::Min(LimanClimb::LooksUp, Area->Height - Hold.Up);
+	if (Past != 0.f && (Up <= 0.f || Aside != 0.f || bTired || IsFree(Here, Here + FVector(0.f, 0.f, Overhead))))
+	{
+		Past = 0.f;
+	}
+	if (Past != 0.f) // Along under a balcony, until there is a way up beside it.
+	{
+		Aside = Past;
+		Up = 0.f;
+	}
 	if (Stamina)
 	{
 		Stamina->Spend(FMath::Lerp(HangCost, Cost, FMath::Min(FMath::Abs(Up) + FMath::Abs(Aside), 1.f)) * Seconds);
@@ -204,7 +216,15 @@ void UCatClimbComponent::Move(float Seconds)
 		Movement->SafeMoveUpdatedComponent(FVector::VectorPlaneProject(Wanted * Seconds * (1.f - Hit.Time), Hit.ImpactNormal), Facing, true, Hit);
 	}
 	Movement->SafeMoveUpdatedComponent(Closer, Facing, true, Hit);
-	Bulge = FMath::Clamp(Bulge + (bBlocked ? 110.f : -45.f) * Seconds, 0.f, LimanClimb::FurthestOut); // Round what sticks out, and back.
+	if (bBlocked && Up > 0.f && Bulge >= LimanClimb::FurthestOut)
+	{
+		Past = FindWayPast(Right);
+	}
+	else if (bBlocked && Past != 0.f && FMath::Abs(FVector::DotProduct(GetOwner()->GetActorLocation() - Here, Right)) < 0.1f)
+	{
+		Past = 0.f; // Not this way.
+	}
+	Bulge = FMath::Clamp(Bulge + (bBlocked ? 110.f : Past != 0.f ? 0.f : -45.f) * Seconds, 0.f, LimanClimb::FurthestOut); // Round what sticks out, and back.
 
 	const FVector There = GetOwner()->GetActorLocation();
 	Movement->Velocity = (There - Here) / Seconds;
@@ -213,6 +233,34 @@ void UCatClimbComponent::Move(float Seconds)
 	{
 		End(FVector::ZeroVector); // Below the plant, where it does not reach the ground.
 	}
+}
+
+bool UCatClimbComponent::IsFree(const FVector& From, const FVector& To) const
+{
+	const UCapsuleComponent* Cat = CastChecked<ACharacter>(GetOwner())->GetCapsuleComponent();
+	return !GetWorld()->SweepTestByChannel(From, To, FQuat::Identity, Cat->GetCollisionObjectType(), Cat->GetCollisionShape(-0.5f),
+		FCollisionQueryParams(SCENE_QUERY_STAT(CatClimbPast), false, GetOwner()), FCollisionResponseParams(Cat->GetCollisionResponseToChannels()));
+}
+
+float UCatClimbComponent::FindWayPast(const FVector& Right) const
+{
+	constexpr float Step = 12.f; // cm
+	const FVector Here = GetOwner()->GetActorLocation() - FVector(0.f, 0.f, 2.f), Up(0.f, 0.f, FMath::Min(LimanClimb::LooksUp, Area->Height - Hold.Up));
+	bool bOpen[] = { true, true };
+	for (float Away = Step; Away <= Area->HalfWidth * 2.f; Away += Step)
+	{
+		for (const int32 Side : { 0, 1 })
+		{
+			const float Sign = Side ? 1.f : -1.f;
+			const FVector There = Here + Right * Sign * Away;
+			bOpen[Side] = bOpen[Side] && Area->Holds(Area->At(There), 0.f) && IsFree(There - Right * Sign * Step, There);
+			if (bOpen[Side] && IsFree(There, There + Up))
+			{
+				return Sign;
+			}
+		}
+	}
+	return 0.f;
 }
 
 bool UCatClimbComponent::GoOver()

@@ -1,6 +1,7 @@
 #include "Cat/CatCharacter.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Cat/CatBalanceComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatClimbComponent.h"
@@ -35,6 +36,13 @@ namespace
 	/** Camera turning speed for the gamepad stick, in degrees per second. */
 	constexpr float StickTurnSpeed = 170.f;
 	constexpr float MouseTurnSpeed = 1.8f;
+
+	constexpr float CameraAway = 210.f;    // cm behind the cat
+	constexpr float CameraNear = 68.f;     // cm, when it looks up as far as it can
+	constexpr float CameraHeight = 35.f;   // cm above the middle of the cat
+	constexpr float CameraSize = 8.f;      // cm
+	constexpr float HighestLook = 35.f;    // degrees up
+	constexpr float LowestLook = -80.f;    // degrees
 }
 
 ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
@@ -60,9 +68,9 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 
 	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
 	CameraArm->SetupAttachment(GetCapsuleComponent());
-	CameraArm->TargetArmLength = 210.f;
-	CameraArm->SocketOffset = FVector(0.f, 0.f, 35.f);
-	CameraArm->ProbeSize = 8.f;
+	CameraArm->TargetArmLength = CameraAway;
+	CameraArm->TargetOffset = FVector(0.f, 0.f, CameraHeight);
+	CameraArm->ProbeSize = CameraSize;
 	CameraArm->bUsePawnControlRotation = true;
 	CameraArm->bEnableCameraLag = true;
 	CameraArm->CameraLagSpeed = 12.f;
@@ -104,6 +112,7 @@ UCatMovementComponent* ACatCharacter::GetCatMovement() const
 void ACatCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	PlaceCamera();
 	AActor* Who = Behavior->GetTarget();
 	if (CloseTo.IsStale() || (Who && Who != CloseTo))
 	{
@@ -132,6 +141,19 @@ void ACatCharacter::Tick(float DeltaSeconds)
 			EndClose();
 		}
 	}
+}
+
+void ACatCharacter::PlaceCamera()
+{
+	const float Up = FMath::Clamp(FRotator::NormalizeAxis(GetControlRotation().Pitch) / HighestLook, 0.f, 1.f);
+	CameraArm->TargetArmLength = FMath::Lerp(CameraAway, CameraNear, Up);
+
+	// It turns around a place above the cat, or lower under a bench or a table.
+	const FVector Here = GetActorLocation();
+	FHitResult Roof;
+	const bool bLow = GetWorld()->SweepSingleByChannel(Roof, Here, Here + FVector(0.f, 0.f, CameraHeight), FQuat::Identity, ECC_Camera,
+		FCollisionShape::MakeSphere(CameraSize), FCollisionQueryParams(SCENE_QUERY_STAT(CatCamera), false, this));
+	CameraArm->TargetOffset.Z = bLow ? CameraHeight * Roof.Time / 2.f : CameraHeight; // Halfway, or there is no room to look down from.
 }
 
 void ACatCharacter::AllowClose(AActor& Who)
@@ -184,6 +206,11 @@ void ACatCharacter::PawnClientRestart()
 {
 	Super::PawnClientRestart();
 	const APlayerController* Player = Cast<APlayerController>(GetController());
+	if (Player && Player->PlayerCameraManager)
+	{
+		Player->PlayerCameraManager->ViewPitchMax = HighestLook;
+		Player->PlayerCameraManager->ViewPitchMin = LowestLook;
+	}
 	if (UEnhancedInputLocalPlayerSubsystem* Input = Player ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()) : nullptr)
 	{
 		Input->ClearAllMappings();

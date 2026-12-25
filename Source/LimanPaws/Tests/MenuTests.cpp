@@ -478,6 +478,9 @@ bool FLookSettingsTest::RunTest(const FString& Parameters)
 	const FRotator Inverted = Turn();
 	TestEqual(TEXT("Inverted looks down"), Inverted.Pitch, -Fast.Pitch, 0.05);
 	TestEqual(TEXT("but still turns right"), Inverted.Yaw, Fast.Yaw, 0.05);
+	ULimanSettings::Get().SetLookInverted(false);
+	for (int32 Times = 0; Times < 20; ++Times) { Game.MoveMouse(FVector2D(0.f, 100.f)); Game.Run(0.05f); }
+	TestEqual(TEXT("It looks up only so far"), Player->GetControlRotation().GetNormalized().Pitch, 35.0, 0.5);
 	return true;
 }
 

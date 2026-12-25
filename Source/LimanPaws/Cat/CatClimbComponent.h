@@ -79,6 +79,14 @@ private:
 	/** Leaps onto what is above the surface, if it is close enough. */
 	bool GoOver();
 
+	/** The way to the nearest side where nothing is overhead: 1 is right, -1 left, and 0 if there is none. */
+	float FindWayPast(const FVector& Right) const;
+
+	/** Nothing is in the way of the cat between two places. */
+	bool IsFree(const FVector& From, const FVector& To) const;
+
+	float Past = 0.f; // the way it is going round something overhead, or 0
+
 	void AnnounceTop() const;
 
 	UPROPERTY()

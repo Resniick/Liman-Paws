@@ -151,6 +151,27 @@ bool FClimbLetGoTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClimbBalconyTest, "LimanPaws.Cat.Climb.GoesRoundABalcony", LimanTestFlags)
+bool FClimbBalconyTest::RunTest(const FString& Parameters)
+{
+	for (const float Side : { 1.f, -1.f })
+	{
+		FClimbGame Game;
+		Game.SpawnBox(FVector(60.f - 60.f, 40.f * Side, 210.f), FVector(120.f, 160.f, 20.f)); // open for 60 cm on the other side
+		UTEST_TRUE("It climbs", Game.Start());
+		Game.Push(FVector::ForwardVector, 6.f);
+		TestTrue(FString::Printf(TEXT("There is a way beside it (%.0f)"), Game.Feet()), Game.Feet() > 300.f);
+	}
+	FClimbGame Shut;
+	Shut.SpawnBox(FVector(0.f, 0.f, 210.f), FVector(120.f, 600.f, 20.f));
+	UTEST_TRUE("It climbs", Shut.Start());
+	Shut.Push(FVector::ForwardVector, 4.f);
+	const FVector Here = Shut.Cat->GetActorLocation();
+	Shut.Push(FVector::ForwardVector, 1.f);
+	TestTrue(TEXT("Under one that is as wide as the wall it waits"), Shut.Climb().IsClimbing() && FVector::Dist(Here, Shut.Cat->GetActorLocation()) < 1.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClimbObstacleTest, "LimanPaws.Cat.Climb.GoesOverAFlowerBox", LimanTestFlags)
 bool FClimbObstacleTest::RunTest(const FString& Parameters)
 {

@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Camera/CameraComponent.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatCharacter.h"
 #include "Cat/CatInterestComponent.h"
@@ -242,6 +243,39 @@ bool FInteractionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Using it works"), Interaction->Interact());
 	TestEqual(TEXT("It was used once"), Near->Uses, 1);
 	TestEqual(TEXT("Nothing else was"), Behind->Uses + Far->Uses + Used->Uses + TooFar->Uses, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCatCameraTest, "LimanPaws.Cat.Camera.LookingUpBringsItCloserSlowly", LimanTestFlags)
+bool FCatCameraTest::RunTest(const FString& Parameters)
+{
+	FCatGame Game;
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	if (!Player) { Player = Game.Spawn<APlayerController>(FVector::ZeroVector); }
+	Player->Possess(Game.Cat);
+	const UCameraComponent* Camera = Game.Cat->FindComponentByClass<UCameraComponent>();
+	FString Seen;
+	float Before = 0.f, Jump = 0.f, Closest = 1000.f;
+	for (int32 Pitch = -60; Pitch <= 35; ++Pitch) // as far as the mouse goes up
+	{
+		Player->SetControlRotation(FRotator(Pitch, 0.f, 0.f));
+		Game.Run(0.05f);
+		const FVector Off = Camera->GetComponentLocation() - Game.Cat->GetActorLocation();
+		const float Away = Off.Size();
+		if (Pitch > -60) { Jump = FMath::Max(Jump, FMath::Abs(Away - Before)); }
+		Before = Away;
+		Closest = FMath::Min(Closest, Away);
+		if (Pitch % 4 == 0) { Seen += FString::Printf(TEXT(" %d:%.0f/%.0f"), Pitch, Away, Off.Z); }
+	}
+	AddInfo(TEXT("Pitch, how far away and how much higher than the cat:") + Seen);
+	TestTrue(FString::Printf(TEXT("One degree never moves it much (%.0f cm)"), Jump), Jump < 9.f);
+	TestTrue(FString::Printf(TEXT("It never ends up at the cat's belly (%.0f cm)"), Closest), Closest > 55.f);
+
+	Player->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+	Game.SpawnBox(Game.Cat->GetActorLocation() + FVector(0.f, 0.f, 26.f + 3.f), FVector(500.f, 200.f, 6.f)); // the seat of a long bench
+	Game.Run(0.5f);
+	TestTrue(TEXT("Under something low it stays below it, and behind the cat"), Camera->GetComponentLocation().Z < Game.Cat->GetActorLocation().Z + 26.f
+		&& Game.Cat->GetActorLocation().X - Camera->GetComponentLocation().X > 40.f);
 	return true;
 }
 

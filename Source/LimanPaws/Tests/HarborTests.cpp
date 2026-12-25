@@ -582,6 +582,55 @@ bool FHarborClimbTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Balconies, awnings and lamps stick out of the walls among the leaves. There is a way past them from wherever the cat begins.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborClimbPastTest, "LimanPaws.World.Harbor.NothingStopsAClimbHalfway", LimanTestFlags)
+bool FHarborClimbPastTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("ClimbPast"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	APlayerController* Player = Game.Instance->GetFirstLocalPlayerController();
+	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
+	for (const AClimbArea* Area : All<AClimbArea>(Game))
+	{
+		if (Area->IsRound()) { continue; }
+		const FVector Foot = Area->GetActorLocation(), In = Area->GetActorForwardVector();
+		FString Heights;
+		bool bStuck = false;
+		int32 Held = 0;
+		for (const float Aside : { -0.8f, -0.5f, -0.25f, 0.f, 0.25f, 0.5f, 0.8f })
+		{
+			Cat->GetClimb()->LetGo(); // of the last one
+			Cat->TeleportTo(Foot - In * 75.f + Area->GetActorRightVector() * Aside * Area->HalfWidth + FVector(0.f, 0.f, 60.f), In.Rotation());
+			Player->SetControlRotation(In.Rotation());
+			Game.Run(0.6f);
+			Cat->GetStamina()->Spend(-100.f);
+			Game.Key(EKeys::W, true);
+			Game.Run(0.4f);
+			Game.Key(EKeys::SpaceBar, true);
+			Game.Run(0.05f);
+			Game.Key(EKeys::SpaceBar, false);
+			Game.Run(0.7f);
+			const bool bHeld = Cat->GetClimb()->IsClimbing();
+			float Highest = 0.f;
+			for (float Time = 0.f; Time < 9.f && Cat->GetClimb()->IsClimbing(); Time += 0.1f)
+			{
+				Game.Run(0.1f);
+				Cat->GetStamina()->Spend(-100.f); // This is about the way, not about strength.
+				Highest = FMath::Max(Highest, float(Cat->GetActorLocation().Z - Foot.Z));
+			}
+			Game.Key(EKeys::W, false);
+			Held += bHeld;
+			bStuck |= bHeld && Highest < Area->Height - 40.f;
+			Heights += bHeld ? FString::Printf(TEXT(" %.0f"), Highest) : TEXT(" -");
+		}
+		AddInfo(FString::Printf(TEXT("%.0f, %.0f, %.0f cm high:%s"), Foot.X, Foot.Y, Area->Height, *Heights));
+		TestTrue(FString::Printf(TEXT("The one at %.0f, %.0f can be climbed from several places"), Foot.X, Foot.Y), Held >= 3);
+		TestFalse(FString::Printf(TEXT("The one at %.0f, %.0f stops the cat halfway"), Foot.X, Foot.Y), bStuck);
+	}
+	return true;
+}
+
 // Along the whole quay and on both sides of the pier, with its planks, ropes and boats.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborEdgeTest, "LimanPaws.World.Harbor.TheCatStopsAtTheRealWater", LimanTestFlags)
 bool FHarborEdgeTest::RunTest(const FString& Parameters)

@@ -274,7 +274,6 @@ def climb(name, x, y, z, yaw=0.0, folder="Plants", **values):
 ROOF_EDGE, TERRACE_EDGE = 681, 364
 
 
-UNDER_BALCONIES = {(-303, -5390): 262, (-303, 1240): 262, (503, -2950): 262}
 
 
 def climbing_plant(kind, x, y, z, yaw, size):
@@ -284,7 +283,7 @@ def climbing_plant(kind, x, y, z, yaw, size):
     tall = (edge - 15) / grown if edge else size
     put(kind, x, y, z, yaw=yaw, scale=(size, size, tall), folder="Plants", dye=PETALS[int(abs(y)) // 10 % len(PETALS)] if kind == "Bougainvillea" else None)
     side = 1 if yaw == 0 else -1
-    climb(f"{kind} {x} {y}", x, y + side * middle * size, z, yaw, height=edge - 21 if edge else UNDER_BALCONIES.get((x, y), grown * size - 25), half_width=120 * size, depth=25 * size, leads_up=bool(edge))
+    climb(f"{kind} {x} {y}", x, y + side * middle * size, z, yaw, height=edge - 21 if edge else grown * size - 25, half_width=120 * size, depth=25 * size, leads_up=bool(edge))
     if kind == "Bougainvillea":
         effect("NS_Petals", x - 60 if yaw == 0 else x + 60, y, z)
 

@@ -51,7 +51,10 @@ private:
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
 	void HandleLookStick(const FInputActionValue& Value);
-	void Look(const FVector2D& Turn); // degrees
+	void Look(const FVector2D& Turn);
+
+	/** Closer the further up it looks, so that the ground never pushes it into the cat. */
+	void PlaceCamera(); // degrees
 
 	/** Follows the outline of someone's legs with one side against them. */
 	void RubAgainst(const AActor& Who, float DeltaSeconds);
