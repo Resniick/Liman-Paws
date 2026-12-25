@@ -30,8 +30,7 @@ def edge_stones():
         wide = min(b.dice.uniform(62, 96), 200 - y)
         if 200 - y - wide < 40:
             wide = 200 - y
-        # Painted white and coral in turn, as harbors do so that nobody drives into the water. Ropes and shoes have worn it.
-        coat = paint(("#b9705f", "#e6dccb")[int((y + 200) // 100) % 2], b.dice.uniform(0.80, 1.05)) if b.dice.random() < 0.72 else paint("#c9bba0", b.dice.uniform(0.82, 1.08))
+        coat = paint(("#c9bba0", "#d6cbb4", "#b8ab94")[b.dice.integers(3)], b.dice.uniform(0.80, 1.08))
         b.box("Trim", coat, (72 + b.dice.uniform(-2, 2), wide - 1.2, 30), (-24, y + wide / 2, -28.5 + b.dice.uniform(-0.6, 0.3)), edge=2.6, own=True)
         y += wide
     b.add("Rubble", WHITE, [(-54, -200, -520), (-54, 200, -520), (-54, 200, -24), (-54, -200, -24)], [(-1, 0, 0)] * 4, np.array(((0, -520), (400, -520), (400, -24), (0, -24))) / 100, [(0, 1, 2, 3)])
@@ -39,11 +38,8 @@ def edge_stones():
     return b
 
 
-RAINBOW = ("#bf4b4d", "#cb6a48", "#d68c48", "#ddae54", "#dcc66c", "#aebb66", "#78a874", "#5ca296", "#5f9cba", "#647fb4", "#7e70aa", "#a06ea4", "#bf6488")
-
-
 def stairs(steps=24, rise=12.5, run=35):
-    """Painted in the colors of the rainbow, as a neighborhood in Istanbul once did with its stairs."""
+    """Limestone steps. Every stone has its own shade and lies a little askew, and some have been replaced with a darker one."""
     b = Build("SM_Stairs")
     for i in range(steps):
         y = -300
@@ -51,9 +47,8 @@ def stairs(steps=24, rise=12.5, run=35):
             wide = min(b.dice.uniform(130, 210), 300 - y)
             if 300 - y - wide < 70:
                 wide = 300 - y
-            here = i * (len(RAINBOW) - 1) / (steps - 1)
-            shade = paint(RAINBOW[int(here)]) * (1 - here % 1) + paint(RAINBOW[min(int(here) + 1, len(RAINBOW) - 1)]) * (here % 1)
-            b.box("Trim", shade * (*(np.ones(3) * b.dice.uniform(0.86, 1.06) + b.dice.uniform(-0.04, 0.04, 3)), 1), (run + 9, wide - 0.8, rise + 3), (run * i + run / 2 + 2, y + wide / 2, i * rise - 3), edge=1.7, own=True, grain="y")
+            shade = paint("#a3937c" if b.dice.random() < 0.12 else ("#cdbfa6", "#d8ccb6", "#c4b59a")[b.dice.integers(3)])
+            b.box("Trim", shade * (*(np.ones(3) * b.dice.uniform(0.76, 1.08) + b.dice.uniform(-0.02, 0.02) * np.array((1, 0.2, -1))), 1), (run + 9 + b.dice.uniform(-1.2, 1.2), wide - b.dice.uniform(0.8, 1.8), rise + 3), (run * i + run / 2 + 2, y + wide / 2, i * rise - 3 + b.dice.uniform(-0.7, 0.2)), edge=b.dice.uniform(1.5, 3.2), own=True, grain="y")
             y += wide
     long, high = steps * run, steps * rise
     for s in (-1, 1):

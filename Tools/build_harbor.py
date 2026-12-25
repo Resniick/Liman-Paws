@@ -188,19 +188,19 @@ WALLS, LANE = [], []                                                  # where ho
 RAILS = []                                                            # balconies to hang flowers from: x, y, z and which way they face
 
 
-# Every house has a color for its walls, one for its shutters and the border, one for its door, and something painted on it: 0 only a border with
-# waves, 1 stripes, 2 a wall that turns from one color into the other, 3 diamonds under each floor. No two neighbors are alike.
-FRONT = [("Bay", 1000, "#e3917c", "#2f7f93", "#dcae4e", 3), ("Small", 800, "#e8b45c", "#8a4152", "#335f94", 0), None, ("Tall", 900, "#8cc2d0", "#c4623f", "#e4c063", 0), ("Flat", 1100, "#f0d488", "#66659f", "#b04d55", 1)]
-FRONT2 = [("Small", 800, "#d87550", "#3c8f84", "#e8cb72", 3), ("Bay", 1000, "#b9a2d0", "#d8a83e", "#a4525a", 0), None, ("Tall", 900, "#eba38c", "#3a7ca6", "#ecd38c", 0), ("Flat", 1100, "#93c4a0", "#a4525a", "#d99e40", 3),
-          ("Bay", 1000, "#7baad4", "#c9743e", "#a4525a", 0)]
-BACK = [("Tall", 900, "#ecc266", "#9c4a58", "#3c84ac", 3), ("Flat", 1100, "#7fbab2", "#c9743e", "#ecd38c", 0), ("Bay", 1000, "#dc7c66", "#e2bb5a", "#3a6fa4", 0), ("Small", 800, "#b4c47c", "#7a5a98", "#c4623f", 0),
-        ("Tall", 900, "#e2a0b4", "#d79a40", "#3c8f98", 3), ("Bay", 1000, "#84b6d8", "#a4525a", "#ecd38c", 3), ("Flat", 1100, "#e09a58", "#3c8f84", "#8a4152", 1), ("Small", 800, "#a996cc", "#dcb24c", "#c4623f", 3),
-        ("Tall", 900, "#8ecab0", "#a4525a", "#dcae4e", 0), ("Bay", 1000, "#eed27a", "#3f74ac", "#b85048", 0), ("Small", 800, "#dc8498", "#4a9a94", "#ecd38c", 0)]
+# Every house has a color for its walls, one for its shutters and flower boxes and one for its door. Walls are lime wash: white, cream, sand, ochre and
+# faded terracotta, as lime and earth give. The strong colors are on small things: shutters, doors, flowers, cloth.
+FRONT = [("Bay", 1000, "#ead9b8", "#2f7f93", "#a4523f"), ("Small", 800, "#dcbb9f", "#4c7a5a", "#2f6d8c"), None, ("Tall", 900, "#ebe5d8", "#2f78a8", "#2f78a8"), ("Flat", 1100, "#e8d9b8", "#3c8f84", "#a4523f")]
+FRONT2 = [("Small", 800, "#d3a68c", "#3c7a70", "#dcae4e"), ("Bay", 1000, "#e9e2d2", "#b8543f", "#2f6d8c"), None, ("Tall", 900, "#e7c9ab", "#3a7ca6", "#8c4a34"), ("Flat", 1100, "#ece7db", "#4c8a66", "#d09a48"),
+          ("Bay", 1000, "#e6d4b0", "#2f7f93", "#a4523f")]
+BACK = [("Tall", 900, "#e8dabc", "#a4523f", "#2f6d8c"), ("Flat", 1100, "#ebe5d8", "#2f78a8", "#dcae4e"), ("Bay", 1000, "#d8b096", "#3c8f84", "#3a6fa4"), ("Small", 800, "#e8dcc0", "#4c7a5a", "#b8543f"),
+        ("Tall", 900, "#dcb5a0", "#2f7f93", "#8c4a34"), ("Bay", 1000, "#e9e4d8", "#b8543f", "#2f7f93"), ("Flat", 1100, "#e5d0a8", "#3a7ca6", "#a4523f"), ("Small", 800, "#cbd6d6", "#2f6d8c", "#d09a48"),
+        ("Tall", 900, "#ebe0c6", "#4c8a66", "#a4523f"), ("Bay", 1000, "#dab59a", "#2f78a8", "#3c7a70"), ("Small", 800, "#ece7db", "#b8543f", "#2f78a8")]
 
 
 def house(kind, x, y, z, yaw=0, look=None):
-    wall, shutters, door, style = look
-    put(f"House{kind}", x, y, z, yaw=yaw, dye=wall, accent=shutters, third=door).static_mesh_component.set_default_custom_primitive_data_float(12, float(style))
+    wall, shutters, door = look
+    put(f"House{kind}", x, y, z, yaw=yaw, dye=wall, accent=shutters, third=door)
     a, aside = math.radians(yaw), {"Tall": 0, "Small": 200}.get(kind)
     if aside is not None:
         for floor in range(1, 3 if kind == "Tall" else 2):
@@ -223,15 +223,15 @@ def houses():
         house(kind, 5350, y + width / 2, TERRACE, look=look)
         WALLS.append((5350, y + 90, y + width - 90))
         y += width + 30
-    house("Flat", 2900, -5350, TERRACE, yaw=-90, look=("#e8a6b8", "#3a8ba0", "#e4c063", 0))
-    house("Bay", 2700, 5350, TERRACE, yaw=90, look=("#ecbc5c", "#94485a", "#3a74a8", 3))
-    house("Small", 3900, 5350, TERRACE, yaw=90, look=("#86c2d0", "#c96a48", "#ecd38c", 0))
+    house("Flat", 2900, -5350, TERRACE, yaw=-90, look=("#e4cfa6", "#3a8ba0", "#a4523f"))
+    house("Bay", 2700, 5350, TERRACE, yaw=90, look=("#ebe5d8", "#4c7a5a", "#3a74a8"))
+    house("Small", 3900, 5350, TERRACE, yaw=90, look=("#d7ae93", "#2f7f93", "#dcae4e"))
     plants()
     for i in range(6):
         put("Cypress", 3900 + i * 190, -5750, TERRACE, yaw=i * 50, scale=(1, 1, 0.9 + i % 3 * 0.12))
 
 
-PETALS = ("#e04e97", "#e08543", "#c263e0", "#e0545f", "#e0ad4e", "#e065b0")   # bougainvillea comes in many colors
+PETALS = ("#e04e97", "#e0545f", "#c263e0", "#e8743f", "#e0407c", "#e880b8")   # bougainvillea comes in many colors
 
 
 def over_the_street():
@@ -266,12 +266,18 @@ def plants():
     """What grows along the walls: up them, in troughs, and between the stones."""
     for kind, x, y, z, yaw, size in (("Bougainvillea", -303, -5390, QUAY, 0, 1.0), ("Vine", -303, -2060, QUAY, 0, 0.95), ("Bougainvillea", -303, 1240, QUAY, 0, 1.05), ("Bougainvillea", 4947, -2700, TERRACE, 0, 1.1),
                                      ("Vine", 4947, 640, TERRACE, 0, 1.0), ("Bougainvillea", 4947, 3440, TERRACE, 0, 0.95), ("Vine", 503, -2950, QUAY, 180, 0.9), ("Bougainvillea", 503, 3540, QUAY, 180, 1.0),
-                                     ("Vine", 1797, -900, QUAY, 0, 0.55), ("Bougainvillea", 1797, 2420, QUAY, 0, 0.55), ("Vine", 1797, 4420, QUAY, 0, 0.58)):
+                                     ("Vine", 1797, -900, QUAY, 0, 0.55), ("Bougainvillea", 1797, 2420, QUAY, 0, 0.55), ("Vine", 1797, 4420, QUAY, 0, 0.58),
+                                     ("Bougainvillea", 1797, -2300, QUAY, 0, 0.58), ("Bougainvillea", 1797, 3350, QUAY, 0, 0.55), ("Bougainvillea", 4947, -4760, TERRACE, 0, 0.9), ("Bougainvillea", -303, -2990, QUAY, 0, 0.9), ("Bougainvillea", -303, 4060, QUAY, 0, 0.95)):
         put(kind, x, y, z, yaw=yaw, scale=(size, size, size), folder="Plants", dye=PETALS[int(abs(y)) // 10 % len(PETALS)] if kind == "Bougainvillea" else None)
         if kind == "Bougainvillea":
             effect("NS_Petals", x - 60 if yaw == 0 else x + 60, y, z)
-    for x, y, z in ((-335, -4620, QUAY), (-335, -1830, QUAY), (-335, 2470, QUAY), (-335, 4540, QUAY), (4915, -4180, TERRACE), (4915, -1290, TERRACE), (4915, 1690, TERRACE)):
+    for x, y, z in ((-335, -4620, QUAY), (-335, -1830, QUAY), (-335, 2470, QUAY), (-335, 4540, QUAY), (-335, -5120, QUAY), (-335, 700, QUAY), (-335, 3560, QUAY), (4915, -3100, TERRACE), (4915, 200, TERRACE), (4915, 2900, TERRACE), (4915, -4180, TERRACE), (4915, -1290, TERRACE), (4915, 1690, TERRACE)):
         put("Planter", x, y, z, folder="Plants")
+    for y in (1200, -4100):                                           # pots on the steps, along the walls, and weeds in the corners
+        for i, side in ((1, -1), (3, 1), (6, -1), (9, 1), (11, -1), (15, 1), (18, -1), (21, 1)):
+            put("FlowerPot", 960 + 35 * i + 19, y + side * 281, QUAY + 12.5 * (i + 1), yaw=i * 50, folder="Plants")
+        for i in range(2, 24, 3):
+            put("Weeds", 960 + 35 * i, y + 297 * (1 if i % 2 else -1), QUAY + 12.5 * i, yaw=90 if i % 2 else -90, scale=(0.45, 0.45, 0.5), folder="Plants")
     dice = random.Random(4)
     for x, z, yaw, low, high in ((-309, QUAY, 0, -5850, 5400), (509, QUAY, 180, -5850, 5400), (1793, QUAY, 0, -3500, 5800), (4941, TERRACE, 0, -5650, 5500), (1862, TERRACE, 0, -5800, 5800)):
         y = low
@@ -375,7 +381,7 @@ def greenery():
         bushes.append((x, y, z - 2, dice.uniform(0.62, 0.98), None))
     grow("Grass in town", "Tuft", tufts, dice, 0.18, 0.2)
     grow("Oleander in town", "Shrub", bushes, dice, 0.12, 0.12)
-    over = [(x, y, z, dice.uniform(0.82, 1.05), yaw) for i, (x, y, z, yaw) in enumerate(RAILS) if i % 3 != 2]
+    over = [(x, y, z, dice.uniform(0.82, 1.05), yaw) for i, (x, y, z, yaw) in enumerate(RAILS) if i % 6 != 5]
     over += [(1806, y, TERRACE + 64, dice.uniform(0.9, 1.35), 0) for y in (-5480, -5060, -3350, -2390, -1690, -260, 430, 3560, 4010, 5010, 5420)]
     for i, petals in enumerate(PETALS):
         if over[i::len(PETALS)]:
@@ -418,7 +424,7 @@ def shop_lights():
 
 
 def bazaar():
-    for i, (y, dye) in enumerate(((-3300, "#e05463"), (-2750, "#56b8d8"), (-2050, "#5bc875"), (-1500, "#e0ab43"), (-300, "#db5094"), (250, "#8f6ee0"),
+    for i, (y, dye) in enumerate(((-3300, "#e05463"), (-2750, "#56b8d8"), (-2050, "#5bc875"), (-1500, "#e0ab43"), (-300, "#db5094"), (250, "#4a94ac"),
                                   (2200, "#e0774a"), (2800, "#4cc0ad"), (3700, "#e0bc43"))):
         put("Stall", 1430, y, QUAY, dye=dye, folder="Bazaar")
         put("Crate", 1560, y + 175, QUAY, yaw=i * 23, folder="Bazaar")
@@ -586,17 +592,17 @@ def title_view():
 
 
 def light():
-    """Late afternoon, with the sun over the sea. The eye adapts a little, between fixed limits, so it looks the same on every PC."""
+    """Late afternoon, with a low, golden sun over the sea: the light brings the color, and shadows are long. The eye adapts a little, between fixed limits, so it looks the same on every PC."""
     sun = spawn(unreal.DirectionalLight, 0, 0, 2000, folder="Light")
-    sun.set_actor_rotation(unreal.Rotator(pitch=-33, yaw=22), False)
+    sun.set_actor_rotation(unreal.Rotator(pitch=-21, yaw=22), False)
     rays = sun.get_component_by_class(unreal.DirectionalLightComponent)
     rays.set_mobility(unreal.ComponentMobility.MOVABLE)
-    rays.set_intensity(10.5)
+    rays.set_intensity(13.0)
     rays.set_light_color(unreal.LinearColor(1.0, 0.975, 0.93))
-    for name, value in dict(use_temperature=True, temperature=5400.0, atmosphere_sun_light=True, volumetric_scattering_intensity=4.0, light_source_angle=0.6).items():
+    for name, value in dict(use_temperature=True, temperature=5100.0, atmosphere_sun_light=True, volumetric_scattering_intensity=4.0, light_source_angle=0.6).items():
         rays.set_editor_property(name, value)
     air = spawn(unreal.SkyAtmosphere, 0, 0, 0, folder="Light").get_component_by_class(unreal.SkyAtmosphereComponent)
-    air.set_editor_property("sky_luminance_factor", unreal.LinearColor(0.85, 1.25, 2.0))
+    air.set_editor_property("sky_luminance_factor", unreal.LinearColor(1.0, 1.2, 1.65))
     air.set_editor_property("mie_scattering_scale", 0.0022)           # clean air after rain, so the sky is blue down to the horizon
     sky = spawn(unreal.SkyLight, 0, 0, 1500, folder="Light").get_component_by_class(unreal.SkyLightComponent)
     sky.set_mobility(unreal.ComponentMobility.MOVABLE)
@@ -606,6 +612,18 @@ def light():
     sky.set_editor_property("volumetric_scattering_intensity", 0.6)
     clouds = spawn(unreal.VolumetricCloud, 0, 0, 0, folder="Light").get_component_by_class(unreal.VolumetricCloudComponent)
     clouds.set_editor_property("visible_in_real_time_sky_captures", False)   # Water mirrors a blue sky then, not white clouds, and that saves half a millisecond.
+    clouds.set_editor_property("material", unreal.load_asset("/Game/Materials/MI_Clouds"))
+    for name, value in dict(layer_bottom_altitude=5.0, layer_height=9.0).items():                            # km
+        clouds.set_editor_property(name, value)
+    high = place_mesh(unreal.load_asset("/Engine/BasicShapes/Sphere"), 0, 0, 0)
+    high.set_actor_label("HighClouds")
+    high.set_folder_path("Light")
+    high.set_actor_scale3d(unreal.Vector(6000, 6000, 6000))
+    dome = high.static_mesh_component
+    dome.set_material(0, unreal.load_asset("/Game/Materials/M_HighClouds"))
+    dome.set_collision_profile_name("NoCollision")
+    for name, value in dict(cast_shadow=False, affect_distance_field_lighting=False, affect_dynamic_indirect_lighting=False).items():
+        dome.set_editor_property(name, value)
     fog = spawn(unreal.ExponentialHeightFog, 0, 0, 0, folder="Light").get_component_by_class(unreal.ExponentialHeightFogComponent)
     for name, value in dict(fog_density=0.003, fog_height_falloff=0.1, fog_cutoff_distance=250000.0, enable_volumetric_fog=True, volumetric_fog_scattering_distribution=0.65, volumetric_fog_albedo=unreal.Color(r=255, g=243, b=224, a=255),
                             volumetric_fog_extinction_scale=1.2, volumetric_fog_distance=7000.0).items():
@@ -631,11 +649,11 @@ GRADE = dict(
     auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.0,
     auto_exposure_min_brightness=0.1, auto_exposure_max_brightness=0.8, auto_exposure_speed_up=2.5, auto_exposure_speed_down=1.2,       # both limits in EV100
     local_exposure_shadow_contrast_scale=0.66, local_exposure_highlight_contrast_scale=0.85,
-    color_saturation=unreal.Vector4(1, 1, 1, 1.14), color_contrast=unreal.Vector4(1, 1, 1, 1.07),
-    color_gain_highlights=unreal.Vector4(1.04, 1.01, 0.96, 1.0),      # gold in the sun
+    color_saturation=unreal.Vector4(1, 1, 1, 1.08), color_contrast=unreal.Vector4(1, 1, 1, 1.07),
+    color_gain_highlights=unreal.Vector4(1.02, 1.00, 0.99, 1.0),      # gold in the sun
     color_gain_shadows=unreal.Vector4(0.94, 1.03, 1.08, 1.0),         # turquoise in the shade
     bloom_intensity=0.42, bloom_threshold=1.9,
-    color_grading_lut=unreal.load_asset("/Game/Materials/T_Vivid"), color_grading_intensity=0.4,   # made by Tools/blender/make_vivid.py
+    color_grading_lut=unreal.load_asset("/Game/Materials/T_Vivid"), color_grading_intensity=0.25,   # made by Tools/blender/make_vivid.py
     lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0, lumen_reflection_quality=1.0, lumen_max_roughness_to_trace_reflections=0.42,
     indirect_lighting_intensity=1.9, vignette_intensity=0.2, motion_blur_amount=0.0)
 

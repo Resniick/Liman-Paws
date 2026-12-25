@@ -679,9 +679,10 @@ bool FSeaScreenTest::RunTest(const FString& Parameters)
 	Picture(2.f, TEXT("Sun3.png"), false);
 	// Waves that hit the quay, over a few seconds, as close as the cat gets.
 	Look(FVector(-1440.f, 3180.f, 45.f), FVector(-1590.f, 3700.f, 10.f), 75.f);
-	for (int32 Number = 1; Number <= 6; ++Number)
+	// Only now and then a wave hits the quay, so watch for a while.
+	for (int32 Number = 1; Number <= 14; ++Number)
 	{
-		Picture(Number == 1 ? 2.f : 0.7f, FString::Printf(TEXT("Wave%d.png"), Number), false);
+		Picture(Number == 1 ? 2.f : 0.9f, FString::Printf(TEXT("Wave%d.png"), Number), false);
 	}
 	// The cat falls into the sea, and paddles.
 	Look(FVector(-1640.f, 2120.f, 45.f), FVector(-1950.f, 1900.f, -60.f), 70.f);

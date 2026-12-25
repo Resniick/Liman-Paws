@@ -10,7 +10,7 @@ F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT3
 # The swell, longest wave first: which way it runs (degrees from inland towards +Y), its length and its height above the middle, both in cm,
 # and how sharp its crest is (0 is a sine, 1 as sharp as it can be without folding over).
 SWELL = ((8, 2100, 15.0, 0.80), (-24, 1250, 11.0, 0.80), (37, 760, 7.5, 0.82), (-52, 440, 4.6, 0.82), (71, 270, 2.8, 0.80), (-14, 175, 1.7, 0.75))
-NEAR, FAR = 0.80, 1.9                                                 # how high they are by the quay and 90 m out, compared to that
+NEAR, FAR = 0.48, 1.05                                                # how high they are by the quay and 90 m out, compared to that
 TOP = 42.0                                                            # cm: whatever is higher is pressed down, or a pile of crests would wash over the pier
 
 # Boats lie still, and their boards are just above the water. Around them the sea is calm. Each is x, y and which way the boat points.

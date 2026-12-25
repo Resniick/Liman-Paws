@@ -161,8 +161,9 @@ system("NS_Paddle",
             rate=75.0, seconds=0.0, reach=unreal.Vector(250, 250, 160)))
 
 # Where waves hit the quay, the pier and the rocks: four metres of wall along Y, that stands on the +X side. The waves themselves say when, with the
-# same formula as the water. `HIT` is how hard the sea hits right now, 0 most of the time. The scale of the actor says how open to the sea it is.
-HIT = f"saturate(({height_code('Engine.Owner.Position.x', 'Engine.Owner.Position.y', 'Engine.Time')} - 0.15) / 0.55)"
+# same formula as the water. `HIT` is how hard the sea hits right now. Only the highest crests do: each place is hit about every 25 seconds, and half the
+# time nothing splashes anywhere. The scale of the actor says how open to the sea it is.
+HIT = f"saturate(({height_code('Engine.Owner.Position.x', 'Engine.Owner.Position.y', 'Engine.Time')} - 0.90) / 0.28)"
 CLOSE = "step(Engine.Owner.LODDistance, {})"                          # cm: further away nobody sees a drop
 HERE = "Engine.Owner.Position + float3(rand(36.0) - 26, rand(400.0) - 200, 10 + 26 * Particles.Strength)"
 OPEN = "Engine.Owner.Scale.x"
