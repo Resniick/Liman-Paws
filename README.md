@@ -12,14 +12,14 @@ reason, own a hang glider.
 |---|---|
 | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
-**Status: 0.2.2.** One harbor, six people, and four missions from an old cat who wants a warm house before winter.
+**Status: 0.2.3.** One harbor, six people, and four missions from an old cat who wants a warm house before winter.
 Diving, the hang glider, other animals and larger missions come later; see the [roadmap](docs/roadmap.md).
 
 ## Playing it
 
 You need 64-bit Windows 10 or 11 and a graphics card that supports DirectX 12.
 
-1. Download `LimanPaws-0.2.2-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases/latest).
+1. Download `LimanPaws-0.2.3-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases/latest).
    The other files there are for the game itself.
 2. Right-click it, choose **Extract All**, and open the folder. Playing from inside the zip does not work. Coming from
    0.2.0 or earlier? Use a new folder, one last time; your progress comes along.

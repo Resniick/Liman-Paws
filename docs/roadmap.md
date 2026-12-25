@@ -58,7 +58,7 @@ And after playing that:
 13. Clothes that give way to the cat, and a cat that keeps its head, tail and paws out of people
 14. Stopping at every edge, not only above water, and jumping down from it
 
-## After 0.2.2: sun, sea and color
+## 0.2.3: sun, sea and color
 
 The harbor looked dull and flat. What it is meant to look like now, with all numbers, is in [VISUAL_STYLE.md](../VISUAL_STYLE.md).
 
