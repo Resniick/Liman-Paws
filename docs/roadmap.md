@@ -88,5 +88,14 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
     strong he really is.
 - Swimming, and *Deep Turquoise*
 - Gliding, and *Cliffside Aviator*
-- The full town
+- The full town, asked for by the author on 2026-12-26:
+  - **A beach** with people sunbathing.
+  - **Seagulls.**
+  - **A wood** where the cat walks among the trees.
+  - **A little river** that runs down to the sea.
+  - **A mountain** with a path up it. At the top a secret viewpoint and a secret hang glider, with a mission to fly down from there.
+  - **A tram** through the town that the cat can ride, to another part of town and to the beach.
+  - **A secret way into the mountain.** Inside, a cats' nightclub: other cats, a cat DJ, nightclub lights and rave music for cats. The music
+    is our own, like all music here.
+  - **A house the cat can get into**, at least one, for instance through a window that someone forgot to close.
 - Release 1.0
