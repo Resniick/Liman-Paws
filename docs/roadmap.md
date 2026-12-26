@@ -102,5 +102,5 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
   - **A secret way into the mountain.** Inside, a cats' nightclub: other cats, a cat DJ, nightclub lights and rave music for cats. The music
     is our own, like all music here.
   - **A house the cat can get into**, at least one, for instance through a window that someone forgot to close.
-  - **A highway** outside the town with cars driving on it. The cat can take over a car and drive it to a nearby city.
+  - **A highway** outside the town with cars driving on it. The cat can take over a car and drive it to a nearby city. The car radio plays pop music, our own.
 - Release 1.0
