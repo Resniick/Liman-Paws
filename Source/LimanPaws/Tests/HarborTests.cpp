@@ -935,14 +935,16 @@ bool FStoryTest::RunTest(const FString& Parameters)
 	Tell(TEXT("World.Event.Caught.Mouse"), 4);
 	Visit();
 	Finish(true);
-	TestTrue(TEXT("Then the square: Pasha"), Active(TEXT("Mission.TerritorialDispute")));
+	TestFalse(TEXT("He has nothing more to ask"), Kaptan->HasNews());
+
 	const TArray<ARivalCat*> Rivals = All<ARivalCat>(Game);
 	UTEST_EQUAL("One rival", Rivals.Num(), 1);
 	TestTrue(TEXT("The cat can get to him"), Walk.Reaches(Rivals[0]->GetActorLocation(), 100.f, 30.f));
+	TestTrue(TEXT("Pasha has a mission of his own"), Rivals[0]->HasNews());
+	Rivals[0]->WhatToSay().OnEnd(true);
+	TestTrue(TEXT("Accepted"), Active(TEXT("Mission.TerritorialDispute")));
 	Tell(TEXT("World.Event.Standoff.Won"), 1);
-	Visit();
-	Finish(true);
-	TestFalse(TEXT("He has nothing more to ask"), Kaptan->HasNews());
+	TestFalse(TEXT("and done"), Active(TEXT("Mission.TerritorialDispute")));
 	return true;
 }
 

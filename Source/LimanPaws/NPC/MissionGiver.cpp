@@ -56,7 +56,7 @@ const UMissionDataAsset* AMissionGiver::GetNextOffer() const
 	TArray<const UMissionDataAsset*> Open;
 	for (const UMissionDataAsset* Mission : Missions->GetMissions())
 	{
-		if (Missions->CanStart(*Mission))
+		if (Mission->GiverId.IsNone() && Missions->CanStart(*Mission))
 		{
 			Open.Add(Mission);
 		}
@@ -75,7 +75,7 @@ bool AMissionGiver::HasNews() const
 	return GetNextOffer() || Game->GetSubsystem<UMissionSubsystem>()->GetMissions().ContainsByPredicate([&Save](const UMissionDataAsset* Mission)
 	{
 		const FSavedMission Saved = Save.Missions.FindRef(Mission->MissionTag);
-		return Saved.bComplete && !Saved.bThanked;
+		return Mission->GiverId.IsNone() && Saved.bComplete && !Saved.bThanked;
 	});
 }
 
@@ -93,7 +93,7 @@ FTalk AMissionGiver::WhatToSay() const
 	for (const UMissionDataAsset* Mission : Missions->GetMissions())
 	{
 		const FSavedMission Saved = Save.Missions.FindRef(Mission->MissionTag);
-		if (Saved.bComplete && !Saved.bThanked)
+		if (Mission->GiverId.IsNone() && Saved.bComplete && !Saved.bThanked)
 		{
 			Talk.Lines.Append(Mission->Thanks);
 			Thanked.Add(Mission->MissionTag);
@@ -110,7 +110,7 @@ FTalk AMissionGiver::WhatToSay() const
 	{
 		for (const UMissionDataAsset* Mission : Missions->GetMissions())
 		{
-			if (Missions->GetStatus(Mission->MissionTag) == EMissionStatus::Active)
+			if (Mission->GiverId.IsNone() && Missions->GetStatus(Mission->MissionTag) == EMissionStatus::Active)
 			{
 				Talk.Lines.Append(Mission->Reminder);
 			}

@@ -8,6 +8,7 @@
 #include "Mission/MissionObjective.h"
 #include "Mission/MissionSubsystem.h"
 #include "NPC/HumanCharacter.h"
+#include "Animals/RivalCat.h"
 #include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
 
@@ -66,6 +67,12 @@ namespace LimanBookView
 				Place.Kind = FMapPlace::EKind::Giver;
 				Place.Name = Giver->DisplayName;
 				Place.bMarked = Giver->HasNews();
+			}
+			else if (const ARivalCat* Rival = Cast<ARivalCat>(*It))
+			{
+				Place.Kind = FMapPlace::EKind::Giver;
+				Place.Name = Rival->DisplayName;
+				Place.bMarked = Rival->HasNews();
 			}
 			else if (const AHumanCharacter* Person = Cast<AHumanCharacter>(*It))
 			{

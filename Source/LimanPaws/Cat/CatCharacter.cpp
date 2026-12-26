@@ -7,6 +7,7 @@
 #include "Cat/CatClimbComponent.h"
 #include "Cat/CatControls.h"
 #include "Cat/CatEdgeComponent.h"
+#include "Cat/CatFightComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
@@ -61,6 +62,7 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 	Climb = CreateDefaultSubobject<UCatClimbComponent>(TEXT("Climb"));
 	Voice = CreateDefaultSubobject<UCatVoiceComponent>(TEXT("Voice"));
 	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("Interaction"));
+	Fight = CreateDefaultSubobject<UCatFightComponent>(TEXT("Fight"));
 
 	Pose = CreateDefaultSubobject<UCatPoseComponent>(TEXT("Pose"));
 	Pose->SetupAttachment(GetCapsuleComponent());
@@ -82,6 +84,11 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 
 void ACatCharacter::Jump()
 {
+	if (Fight->IsFighting())
+	{
+		Fight->Dodge();
+		return;
+	}
 	if (Climb->IsClimbing())
 	{
 		Climb->LetGo();
@@ -235,7 +242,7 @@ void ACatCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 
 	Input->BindActionValueLambda(Controls->Meow, ETriggerEvent::Started, [this](const FInputActionValue&) { Behavior->RequestAction(ECatAction::Meow); });
 	Input->BindActionValueLambda(Controls->Swipe, ETriggerEvent::Started, [this](const FInputActionValue&) { Behavior->RequestAction(ECatAction::Swipe); });
-	Input->BindActionValueLambda(Controls->Interact, ETriggerEvent::Started, [this](const FInputActionValue&) { Interaction->Interact(); });
+	Input->BindActionValueLambda(Controls->Interact, ETriggerEvent::Started, [this](const FInputActionValue&) { Fight->IsFighting() ? Fight->End() : void(Interaction->Interact()); });
 
 	// Held: asked for every frame, so the cat starts as soon as it can.
 	for (const TPair<UInputAction*, ECatAction>& Held : { TPair<UInputAction*, ECatAction>(Controls->Purr, ECatAction::Purr), TPair<UInputAction*, ECatAction>(Controls->Groom, ECatAction::Groom), TPair<UInputAction*, ECatAction>(Controls->Arch, ECatAction::Arch) })

@@ -27,6 +27,7 @@ private:
 	TSharedRef<SWidget> MakeBody();
 	TSharedRef<SWidget> MakeMeter();
 	TSharedRef<SWidget> MakeStandoff();
+	TSharedRef<SWidget> MakeMoves();
 	TSharedRef<SWidget> MakeBanner();
 	TSharedRef<SWidget> MakeMark();
 	void UpdateMark(const APlayerController& Controller, const FGeometry& Geometry);

@@ -28,6 +28,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mission", meta = (MultiLine = true))
 	FText Purpose;
 
+	/** The PersonId of the rival cat who offers this. Empty means the old cat on the quay. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talk")
+	FName GiverId;
+
 	/** What the giver says when asking for this, one page each. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Talk", meta = (MultiLine = true))
 	TArray<FText> Offer;

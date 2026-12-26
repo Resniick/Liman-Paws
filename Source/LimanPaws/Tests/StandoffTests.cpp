@@ -38,7 +38,7 @@ bool FStandoffWinTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStandoffLoseTest, "LimanPaws.Animals.Standoff.StandingThereLosesAndGroomingRestores", LimanTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStandoffLoseTest, "LimanPaws.Animals.Standoff.StandingThereLoses", LimanTestFlags)
 
 bool FStandoffLoseTest::RunTest(const FString&)
 {
@@ -50,9 +50,8 @@ bool FStandoffLoseTest::RunTest(const FString&)
 		End = Standoff.Advance(Frame, false, 60.f);
 	}
 	TestTrue(TEXT("Standing in reach and doing nothing loses"), End == EEnd::Lost);
-	TestFalse(TEXT("No nerve for another go"), Standoff.IsReady());
-	Standoff.Groom(3.f);
-	TestTrue(TEXT("until it has groomed"), Standoff.IsReady());
+	Standoff.Begin();
+	TestEqual(TEXT("and the next fight starts fresh"), Standoff.Mine, 1.f);
 	return true;
 }
 
@@ -67,23 +66,52 @@ bool FStandoffMovesTest::RunTest(const FString&)
 	Standoff.Swipe(200.f);
 	TestEqual(TEXT("From far off it is only air"), Standoff.Mine, 0.85f, 0.001f);
 
-	Standoff.Hiss();
-	const float After = Standoff.His;
-	Standoff.Hiss();
-	TestTrue(TEXT("A hiss unsettles him, once"), After < 1.f && Standoff.His == After);
-
-	const auto Struck = [this](bool bArched)
+	const auto Struck = [](bool bBlocks, float Distance)
 	{
 		FStandoff Other;
 		Other.Begin();
-		Until(Other, EBeat::Open, 60.f, bArched);
+		Until(Other, EBeat::Lifting, 60.f);
+		Until(Other, EBeat::Open, Distance, bBlocks);
 		return 1.f - Other.Mine;
 	};
-	TestTrue(TEXT("An arched back takes the sting out of his paw"), Struck(true) < Struck(false));
+	TestTrue(TEXT("Blocking takes the sting out of his paw"), Struck(true, 60.f) < Struck(false, 60.f) / 2.f);
+	TestEqual(TEXT("Jumping back takes all of it"), Struck(false, 120.f), 0.f);
 
-	TestTrue(TEXT("Walking away ends it"), Standoff.Advance(Frame, false, 400.f) == EEnd::Left && !Standoff.bOn);
 	Standoff.Begin();
-	TestEqual(TEXT("and next time he is fresh"), Standoff.His, 1.f);
+	Until(Standoff, EBeat::Lifting, 60.f);
+	for (int32 Frames = 0; Frames < 1200; ++Frames)
+	{
+		Standoff.Advance(Frame, true, 60.f);
+		if (Standoff.Beat == EBeat::Watching)
+		{
+			break;
+		}
+	}
+	TestTrue(TEXT("Blocking for ever never wins"), Standoff.His == 1.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStandoffLessonTest, "LimanPaws.Animals.Standoff.ALessonWaitsForTheCat", LimanTestFlags)
+
+bool FStandoffLessonTest::RunTest(const FString&)
+{
+	FStandoff Standoff;
+	Standoff.Begin(true);
+	const auto Wait = [&Standoff](float Seconds, bool bBlocks)
+	{
+		for (int32 Frames = 0; Frames < Seconds / Frame; ++Frames)
+		{
+			Standoff.Advance(Frame, bBlocks, 60.f);
+		}
+	};
+	Wait(10.f, false);
+	TestTrue(TEXT("His paw stays up"), Standoff.Beat == EBeat::Lifting && Standoff.Mine == 1.f);
+	Wait(0.5f, true);
+	TestTrue(TEXT("until the cat blocks"), Standoff.Beat == EBeat::Open);
+	Wait(10.f, false);
+	TestTrue(TEXT("and he stays off balance"), Standoff.Beat == EBeat::Open);
+	Standoff.Swipe(60.f);
+	TestTrue(TEXT("until it swipes, which ends the lesson"), Standoff.His < 1.f && !Standoff.bLesson);
 	return true;
 }
 

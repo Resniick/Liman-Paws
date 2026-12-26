@@ -1,5 +1,7 @@
 #include "Cat/CatBehaviorComponent.h"
 
+#include "Cat/CatFightComponent.h"
+
 #include "Cat/CatClimbComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -64,6 +66,11 @@ void UCatBehaviorComponent::EndPlay(const EEndPlayReason::Type Reason)
 
 bool UCatBehaviorComponent::RequestAction(ECatAction Action)
 {
+	const UCatFightComponent* Fight = GetOwner()->FindComponentByClass<UCatFightComponent>();
+	if (Fight && Fight->IsFighting() && Action != ECatAction::Swipe && Action != ECatAction::Arch)
+	{
+		return false;
+	}
 	if (Action == Current && Current != ECatAction::None)
 	{
 		return true;

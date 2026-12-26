@@ -54,6 +54,7 @@ void SLimanHud::Construct(const FArguments& Arguments)
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(EdgeMargin, 0.f, EdgeMargin, 90.f) [ MakeHint() ]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 140.f, 0.f, 0.f) [ MakeBanner() ]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, EdgeMargin, 0.f, 0.f) [ MakeStandoff() ]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, EdgeMargin) [ MakeMoves() ]
 	];
 }
 
@@ -93,6 +94,7 @@ TSharedRef<SWidget> SLimanHud::MakeMission()
 		+ SVerticalBox::Slot().AutoHeight().Padding(4.f, 10.f, 0.f, 0.f)
 		[
 			SNew(SHorizontalBox)
+			.Visibility_Lambda([this] { return ShowIf(View.Rival.IsEmpty()); })
 			+ SHorizontalBox::Slot().AutoWidth() [ Key(TEXT("Q"), LOCTEXT("View", "View"), LOCTEXT("Missions", "Missions")) ]
 			+ SHorizontalBox::Slot().AutoWidth() [ Key(TEXT("M"), LOCTEXT("DPadUp", "D-pad up"), LOCTEXT("Map", "Map")) ]
 		];
@@ -142,7 +144,10 @@ TSharedRef<SWidget> SLimanHud::MakeHint()
 				[ Text(TAttribute<FText>::CreateLambda([this] { return KeyText; }), 15, true, LimanStyle::DeepSea) ]
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[ Text(TAttribute<FText>::CreateLambda([this] { return View.Hint; }), 15) ]
+			[
+				SNew(STextBlock).Text_Lambda([this] { return View.Hint; }).ColorAndOpacity(LimanStyle::Cream)
+				.Font_Lambda([this] { return View.Rival.IsEmpty() ? LimanStyle::Font(15) : LimanStyle::Font(24, true); })
+			]
 		];
 }
 
@@ -170,6 +175,40 @@ TSharedRef<SWidget> SLimanHud::MakeStandoff()
 			+ SHorizontalBox::Slot().AutoWidth() [ Nerve(LOCTEXT("Yours", "Your nerve"), &FHudView::MyNerve, LimanStyle::Turquoise) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(30.f, 0.f, 0.f, 0.f) [ Nerve(TAttribute<FText>::CreateLambda([this] { return View.Rival; }), &FHudView::HisNerve, LimanStyle::Terracotta) ]
 		];
+}
+
+TSharedRef<SWidget> SLimanHud::MakeMoves()
+{
+	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	const auto Move = [this, &Row](TObjectPtr<UInputAction> UCatControls::* Action, const FText& Does)
+	{
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f)
+		[
+			SNew(SBorder).BorderImage(LimanStyle::Panel()).Padding(FMargin(12.f, 8.f))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBorder).BorderImage(LimanStyle::KeyCap()).Padding(FMargin(10.f, 4.f))
+					[
+						Text(TAttribute<FText>::CreateLambda([this, Action]
+						{
+							const APlayerController* Controller = Player.Get();
+							const ACatCharacter* Cat = Controller ? Cast<ACatCharacter>(Controller->GetPawn()) : nullptr;
+							return Cat ? Cat->GetControls().GetKeyText(Cat->GetControls().*Action, bGamepad) : FText::GetEmpty();
+						}), 15, true, LimanStyle::DeepSea)
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f) [ Text(Does, 15, true) ]
+			]
+		];
+	};
+	Move(&UCatControls::Swipe, LOCTEXT("MoveSwipe", "Swipe"));
+	Move(&UCatControls::Arch, LOCTEXT("MoveBlock", "Block (hold)"));
+	Move(&UCatControls::Jump, LOCTEXT("MoveDodge", "Jump back"));
+	Move(&UCatControls::Interact, LOCTEXT("MoveLeave", "Walk away"));
+	Row->SetVisibility(TAttribute<EVisibility>::CreateLambda([this] { return ShowIf(!View.Rival.IsEmpty()); }));
+	return Row;
 }
 
 TSharedRef<SWidget> SLimanHud::MakeMeter()
@@ -257,7 +296,7 @@ TSharedRef<SWidget> SLimanHud::MakeMark()
 
 void SLimanHud::UpdateMark(const APlayerController& Controller, const FGeometry& Geometry)
 {
-	const AMissionGiver* Giver = View.Giver.Get();
+	const AActor* Giver = View.Giver.Get();
 	if (!Giver || !Controller.PlayerCameraManager)
 	{
 		return;
@@ -270,7 +309,7 @@ void SLimanHud::UpdateMark(const APlayerController& Controller, const FGeometry&
 	const bool bInFront = Seen.X > 0.f && Controller.ProjectWorldLocationToScreen(Head, Pixels, true);
 	MarkAt = PlaceMark(Pixels / Geometry.Scale, bInFront, Seen.Y > 0.f, Geometry.GetLocalSize());
 	const int32 Meters = FMath::RoundToInt(FVector::Dist(Head, Controller.GetPawn()->GetActorLocation()) / 100.f);
-	MarkText = Meters > 5 ? FText::Format(LOCTEXT("Away", "{0}, {1} m"), Giver->DisplayName, Meters) : Giver->DisplayName;
+	MarkText = Meters > 5 ? FText::Format(LOCTEXT("Away", "{0}, {1} m"), View.GiverName, Meters) : View.GiverName;
 }
 
 void SLimanHud::ShowMissionComplete(const FText& Title)

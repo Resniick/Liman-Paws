@@ -12,7 +12,7 @@ reason, own a hang glider.
 |---|---|
 | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
-**Status: 0.2.3, with 0.3 under way.** One harbor, six people, mice and a guard dog in the bazaar, a rival cat in the square, and six missions from
+**Status: 0.2.3, with 0.3 under way.** One harbor, six people, mice and a guard dog in the bazaar, a rival cat in the square, and six missions, most of them from
 an old cat who wants a warm house before winter. Diving, the hang glider and more missions come later; see the [roadmap](docs/roadmap.md).
 
 ## Playing it
@@ -47,13 +47,16 @@ window can stay black for up to half a minute while the game gets its graphics r
 | Talk, take or give | T | LB |
 | Groom (hold) | R | D-pad down |
 | Swipe | Left click | RB |
-| Arch your back (hold) | Right click | LT |
+| Arch your back, or block in a fight (hold) | Right click | LT |
 | Missions | Q | View |
 | Map | M | D-pad up |
 | Pause | Esc | Menu |
 
 Start by talking to **Kaptan**, the old cat with one eye who sits on the quay. The town is voting on a house for its
 cats, and he knows how to win the vote. A golden mark shows where he is when he has something to say.
+
+**Pasha**, the black and white tom up in the square, will fight you if you ask. Watch his paw: block it or jump back,
+then swipe while he is off balance.
 
 How to win someone over: meow once nearby, walk up while they are curious, and hold the rub button. If someone is
 annoyed, grooming nearby calms them again. Two people in the harbor are grumpy and want something shiny first.

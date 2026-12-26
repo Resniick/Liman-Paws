@@ -67,15 +67,15 @@ MISSIONS = [
         thanks=["Four! The man with the sacks gave me a whole sardine. I saved you the smell."],
         step=(unreal.Objective_CountEvent, "Catch mice in the bazaar", dict(event_tag="World.Event.Caught.Mouse", required_count=4))),
     dict(
-        file="DA_Mission_TerritorialDispute", tag=DISPUTE, title="Territorial Dispute", needs=[BANDIT],
-        description="Stare down Pasha, who has taken the best corner of the square. Arch your back at him, and swipe when he is off balance.",
-        purpose="A cat with a house has a town to share. Pasha does not share.",
-        offer=["Word has got about. Pasha, up in the square, says a cat who sleeps indoors has given up any claim to it.",
-               "Arch your back and let him look. When his paw goes up, step back, or stand tall and take it. When he has swung, he sways. That is when.",
-               "No claws. We're not dogs. If your nerve goes, walk away, have a wash and try again. Will you?"],
-        reminder=["Wait for the paw. Swipe after it, not before. And if you lose your nerve, groom, well out of his sight."],
-        thanks=["He lay down? And looked the other way? Little one, from Pasha that is a written apology."],
-        step=(unreal.Objective_CountEvent, "Stare down Pasha in the square", dict(event_tag="World.Event.Standoff.Won", required_count=1))),
+        file="DA_Mission_TerritorialDispute", tag=DISPUTE, title="Territorial Dispute", needs=[], giver="Pasha",
+        description="Pasha has taken the best corner of the square, and he wants a fight. Talk to him.",
+        purpose="A cat with a town has to hold on to a bit of it.",
+        offer=["Well, well. The new one. This is my corner, and that is my sun on it.",
+               "Want it? Then we settle it like cats. When my paw goes up, block me or jump back. When I wobble, get your swipe in.",
+               "No claws. We're not dogs. Well?"],
+        reminder=["Still want my corner? Watch the paw."],
+        thanks=["All right, all right. Keep the corner. I was done with it anyway. ...The left side of it."],
+        step=(unreal.Objective_CountEvent, "Beat Pasha in the square", dict(event_tag="World.Event.Standoff.Won", required_count=1))),
 ]
 
 
@@ -85,7 +85,7 @@ def tags(names):
     return made
 
 
-def make(file, tag, title, needs, description, purpose, offer, reminder, thanks, step):
+def make(file, tag, title, needs, description, purpose, offer, reminder, thanks, step, giver="None"):
     path = f"{FOLDER}/{file}"
     liman_assets.clear_for(path)
     factory = unreal.DataAssetFactory()
@@ -102,7 +102,7 @@ def make(file, tag, title, needs, description, purpose, offer, reminder, thanks,
         objective.set_editor_property(name, value)
     for name, value in dict(mission_tag=liman_assets.tag(tag), title=title, description=description, purpose=purpose, offer=offer,
                             reminder=reminder, thanks=thanks, prerequisite_tags=tags(needs), objectives=[objective],
-                            music_mood=liman_assets.tag("Music.Mood.Ambient")).items():
+                            music_mood=liman_assets.tag("Music.Mood.Ambient"), giver_id=giver).items():
         asset.set_editor_property(name, value)
     liman_assets.save(asset, path)
 

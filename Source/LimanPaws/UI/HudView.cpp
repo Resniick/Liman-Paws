@@ -5,6 +5,7 @@
 #include "Cat/CatCharacter.h"
 #include "Cat/CatClimbComponent.h"
 #include "Cat/CatControls.h"
+#include "Cat/CatFightComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatStaminaComponent.h"
@@ -92,21 +93,33 @@ FHudView ReadHud(const ACatCharacter& Cat)
 	}
 
 	constexpr float NewsRange = 2500.f; // cm
-	for (TActorIterator<AMissionGiver> It(Cat.GetWorld()); It; ++It)
+	const auto Lead = [&View, &Cat](const AActor& Who, const FText& Name, const FText& Prompt, const FText& Where)
 	{
-		if (!It->HasNews())
-		{
-			continue;
-		}
 		if (View.MissionTitle.IsEmpty())
 		{
-			View.MissionTitle = It->GetPrompt();
-			View.MissionStep = It->Whereabouts;
-			View.Giver = *It;
+			View.MissionTitle = Prompt;
+			View.MissionStep = Where;
 		}
-		else if (FVector::Dist2D(It->GetActorLocation(), Cat.GetActorLocation()) < NewsRange)
+		else if (FVector::Dist2D(Who.GetActorLocation(), Cat.GetActorLocation()) >= NewsRange)
 		{
-			View.Giver = *It;
+			return;
+		}
+		View.Giver = &Who;
+		View.GiverName = Name;
+	};
+	for (TActorIterator<AMissionGiver> It(Cat.GetWorld()); It; ++It)
+	{
+		if (It->HasNews())
+		{
+			Lead(**It, It->DisplayName, It->GetPrompt(), It->Whereabouts);
+		}
+	}
+	const ARivalCat* Fought = Cast<ARivalCat>(Cat.GetFight()->GetOpponent());
+	for (TActorIterator<ARivalCat> It(Cat.GetWorld()); It; ++It)
+	{
+		if (It->HasNews())
+		{
+			Lead(**It, It->DisplayName, It->GetPrompt(), It->PlaceName);
 		}
 	}
 
@@ -121,51 +134,30 @@ FHudView ReadHud(const ACatCharacter& Cat)
 		View.Affection = Person->GetMoodTrust()->GetAffection() / UMoodTrustComponent::FullAffection;
 	}
 
-	// Another cat comes before everything else.
-	const ARivalCat* Rival = nullptr;
-	constexpr float StaredAt = 300.f; // cm
-	for (TActorIterator<ARivalCat> It(Cat.GetWorld()); It; ++It)
+	// A fight takes over the screen.
+	if (Fought)
 	{
-		if (It->GetStandoff().bOn || (!It->IsBeaten() && UCatInterestComponent::GroundDistance(It->GetActorLocation(), Cat.GetActorLocation()) < StaredAt))
-		{
-			Rival = *It;
-		}
-	}
-
-	if (Rival)
-	{
-		const FStandoff& Standoff = Rival->GetStandoff();
+		const FStandoff& Standoff = Fought->GetStandoff();
+		View.MissionTitle = FText::GetEmpty();
+		View.Giver = nullptr;
 		View.Person = nullptr;
-		if (Standoff.bOn)
+		View.Rival = Fought->DisplayName;
+		View.MyNerve = Standoff.Mine;
+		View.HisNerve = Standoff.His;
+		switch (Standoff.Beat)
 		{
-			View.Rival = Rival->DisplayName;
-			View.MyNerve = Standoff.Mine;
-			View.HisNerve = Standoff.His;
-			switch (Standoff.Beat)
-			{
-			case FStandoff::EBeat::Lifting:
-				View.Hint = LOCTEXT("Dodge", "His paw is up: step back, or hold your back up");
-				View.HintAction = Cat.GetControls().Arch;
-				break;
-			case FStandoff::EBeat::Open:
-				View.Hint = LOCTEXT("Now", "He is off balance: swipe!");
-				View.HintAction = Cat.GetControls().Swipe;
-				break;
-			default:
-				View.Hint = LOCTEXT("Stare", "Hold your back up and wait for his paw");
-				View.HintAction = Cat.GetControls().Arch;
-				break;
-			}
-		}
-		else if (Standoff.IsReady())
-		{
-			View.Hint = FText::Format(LOCTEXT("Challenge", "Arch your back at {0}"), Rival->DisplayName);
+		case FStandoff::EBeat::Lifting:
+			View.Hint = Standoff.bLesson ? LOCTEXT("LearnBlock", "His paw is up. Hold to block, or jump back")
+				: LOCTEXT("Block", "Block!");
 			View.HintAction = Cat.GetControls().Arch;
-		}
-		else
-		{
-			View.Hint = LOCTEXT("Recover", "Step back and groom to get your nerve again");
-			View.HintAction = Cat.GetControls().Groom;
+			break;
+		case FStandoff::EBeat::Open:
+			View.Hint = Standoff.bLesson ? LOCTEXT("LearnSwipe", "He is off balance. Now swipe!") : LOCTEXT("Swipe", "Swipe!");
+			View.HintAction = Cat.GetControls().Swipe;
+			break;
+		default:
+			View.Hint = Standoff.bLesson ? LOCTEXT("LearnWait", "Wait for him to lift a paw") : LOCTEXT("Wait", "Wait...");
+			break;
 		}
 	}
 	else if (const IInteractable* Usable = Cast<IInteractable>(Cat.GetInteraction()->GetFocused()))

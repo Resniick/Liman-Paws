@@ -59,6 +59,11 @@ private:
 	void LookFromTitleView();
 	void EndTalk();
 
+	/** While the cat fights, the camera watches from the side and the cat does not walk or look around. */
+	void WatchFight();
+
+	bool IsFighting() const;
+
 	/** Gives the mouse and keys to whatever is in front: the menu, a conversation or the game. */
 	void UpdateFocus();
 
@@ -77,4 +82,5 @@ private:
 	TObjectPtr<ACameraActor> TalkCamera;
 
 	TWeakObjectPtr<AActor> TalkingWith;
+	bool bWatchingFight = false;
 };

@@ -34,19 +34,19 @@ Lies in the bazaar. Gets up for a fast or loud cat and chases it to a safe spot.
 
 ## Rival cat
 
-As in the first design: arch, hiss and timed swipes against its nerve. Losing means retreat, groom and try again.
-He is called Pasha, black with a white front, and has a corner of the square. All that follows is **(my call)**.
+A reaction duel, the author's choice on 2026-12-26 over a free brawl. The first build started a standoff by arching near
+him, and it was not clear what to do. He is called Pasha, black with a white front, and has a corner of the square. The
+details below are **(my call)**.
 
-- Both cats have nerve, and whoever runs out first gives way. Nobody is hurt.
-- Arching your back or hissing near him starts it. So does coming too close.
-- He goes round three beats: he watches (arched, side on), lifts a paw, and then sways off balance.
-- A swipe while he sways costs him a quarter. A swipe at any other time costs you some. One swipe to a sway.
-- His paw costs you a quarter, less if your back is up, nothing if you have stepped back. An arched back also wears him
-  down slowly, and a hiss a little, not more than once every three seconds.
-- Walking off ends it. Your nerve comes back slowly by itself, and quickly if you groom away from him.
-- Beaten, he lies down and looks the other way. A minute later, with the cat gone, he is back.
-- While it lasts, the music is the fight music. It is the standoff that says so, not the mission, so strolling about
-  with the mission open stays calm.
+- He is someone to talk to, with a "!" and a mission of his own, open from the start. Accepting it starts the fight.
+- In a fight the camera watches from the side, the cat does not walk about, and the moves stay on screen: swipe,
+  block (arched back), jump back, walk away.
+- He goes round three beats: he watches, lifts a paw, and then sways off balance. The screen says which.
+- A swipe while he sways costs him a quarter of his nerve. A swipe at any other time costs you some.
+- His paw costs you a quarter, very little if you block, nothing if you jump back.
+- Your first fight waits for you: his paw stays up until you defend, and he sways until you swipe.
+- Losing is only until the next go. Beaten, he lies down for half a minute, and after that he will fight again for fun.
+- While it lasts, the music is the fight music.
 - Winning sends `World.Event.Standoff.Won`, so this mission too is "Count an event", data only.
 
 The rules are one struct, `FStandoff`, apart from how either cat looks, so they are tested without a world and tuned in

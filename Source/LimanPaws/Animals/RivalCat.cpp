@@ -1,21 +1,28 @@
 #include "Animals/RivalCat.h"
 
+#include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatCharacter.h"
+#include "Cat/CatFightComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatPoseComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Core/GameEventSubsystem.h"
+#include "Core/LimanPlayerController.h"
+#include "Core/LimanSaveGame.h"
+#include "Core/LimanSaveSubsystem.h"
 #include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "Engine/GameInstance.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Mission/MissionDataAsset.h"
+#include "Mission/MissionSubsystem.h"
+
+#define LOCTEXT_NAMESPACE "Rival"
 
 namespace LimanRival
 {
-	constexpr float Challenged = 250.f; // cm: an arched back or a hiss this close is taken up
-	constexpr float TooClose = 140.f;   // cm: and this close he starts it himself
-	constexpr float GroomsBeyond = 200.f; // cm
+	constexpr float LastWord = 1.5f; // seconds after a fight before he speaks
 }
 
 ARivalCat::ARivalCat()
@@ -39,19 +46,19 @@ void ARivalCat::BeginPlay()
 {
 	Super::BeginPlay();
 	HomeYaw = GetActorRotation().Yaw;
-	CatHandle = GetGameInstance()->GetSubsystem<UGameEventSubsystem>()->Subscribe(LimanTags::Cat_Action,
-		FOnLimanEvent::FDelegate::CreateUObject(this, &ARivalCat::HandleCat));
+	SwipeHandle = GetGameInstance()->GetSubsystem<UGameEventSubsystem>()->Subscribe(LimanTags::Cat_Action_Swipe,
+		FOnLimanEvent::FDelegate::CreateUObject(this, &ARivalCat::HandleSwipe));
 }
 
 void ARivalCat::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (Standoff.bOn && GetGameInstance())
-	{
-		Tell(LimanTags::World_Event_Standoff_Over); // or the fight music plays on
-	}
 	if (UGameEventSubsystem* Events = GetGameInstance() ? GetGameInstance()->GetSubsystem<UGameEventSubsystem>() : nullptr)
 	{
-		Events->Unsubscribe(CatHandle);
+		if (Standoff.bOn)
+		{
+			Tell(LimanTags::World_Event_Standoff_Over); // or the fight music plays on
+		}
+		Events->Unsubscribe(SwipeHandle);
 	}
 	Super::EndPlay(Reason);
 }
@@ -61,85 +68,165 @@ FGameplayTag ARivalCat::GetPossibleEvent() const
 	return bBeaten ? FGameplayTag() : LimanTags::World_Event_Standoff_Won;
 }
 
-void ARivalCat::Tick(float DeltaSeconds)
+const UMissionDataAsset* ARivalCat::FindMission() const
 {
-	Super::Tick(DeltaSeconds);
-	if (!Cat.IsValid())
+	const UGameInstance* Game = GetGameInstance();
+	if (!Game)
 	{
-		TActorIterator<ACatCharacter> It(GetWorld());
-		if (!It)
-		{
-			return;
-		}
-		Cat = *It;
+		return nullptr;
 	}
-	const float Distance = UCatInterestComponent::GroundDistance(GetActorLocation(), Cat->GetActorLocation());
-	Arched -= DeltaSeconds;
-	if (bBeaten)
+	const UMissionSubsystem* Missions = Game->GetSubsystem<UMissionSubsystem>();
+	const ULimanSaveGame& Save = Game->GetSubsystem<ULimanSaveSubsystem>()->Get();
+	for (const UMissionDataAsset* Mission : Missions->GetMissions())
 	{
-		Wait -= DeltaSeconds;
-		if (Wait <= 0.f && Distance >= BackDistance)
+		const FSavedMission Saved = Save.Missions.FindRef(Mission->MissionTag);
+		if (Mission->GiverId == PersonId && ((Saved.bComplete && !Saved.bThanked) || Missions->CanStart(*Mission)
+			|| Missions->GetStatus(Mission->MissionTag) == EMissionStatus::Active))
 		{
-			bBeaten = false;
-			Interest->RegisterComponent();
-			SetActorRotation(FRotator(0.f, HomeYaw, 0.f));
+			return Mission;
 		}
 	}
-	else if (!Standoff.bOn && Standoff.IsReady() && Distance <= LimanRival::TooClose)
+	return nullptr;
+}
+
+bool ARivalCat::HasNews() const
+{
+	const UMissionDataAsset* Mission = FindMission();
+	return Mission && GetGameInstance()->GetSubsystem<UMissionSubsystem>()->GetStatus(Mission->MissionTag) != EMissionStatus::Active;
+}
+
+FTalk ARivalCat::WhatToSay() const
+{
+	const UMissionSubsystem* Missions = GetGameInstance()->GetSubsystem<UMissionSubsystem>();
+	const UMissionDataAsset* Mission = FindMission();
+	const bool bThanks = Mission && Missions->GetStatus(Mission->MissionTag) == EMissionStatus::Complete;
+	FTalk Talk;
+	Talk.Who = DisplayName;
+	if (bThanks)
 	{
-		Challenge();
+		Talk.Lines = Mission->Thanks;
 	}
 	else
 	{
-		bool bStruck = false;
-		const FStandoff::EEnd End = Standoff.Advance(DeltaSeconds, Arched > 0.f, Distance, &bStruck);
-		if (bStruck)
+		if (bGloat)
 		{
-			Pose->Strike();
-			Say(Hiss);
+			Talk.Lines.Add(LOCTEXT("Gloat", "Ha! Back so soon? Watch the paw this time."));
 		}
-		Settle(End);
+		else if (!Mission)
+		{
+			Talk.Lines.Add(LOCTEXT("Again", "You again. I was not ready last time. Another go?"));
+		}
+		else
+		{
+			Talk.Lines = Missions->CanStart(*Mission) ? Mission->Offer : Mission->Reminder;
+		}
+		Talk.Yes = LOCTEXT("Fight", "Let's fight");
+		Talk.No = LOCTEXT("NotNow", "Not now");
+	}
+
+	Talk.OnEnd = [Me = TWeakObjectPtr<ARivalCat>(const_cast<ARivalCat*>(this)), Mission = TWeakObjectPtr<const UMissionDataAsset>(Mission), bThanks](bool bYes)
+	{
+		if (!Me.IsValid())
+		{
+			return;
+		}
+		if (bThanks && Mission.IsValid())
+		{
+			ULimanSaveSubsystem* Saves = Me->GetGameInstance()->GetSubsystem<ULimanSaveSubsystem>();
+			Saves->Get().Missions.FindOrAdd(Mission->MissionTag).bThanked = true;
+			Saves->Write();
+		}
+		else if (bYes)
+		{
+			UMissionSubsystem* All = Me->GetGameInstance()->GetSubsystem<UMissionSubsystem>();
+			if (Mission.IsValid() && All->CanStart(*Mission))
+			{
+				All->StartMission(Mission.Get());
+			}
+			if (const TActorIterator<ACatCharacter> Who(Me->GetWorld()); Who)
+			{
+				Me->Challenge(**Who);
+			}
+		}
+	};
+	return Talk;
+}
+
+FText ARivalCat::GetPrompt() const
+{
+	return FText::Format(LOCTEXT("Talk", "Talk to {0}"), DisplayName);
+}
+
+void ARivalCat::Interact(AActor* By)
+{
+	const APawn* Pawn = Cast<APawn>(By);
+	if (ALimanPlayerController* Player = Pawn ? Pawn->GetController<ALimanPlayerController>() : nullptr)
+	{
+		SpeakIn = 0.f;
+		Say(Hiss);
+		Player->Talk(WhatToSay(), this);
+	}
+}
+
+void ARivalCat::Challenge(ACatCharacter& Who)
+{
+	Cat = &Who;
+	bBeaten = false;
+	Who.GetFight()->Begin(*this);
+	Standoff.Begin(!bTaught);
+	Say(Yowl);
+	Tell(LimanTags::World_Event_Standoff_Began);
+}
+
+void ARivalCat::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Standoff.bOn)
+	{
+		const UCatFightComponent* Fight = Cat.IsValid() ? Cat->GetFight() : nullptr;
+		if (!Fight || Fight->GetOpponent() != this)
+		{
+			Standoff.bOn = false; // It walked away.
+			Tell(LimanTags::World_Event_Standoff_Over);
+		}
+		else
+		{
+			bool bStruck = false;
+			const FStandoff::EEnd End = Standoff.Advance(DeltaSeconds, Cat->GetBehavior()->GetCurrentAction() == ECatAction::Arch,
+				UCatInterestComponent::GroundDistance(GetActorLocation(), Cat->GetActorLocation()), &bStruck);
+			if (bStruck)
+			{
+				Pose->Strike();
+				Say(Hiss);
+			}
+			Settle(End);
+		}
+	}
+	else
+	{
+		if (bBeaten && (Wait -= DeltaSeconds) <= 0.f)
+		{
+			bBeaten = false;
+			Interest->RegisterComponent();
+		}
+		if (SpeakIn > 0.f && (SpeakIn -= DeltaSeconds) <= 0.f && Cat.IsValid())
+		{
+			if (ALimanPlayerController* Player = Cat->GetController<ALimanPlayerController>())
+			{
+				Player->Talk(WhatToSay(), this);
+			}
+		}
 	}
 	Show(DeltaSeconds);
 }
 
-void ARivalCat::HandleCat(const FLimanGameEvent& Event)
+void ARivalCat::HandleSwipe(const FLimanGameEvent& Event)
 {
-	const AActor* Who = Event.Instigator.Get();
-	if (bBeaten || !Who)
+	if (Standoff.bOn && Cat.IsValid() && Event.Instigator.Get() == Cat.Get())
 	{
-		return;
+		Settle(Standoff.Swipe(UCatInterestComponent::GroundDistance(GetActorLocation(), Cat->GetActorLocation())));
+		bTaught |= Standoff.His < 1.f;
 	}
-	const float Distance = UCatInterestComponent::GroundDistance(GetActorLocation(), Who->GetActorLocation());
-	const bool bArch = Event.Tag.MatchesTag(LimanTags::Cat_Action_Arch);
-	const bool bHiss = Event.Tag.MatchesTag(LimanTags::Cat_Action_Meow_Hiss);
-	if ((bArch || bHiss) && !Standoff.bOn && Standoff.IsReady() && Distance <= LimanRival::Challenged)
-	{
-		Challenge();
-	}
-	else if (bHiss && Distance <= LimanRival::Challenged)
-	{
-		Settle(Standoff.Hiss());
-	}
-	else if (Event.Tag.MatchesTag(LimanTags::Cat_Action_Swipe) && IsFacedBy(*Who))
-	{
-		Settle(Standoff.Swipe(Distance));
-	}
-	else if (Event.Tag.MatchesTag(LimanTags::Cat_Action_Groom) && Distance > LimanRival::GroomsBeyond)
-	{
-		Standoff.Groom(Event.Magnitude);
-	}
-	if (bArch && IsFacedBy(*Who))
-	{
-		Arched = 0.1f; // Told every frame while it lasts.
-	}
-}
-
-void ARivalCat::Challenge()
-{
-	Standoff.Begin();
-	Say(Yowl);
-	Tell(LimanTags::World_Event_Standoff_Began);
 }
 
 void ARivalCat::Settle(FStandoff::EEnd End)
@@ -148,19 +235,23 @@ void ARivalCat::Settle(FStandoff::EEnd End)
 	{
 		return;
 	}
+	bGloat = End == FStandoff::EEnd::Lost;
+	Cat->GetFight()->End();
 	Tell(LimanTags::World_Event_Standoff_Over);
-	if (End == FStandoff::EEnd::Lost)
+	SpeakIn = LimanRival::LastWord;
+	if (bGloat)
 	{
 		Say(Yowl);
-	}
-	if (End != FStandoff::EEnd::Won)
-	{
 		return;
 	}
 	bBeaten = true;
 	Wait = BackAfter;
 	Interest->UnregisterComponent(); // Nothing to hiss at.
 	Tell(LimanTags::World_Event_Standoff_Won);
+	if (!HasNews())
+	{
+		SpeakIn = 0.f; // Nothing to say about a rematch. He only lies there.
+	}
 }
 
 void ARivalCat::Tell(const FGameplayTag& What)
@@ -177,23 +268,40 @@ void ARivalCat::Tell(const FGameplayTag& What)
 void ARivalCat::Show(float DeltaSeconds)
 {
 	float Arch = 0.f, Flat = 0.f, Paw = 0.f, Yaw = GetActorRotation().Yaw;
+	const AActor* Watched = nullptr;
+	const ACatCharacter* Near = Cat.Get();
+	if (!Near)
+	{
+		const TActorIterator<ACatCharacter> It(GetWorld());
+		Near = It ? *It : nullptr;
+		Cat = const_cast<ACatCharacter*>(Near);
+	}
+	constexpr float Noticed = 700.f; // cm
 	if (bBeaten)
 	{
 		Yaw = HomeYaw + 150.f;
 	}
-	else if (Standoff.bOn && Cat.IsValid())
+	else if (Standoff.bOn && Near)
 	{
-		// Each beat can be told apart from across the square: back up, paw up, or swaying with its ears flat.
-		Yaw = (Cat->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
+		// Each beat can be told apart at a glance: back up, paw up, or swaying with its ears flat.
+		Yaw = (Near->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
 		switch (Standoff.Beat)
 		{
-		case FStandoff::EBeat::Lifting: Arch = 0.8f; Paw = 0.7f; break;
-		case FStandoff::EBeat::Open: Flat = 0.7f; Yaw -= 45.f; break;
-		default: Arch = 1.f; Yaw += 65.f; break; // side on, to look big
+		case FStandoff::EBeat::Lifting: Arch = 0.6f; Paw = 0.8f; Watched = Near; break;
+		case FStandoff::EBeat::Open: Flat = 0.8f; Yaw -= 35.f; break;
+		default: Arch = 1.f; Watched = Near; break;
+		}
+	}
+	else
+	{
+		Yaw = HomeYaw;
+		if (Near && FVector::Dist(Near->GetActorLocation(), GetActorLocation()) < Noticed)
+		{
+			Watched = Near;
 		}
 	}
 	Pose->Act(Arch, Flat, Paw, bBeaten);
-	Pose->LookAt(!bBeaten && Cat.IsValid() && Standoff.Beat != FStandoff::EBeat::Open ? Cat.Get() : nullptr);
+	Pose->LookAt(const_cast<AActor*>(Watched));
 	SetActorRotation(FRotator(0.f, FMath::FixedTurn(GetActorRotation().Yaw, Yaw, 360.f * DeltaSeconds), 0.f));
 }
 
@@ -205,7 +313,4 @@ void ARivalCat::Say(USoundBase* Sound) const
 	}
 }
 
-bool ARivalCat::IsFacedBy(const AActor& Who) const
-{
-	return FVector::DotProduct(Who.GetActorForwardVector(), (GetActorLocation() - Who.GetActorLocation()).GetSafeNormal2D()) > 0.5f;
-}
+#undef LOCTEXT_NAMESPACE

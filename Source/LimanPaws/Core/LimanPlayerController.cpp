@@ -7,6 +7,7 @@
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatCharacter.h"
 #include "Cat/CatControls.h"
+#include "Cat/CatFightComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
 #include "Components/InputComponent.h"
@@ -32,17 +33,18 @@ namespace LimanTalkCamera
 	constexpr float FieldOfView = 44.f;
 
 	/** A free place to see both from, best over the cat's shoulder. */
-	static FTransform Find(const AActor& Cat, const AActor& Other)
+	static FTransform Find(const AActor& Cat, const AActor& Other, float Away = Distance, TConstArrayView<float> Angles = {})
 	{
+		static const float Talking[] = { 122.f, -122.f, 95.f, -95.f, 60.f, -60.f, 150.f, -150.f };
 		const FVector Middle = (Cat.GetActorLocation() + Other.GetActorLocation()) / 2.f;
 		const FVector Across = (Other.GetActorLocation() - Cat.GetActorLocation()).GetSafeNormal2D();
 		FCollisionQueryParams Ignore;
 		Ignore.AddIgnoredActor(&Cat);
 		Ignore.AddIgnoredActor(&Other);
-		FVector Best = Middle + FVector(0.f, 0.f, Distance);
-		for (const float Angle : { 122.f, -122.f, 95.f, -95.f, 60.f, -60.f, 150.f, -150.f })
+		FVector Best = Middle + FVector(0.f, 0.f, Away);
+		for (const float Angle : Angles.IsEmpty() ? MakeArrayView(Talking) : Angles)
 		{
-			const FVector From = Middle + Across.RotateAngleAxis(Angle, FVector::UpVector) * Distance + FVector(0.f, 0.f, Height);
+			const FVector From = Middle + Across.RotateAngleAxis(Angle, FVector::UpVector) * Away + FVector(0.f, 0.f, Height);
 			FHitResult Hit;
 			if (!Cat.GetWorld()->SweepSingleByChannel(Hit, Middle + FVector(0.f, 0.f, 12.f), From, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(9.f), Ignore))
 			{
@@ -108,6 +110,7 @@ void ALimanPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 void ALimanPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	WatchFight();
 	const AActor* With = TalkingWith.Get();
 	ACatCharacter* Cat = Cast<ACatCharacter>(GetPawn());
 	if (With && Cat)
@@ -116,6 +119,39 @@ void ALimanPlayerController::PlayerTick(float DeltaTime)
 		const FRotator Towards(0.f, (With->GetActorLocation() - Cat->GetActorLocation()).Rotation().Yaw, 0.f);
 		Cat->SetActorRotation(FMath::RInterpConstantTo(Cat->GetActorRotation(), Towards, DeltaTime, TurnSpeed));
 	}
+}
+
+bool ALimanPlayerController::IsFighting() const
+{
+	const ACatCharacter* Cat = Cast<ACatCharacter>(GetPawn());
+	return Cat && Cat->GetFight()->IsFighting();
+}
+
+void ALimanPlayerController::WatchFight()
+{
+	if (IsFighting() == bWatchingFight)
+	{
+		return;
+	}
+	bWatchingFight = !bWatchingFight;
+	SetIgnoreMoveInput(bWatchingFight);
+	SetIgnoreLookInput(bWatchingFight);
+	if (!bWatchingFight)
+	{
+		ShowCat(0.8f);
+		return;
+	}
+	const ACatCharacter* Cat = CastChecked<ACatCharacter>(GetPawn());
+	if (!TalkCamera)
+	{
+		TalkCamera = GetWorld()->SpawnActor<ACameraActor>();
+		TalkCamera->GetCameraComponent()->SetFieldOfView(LimanTalkCamera::FieldOfView);
+		TalkCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+	}
+	constexpr float FromTheSide = 260.f; // cm, far enough for a hop back to stay in view
+	static const float Sideways[] = { 90.f, -90.f, 70.f, -70.f, 110.f, -110.f };
+	TalkCamera->SetActorTransform(LimanTalkCamera::Find(*Cat, *Cat->GetFight()->GetOpponent(), FromTheSide, Sideways));
+	SetViewTargetWithBlend(TalkCamera, 0.6f, VTBlend_EaseInOut, 2.f);
 }
 
 void ALimanPlayerController::SetupInputComponent()
@@ -285,7 +321,7 @@ void ALimanPlayerController::Reopen(const TCHAR* Options)
 
 void ALimanPlayerController::OpenMissions()
 {
-	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen())
+	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen() && !IsFighting())
 	{
 		Book.Press(EBookPage::Missions);
 	}
@@ -293,7 +329,7 @@ void ALimanPlayerController::OpenMissions()
 
 void ALimanPlayerController::OpenMap()
 {
-	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen())
+	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen() && !IsFighting())
 	{
 		Book.Press(EBookPage::Map);
 	}

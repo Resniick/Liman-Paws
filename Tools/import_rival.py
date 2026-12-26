@@ -35,5 +35,5 @@ liman_assets.blueprint("/Game/Animals/BP_Pasha", unreal.RivalCat, {
     unreal.CatPoseComponent: {"mesh": have(f"{FOLDER}/SK_Cat"), "fur": have(f"{FOLDER}/GR_Cat"), "fur_binding": have(f"{FOLDER}/GB_Cat"),
                               "looks": {"Coat": wear("MI_PashaCoat", f"{FOLDER}/M_CatCoat", coat), "Whisker": have(f"{FOLDER}/M_CatWhisker"),
                                         "Fur": wear("MI_PashaFur", f"{FOLDER}/M_CatFur", coat)}},
-}, {"display_name": "Pasha", "place_name": "Pasha's corner", "hiss": have(f"{FOLDER}/Voice/MS_CatHiss"), "yowl": have(f"{FOLDER}/Voice/SW_CatYowl1")})
+}, {"person_id": "Pasha", "display_name": "Pasha", "place_name": "Pasha's corner", "hiss": have(f"{FOLDER}/Voice/MS_CatHiss"), "yowl": have(f"{FOLDER}/Voice/SW_CatYowl1")})
 unreal.log("import_rival done")

@@ -5,7 +5,6 @@
 
 class ACatCharacter;
 class AHumanCharacter;
-class AMissionGiver;
 class UInputAction;
 enum class EHumanMood : uint8;
 
@@ -26,9 +25,10 @@ struct FHudView
 	float Affection = 0.f; // 0 to 1
 
 	/** Someone with something new to say, for the mark above their head. */
-	TWeakObjectPtr<const AMissionGiver> Giver;
+	TWeakObjectPtr<const AActor> Giver;
+	FText GiverName;
 
-	/** Two cats staring each other down: who the other is, and what nerve is left, 0 to 1. Empty when nobody is at it. */
+	/** A fight: who the other is, and what nerve is left, 0 to 1. Empty when there is none. */
 	FText Rival;
 	float MyNerve = 1.f;
 	float HisNerve = 1.f;
