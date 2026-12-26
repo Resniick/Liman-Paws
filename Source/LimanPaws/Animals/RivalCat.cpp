@@ -23,6 +23,9 @@
 namespace LimanRival
 {
 	constexpr float LastWord = 1.5f; // seconds after a fight before he speaks
+	constexpr float LastBlow = 0.8f; // seconds the winning blow is watched
+	constexpr float Reach = 85.f;    // cm: further off, a pounce is only air
+	constexpr float Blocked = 0.35f; // how much of a blow gets past an arched back
 }
 
 ARivalCat::ARivalCat()
@@ -37,6 +40,7 @@ ARivalCat::ARivalCat()
 	Pose->SetupAttachment(Capsule);
 	Pose->SetRelativeLocation(FVector(0.f, 0.f, -HalfHeight));
 	Pose->bSits = true;
+	Pose->Tufts = FLinearColor(0.03f, 0.03f, 0.035f); // His is black.
 	Interest = CreateDefaultSubobject<UCatInterestComponent>(TEXT("Interest"));
 	Interest->Kind = ECatInterest::Rival;
 	PrimaryActorTick.bCanEverTick = true;
@@ -54,7 +58,7 @@ void ARivalCat::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (UGameEventSubsystem* Events = GetGameInstance() ? GetGameInstance()->GetSubsystem<UGameEventSubsystem>() : nullptr)
 	{
-		if (Standoff.bOn)
+		if (Standoff.bOn || FinishIn > 0.f)
 		{
 			Tell(LimanTags::World_Event_Standoff_Over); // or the fight music plays on
 		}
@@ -172,6 +176,7 @@ void ARivalCat::Challenge(ACatCharacter& Who)
 {
 	Cat = &Who;
 	bBeaten = false;
+	FinishIn = 0.f;
 	Who.GetFight()->Begin(*this);
 	Standoff.Begin(!bTaught);
 	Say(Yowl);
@@ -192,14 +197,26 @@ void ARivalCat::Tick(float DeltaSeconds)
 		else
 		{
 			bool bStruck = false;
-			const FStandoff::EEnd End = Standoff.Advance(DeltaSeconds, Cat->GetBehavior()->GetCurrentAction() == ECatAction::Arch,
-				UCatInterestComponent::GroundDistance(GetActorLocation(), Cat->GetActorLocation()), &bStruck);
+			const bool bArched = Cat->GetBehavior()->GetCurrentAction() == ECatAction::Arch;
+			const float Apart = UCatInterestComponent::GroundDistance(GetActorLocation(), Cat->GetActorLocation());
+			const FStandoff::EEnd End = Standoff.Advance(DeltaSeconds, bArched, Apart, &bStruck);
 			if (bStruck)
 			{
-				Pose->Strike();
+				Pose->Attack();
 				Say(Hiss);
+				if (Apart <= LimanRival::Reach)
+				{
+					Cat->GetPose()->Hurt(bArched ? LimanRival::Blocked : 1.f, UCatPoseComponent::TimeToContact());
+				}
 			}
 			Settle(End);
+		}
+	}
+	else if (FinishIn > 0.f)
+	{
+		if ((FinishIn -= DeltaSeconds) <= 0.f)
+		{
+			Finish();
 		}
 	}
 	else
@@ -224,8 +241,20 @@ void ARivalCat::HandleSwipe(const FLimanGameEvent& Event)
 {
 	if (Standoff.bOn && Cat.IsValid() && Event.Instigator.Get() == Cat.Get())
 	{
-		Settle(Standoff.Swipe(UCatInterestComponent::GroundDistance(GetActorLocation(), Cat->GetActorLocation())));
-		bTaught |= Standoff.His < 1.f;
+		const float Mine = Standoff.Mine, His = Standoff.His;
+		const FStandoff::EEnd End = Standoff.Swipe(UCatInterestComponent::GroundDistance(GetActorLocation(), Cat->GetActorLocation()));
+		if (Standoff.His < His)
+		{
+			Pose->Hurt(1.f, UCatPoseComponent::TimeToContact());
+			bTaught = true;
+		}
+		else if (Standoff.Mine < Mine) // He was ready for it, and gets there first.
+		{
+			Pose->Attack();
+			Say(Hiss);
+			Cat->GetPose()->Hurt(1.f, UCatPoseComponent::TimeToContact());
+		}
+		Settle(End);
 	}
 }
 
@@ -236,6 +265,12 @@ void ARivalCat::Settle(FStandoff::EEnd End)
 		return;
 	}
 	bGloat = End == FStandoff::EEnd::Lost;
+	FinishIn = LimanRival::LastBlow;
+}
+
+void ARivalCat::Finish()
+{
+	FinishIn = 0.f;
 	Cat->GetFight()->End();
 	Tell(LimanTags::World_Event_Standoff_Over);
 	SpeakIn = LimanRival::LastWord;
@@ -267,7 +302,7 @@ void ARivalCat::Tell(const FGameplayTag& What)
 
 void ARivalCat::Show(float DeltaSeconds)
 {
-	float Arch = 0.f, Flat = 0.f, Paw = 0.f, Yaw = GetActorRotation().Yaw;
+	float Arch = 0.f, Flat = 0.f, Paw = 0.f, Rear = 0.f, Yaw = GetActorRotation().Yaw;
 	const AActor* Watched = nullptr;
 	const ACatCharacter* Near = Cat.Get();
 	if (!Near)
@@ -281,13 +316,19 @@ void ARivalCat::Show(float DeltaSeconds)
 	{
 		Yaw = HomeYaw + 150.f;
 	}
+	else if ((Pose->IsAttacking() || FinishIn > 0.f) && Near)
+	{
+		Yaw = (Near->GetActorLocation() - GetActorLocation()).Rotation().Yaw; // The paw goes where he is looking.
+		Arch = 0.3f; // Still up for it: no sitting down now.
+		Watched = Near;
+	}
 	else if (Standoff.bOn && Near)
 	{
 		// Each beat can be told apart at a glance: back up, paw up, or swaying with its ears flat.
 		Yaw = (Near->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
 		switch (Standoff.Beat)
 		{
-		case FStandoff::EBeat::Lifting: Arch = 0.6f; Paw = 0.8f; Watched = Near; break;
+		case FStandoff::EBeat::Lifting: Arch = 0.3f; Paw = 1.f; Rear = 0.7f; Watched = Near; break; // up on his hind legs
 		case FStandoff::EBeat::Open: Flat = 0.8f; Yaw -= 35.f; break;
 		default: Arch = 1.f; Watched = Near; break;
 		}
@@ -300,7 +341,7 @@ void ARivalCat::Show(float DeltaSeconds)
 			Watched = Near;
 		}
 	}
-	Pose->Act(Arch, Flat, Paw, bBeaten);
+	Pose->Act(Arch, Flat, Paw, bBeaten && FinishIn <= 0.f, Rear);
 	Pose->LookAt(const_cast<AActor*>(Watched));
 	SetActorRotation(FRotator(0.f, FMath::FixedTurn(GetActorRotation().Yaw, Yaw, 360.f * DeltaSeconds), 0.f));
 }

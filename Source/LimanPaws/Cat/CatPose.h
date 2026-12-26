@@ -46,6 +46,9 @@ struct FCatPoseInput
 	float Purr = 0.f;
 	float Swipe = 0.f;
 	float Arch = 0.f;          // back up and tail bristling, at another cat
+	float Lunge = 0.f;         // cm the whole cat springs forward, in a pounce
+	float Rear = 0.f;          // the front of it off the ground
+	float Recoil = 0.f;        // just hit: head knocked aside, ears flat, thrown back
 	float Squash = 0.f;        // landing after a jump
 	float Gather = 0.f;        // getting ready to jump: low, with the weight on the hind legs
 	float Balance = 0.f;       // on something narrow
@@ -98,4 +101,10 @@ namespace CatPose
 	float LidsAt(const FCatPoseInput& Input);
 
 	FCatPose Compute(const FCatPoseInput& Input);
+
+	/** The share of a pounce at which the paw lands. */
+	constexpr float Contact = 0.45f;
+
+	/** A pounce at another cat, from 0 to 1: draws back, springs up and at its face, and drops back where it was. */
+	void Strike(FCatPoseInput& Input, float Share);
 }

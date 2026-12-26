@@ -11,6 +11,7 @@ class UCatBalanceComponent;
 class UCatBehaviorComponent;
 class UCatClimbComponent;
 class UCatEdgeComponent;
+class UCatFightComponent;
 class UCatLeapComponent;
 class UCatMovementComponent;
 class UGroomAsset;
@@ -60,11 +61,24 @@ public:
 	/** Keeps the head turned to someone, as far as a neck goes. Null looks around again. */
 	void LookAt(const AActor* Who) { LookingAt = Who; }
 
-	/** For a cat that never walks: how far its back is up, its ears flat and its right paw raised, and whether it lies down. */
-	void Act(float Arch, float Flat, float Paw, bool bLie);
+	/** For a cat that never walks: how far its back is up, its ears flat, its right paw raised and its front off the ground, and whether it lies down. */
+	void Act(float Arch, float Flat, float Paw, bool bLie, float Rear = 0.f);
 
-	/** Strikes out with the right paw, for a cat that nothing else tells to. */
-	void Strike();
+	/** Pounces at the cat in front of it. */
+	void Attack();
+
+	/** Is hit, so many seconds from now: 1 is a full blow, which takes fur with it, less one that was blocked. */
+	void Hurt(float Strength, float After);
+
+	bool IsAttacking() const { return AttackLeft > 0.f; }
+	bool IsHurt() const { return HurtLeft > 0.f && HurtIn <= 0.f; }
+
+	/** Seconds from the start of a pounce until the paw lands. */
+	static float TimeToContact();
+
+	/** The colour of the fur that flies when it is hit. */
+	UPROPERTY(EditAnywhere, Category = "Cat")
+	FLinearColor Tufts = FLinearColor(0.36f, 0.17f, 0.05f);
 
 	/** Sits down when not walking. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
@@ -93,6 +107,9 @@ public:
 private:
 	UFUNCTION()
 	void HandleSwipe(FGameplayTag Action, AActor* Target);
+
+	/** Where it is in a pounce, and how hard it is still reeling. */
+	void MoveFight(float DeltaTime);
 
 	/** Turns the head towards whoever it should look at. */
 	void TurnHead(float DeltaTime);
@@ -136,6 +153,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCatClimbComponent> Climb;
 
+	UPROPERTY()
+	TObjectPtr<UCatFightComponent> Fight;
+
 	TWeakObjectPtr<const AActor> LookingAt;
 	FCatPose Shown;
 	FCatPoseInput Input;
@@ -150,7 +170,9 @@ private:
 	float GroundPitch = 0.f;
 	FTransform OnTheWall = FTransform::Identity; // the wall as it stands on that, seen from the middle of the cat
 	float SwipeLeft = 0.f; // seconds
-	float ActArch = 0.f, ActFlat = 0.f, ActPaw = 0.f;
+	float ActArch = 0.f, ActFlat = 0.f, ActPaw = 0.f, ActRear = 0.f;
+	float AttackLeft = 0.f;                              // seconds
+	float HurtIn = 0.f, HurtLeft = 0.f, HurtHard = 0.f; // seconds, seconds, 0 to 1
 	bool bActLie = false;
 	float RubSide = 0.f;
 };

@@ -218,6 +218,17 @@ FCatGait CatPose::ClimbGait(float Speed)
 	return { FMath::Clamp(Speed / Bound, 1.2f, 4.5f), 0.6f, { 0.5f, 0.57f, 0.f, 0.07f }, 3.2f, { 4.6f, 5.f }, 0.f, 0.f, 0.f };
 }
 
+void CatPose::Strike(FCatPoseInput& In, float Share)
+{
+	constexpr float Back = 0.2f, Held = 0.65f; // shares: drawn back by then, and the paw stays on the face until then
+	constexpr float Far = 25.f, Drawn = 4.f;   // cm
+	const float Out = Share < Contact ? FMath::SmoothStep(Back, Contact, Share) : 1.f - FMath::SmoothStep(Held, 1.f, Share);
+	const float Wind = Share < Back ? FMath::Sin(Share / Back * UE_HALF_PI) : 1.f - FMath::SmoothStep(Back, Contact, Share);
+	In.Lunge = Far * Out - Drawn * Wind * (Share > 0.f && Share < 1.f ? 1.f : 0.f);
+	In.Rear = Out;
+	In.Swipe = Out;
+}
+
 float CatPose::LidsAt(const FCatPoseInput& In)
 {
 	/** Closed for a moment every so many seconds: 0 to 1 and back. */
@@ -299,13 +310,14 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Carry += Gather * (6.f + FMath::Min(float(In.Look.Pitch), 0.f) * 1.1f); // stretches down to look over an edge
 	Carry += -14.f * In.Groom * (1.f - In.Loaf) - 4.f * In.Loaf + 8.f * In.Purr * (1.f - Still);
 	Carry -= 8.f * In.Climb; // Along the wall, not out from it.
-	Carry -= In.HeadLower + 24.f * Bristle; // head down, eyes up
+	Carry -= In.HeadLower + 24.f * Bristle * (1.f - In.Rear); // head down, eyes up
 	const FQuat Level = Turn(0.f, In.HeadAside * 0.75f) * FQuat::Slerp(Body.Turned(chest), Turn(0.f, Bend * 0.9f), 0.65f);
 	const FRotator Glance(4.f * Wave(In.Time * 0.37f), 9.f * Wave(In.Time * 0.53f) * Wave(In.Time * 0.21f), 0.f); // looks around a little
 	FQuat Face = Turn(Rise * 8.f, Bend * 1.5f) * (In.Look + Glance * (1.f - FMath::Max(FMath::Max3(Gallop, In.Crouch, In.Groom), Gather))).Quaternion();
 	Face *= Turn(Walk * 1.6f * Crest(S, 0.1f, 2.f) - 3.f * In.Crouch, 0.f, 0.f);
 	Face *= Turn(-7.f * In.Purr, Lean * 10.f, Lean * 24.f + In.Purr * 5.f * Wave(In.Time * 1.6f));
 	Face = Turn(0.f, In.HeadAside) * Face;
+	Face = Turn(14.f * In.Recoil, 55.f * In.Recoil, 25.f * In.Recoil) * Face; // knocked round
 	Face = FQuat::Slerp(Face, Turn(-42.f + 7.f * Wave(In.Time * 7.f), 14.f, 12.f), In.Groom * (1.f - In.Loaf));
 	Body.Hang(neck1, chest, Level * Turn(Carry));
 	Body.Hang(neck2, neck1, FQuat::Slerp(Level * Turn(Carry * 0.8f), Face, 0.4f));
@@ -324,7 +336,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	{
 		const float Side = FMath::Sign(RestBones[Ear].Joint.Y);
 		const float Flick = FMath::Pow(FMath::Max(Wave(In.Time * 0.9f + Side * 1.7f), 0.f), 60.f) * Wave(In.Time * 38.f);
-		Body.Hang(Ear, head, Face * Turn(26.f * Gallop + 12.f * In.Crouch + 5.f * In.Purr + 14.f * Flick, 0.f, Side * (10.f * In.Crouch + 8.f * In.Purr) + Side * 24.f * In.Arch));
+		Body.Hang(Ear, head, Face * Turn(26.f * Gallop + 12.f * In.Crouch + 5.f * In.Purr + 14.f * Flick + 30.f * In.Recoil, 0.f, Side * (10.f * In.Crouch + 8.f * In.Purr) + Side * 24.f * FMath::Max(In.Arch, In.Recoil)));
 	}
 
 	// Legs.
@@ -381,7 +393,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		if (Index == 1) // The right front paw does the fine work.
 		{
 			Ball = FMath::Lerp(Ball, Mouth, In.Groom * (1.f - In.Loaf));
-			Ball = FMath::Lerp(Ball, Joint + FVector(15.f, -2.f, -1.f), In.Swipe * (1.f - In.Loaf));
+			Ball = FMath::Lerp(Ball, Joint + FVector(15.f, -2.f, -1.f - 11.f * In.Rear), In.Swipe * (1.f - In.Loaf)); // down at a face, when reared
 		}
 		Ball = FMath::Lerp(Ball, Folded, In.Loaf);
 		const float Floor = In.Air >= 1.f ? -200.f : FMath::Min(float(In.Paws[Index].Z), 0.f) * (1.f - Still); // lower than the cat on a step down
@@ -464,6 +476,20 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		Twist = FQuat::FindBetweenNormals(Before, Along) * Twist;
 		Before = Along;
 		Body.Place(Bone, At, Twist);
+	}
+
+	// A pounce or a blow moves the cat as a whole, about its hind paws.
+	if (In.Rear != 0.f || In.Lunge != 0.f || In.Recoil != 0.f)
+	{
+		constexpr float Reared = 24.f, Reeled = 16.f, Spring = 0.25f, Thrown = 11.f; // degrees, degrees, cm up per cm on, cm back
+		const FVector Hind(StandingPaw(2).X, 0.f, 0.f);
+		const FQuat Tip = Turn(Reared * In.Rear + Reeled * In.Recoil);
+		const FVector Move(In.Lunge - Thrown * In.Recoil, 0.f, FMath::Max(In.Lunge, 0.f) * Spring);
+		for (FTransform& Bone : Body.Pose.Bones)
+		{
+			Bone.SetLocation(Hind + Tip.RotateVector(Bone.GetLocation() - Hind) + Move);
+			Bone.SetRotation(Tip * Bone.GetRotation());
+		}
 	}
 	return Body.Pose;
 }

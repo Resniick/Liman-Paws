@@ -4,6 +4,7 @@
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatClimbComponent.h"
 #include "Cat/CatEdgeComponent.h"
+#include "Cat/CatFightComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
@@ -14,10 +15,13 @@
 #include "GameFramework/Actor.h"
 #include "GroomAsset.h"
 #include "GroomBindingAsset.h"
+#include "World/FurTufts.h"
 
 namespace
 {
 	constexpr float SwipeSeconds = 0.35f;
+	constexpr float PounceSeconds = 0.55f;
+	constexpr float ReelSeconds = 0.6f;
 }
 
 UCatPoseComponent::UCatPoseComponent()
@@ -35,6 +39,7 @@ void UCatPoseComponent::BeginPlay()
 	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
 	Balance = GetOwner()->FindComponentByClass<UCatBalanceComponent>();
 	Climb = GetOwner()->FindComponentByClass<UCatClimbComponent>();
+	Fight = GetOwner()->FindComponentByClass<UCatFightComponent>();
 	if (Behavior)
 	{
 		Behavior->OnSwipe.AddDynamic(this, &UCatPoseComponent::HandleSwipe);
@@ -360,7 +365,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Body->ShowHairs(FurSeen);
 
 	const auto Blend = [DeltaTime](float& Value, bool bOn, float Speed) { Value = FMath::FInterpTo(Value, bOn ? 1.f : 0.f, DeltaTime, Speed); };
-	Blend(Input.Sit, bSits && Input.Speed < 15.f && Input.Air < 0.5f && ActArch + ActFlat + ActPaw <= 0.f, bSits ? 6.f : 3.f);
+	Blend(Input.Sit, bSits && Input.Speed < 15.f && Input.Air < 0.5f && ActArch + ActFlat + ActPaw <= 0.f && AttackLeft <= 0.f && HurtLeft <= 0.f, bSits ? 6.f : 3.f);
 	SwipeLeft = FMath::Max(SwipeLeft - DeltaTime, 0.f);
 	if (!Movement)
 	{
@@ -369,6 +374,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Input.Crouch = FMath::FInterpTo(Input.Crouch, ActFlat, DeltaTime, 8.f);
 		Blend(Input.Loaf, bActLie, 3.f);
 		Input.Swipe = FMath::Max(FMath::Sin(SwipeLeft / SwipeSeconds * UE_PI), FMath::FInterpTo(Input.Swipe, ActPaw, DeltaTime, 10.f));
+		MoveFight(DeltaTime);
 		Apply(CatPose::Compute(Input));
 		return;
 	}
@@ -400,6 +406,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Blend(Input.Arch, Action == ECatAction::Arch, 9.f);
 	Input.RubSide = FMath::FInterpTo(Input.RubSide, RubSide, DeltaTime, 6.f);
 	Input.Swipe = FMath::Sin(SwipeLeft / SwipeSeconds * UE_PI);
+	MoveFight(DeltaTime);
 
 	const float Yaw = GetOwner()->GetActorRotation().Yaw;
 	Input.TurnRate = FMath::FInterpTo(Input.TurnRate, FRotator::NormalizeAxis(Yaw - LastYaw) / DeltaTime, DeltaTime, 8.f);
@@ -441,20 +448,69 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Apply(CatPose::Compute(Input));
 }
 
-void UCatPoseComponent::Act(float Arch, float Flat, float Paw, bool bLie)
+void UCatPoseComponent::Act(float Arch, float Flat, float Paw, bool bLie, float Rear)
 {
 	ActArch = Arch;
 	ActFlat = Flat;
 	ActPaw = Paw;
+	ActRear = Rear;
 	bActLie = bLie;
 }
 
-void UCatPoseComponent::Strike()
+float UCatPoseComponent::TimeToContact()
 {
-	SwipeLeft = SwipeSeconds;
+	return PounceSeconds * CatPose::Contact;
+}
+
+void UCatPoseComponent::Attack()
+{
+	AttackLeft = PounceSeconds;
+}
+
+void UCatPoseComponent::Hurt(float Strength, float After)
+{
+	HurtHard = Strength;
+	HurtIn = After;
+	HurtLeft = ReelSeconds;
+}
+
+void UCatPoseComponent::MoveFight(float DeltaTime)
+{
+	Input.Rear = FMath::FInterpTo(Input.Rear, ActRear, DeltaTime, 8.f);
+	Input.Lunge = 0.f;
+	if (AttackLeft > 0.f)
+	{
+		AttackLeft = FMath::Max(AttackLeft - DeltaTime, 0.f);
+		CatPose::Strike(Input, 1.f - AttackLeft / PounceSeconds);
+	}
+
+	Input.Recoil = 0.f;
+	if (HurtIn > 0.f)
+	{
+		HurtIn -= DeltaTime;
+		if (HurtIn <= 0.f && HurtHard >= 1.f)
+		{
+			// The fur comes off the side of the face that the paw found.
+			const FVector Head = GetComponentTransform().TransformPosition(Shown.Bones[CatBone::head].GetLocation());
+			AFurTufts::Burst(*GetWorld(), Head, GetForwardVector(), Tufts);
+		}
+	}
+	else if (HurtLeft > 0.f)
+	{
+		HurtLeft = FMath::Max(HurtLeft - DeltaTime, 0.f);
+		const float Past = 1.f - HurtLeft / ReelSeconds;
+		Input.Recoil = HurtHard * FMath::Min(Past / 0.12f, 1.f) * (1.f - FMath::SmoothStep(0.35f, 1.f, Past)); // thrown at once, slow to recover
+	}
 }
 
 void UCatPoseComponent::HandleSwipe(FGameplayTag Action, AActor* Target)
 {
-	SwipeLeft = SwipeSeconds;
+	if (Fight && Fight->IsFighting())
+	{
+		Attack();
+	}
+	else
+	{
+		SwipeLeft = SwipeSeconds;
+	}
 }

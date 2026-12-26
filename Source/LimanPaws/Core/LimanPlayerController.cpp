@@ -148,7 +148,7 @@ void ALimanPlayerController::WatchFight()
 		TalkCamera->GetCameraComponent()->SetFieldOfView(LimanTalkCamera::FieldOfView);
 		TalkCamera->GetCameraComponent()->bConstrainAspectRatio = false;
 	}
-	constexpr float FromTheSide = 260.f; // cm, far enough for a hop back to stay in view
+	constexpr float FromTheSide = 240.f; // cm, close enough to see paws land, far enough for a hop back
 	static const float Sideways[] = { 90.f, -90.f, 70.f, -70.f, 110.f, -110.f };
 	TalkCamera->SetActorTransform(LimanTalkCamera::Find(*Cat, *Cat->GetFight()->GetOpponent(), FromTheSide, Sideways));
 	SetViewTargetWithBlend(TalkCamera, 0.6f, VTBlend_EaseInOut, 2.f);

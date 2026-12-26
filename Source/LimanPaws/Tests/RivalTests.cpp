@@ -7,6 +7,7 @@
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatFightComponent.h"
 #include "Cat/CatPose.h"
+#include "Cat/CatPoseComponent.h"
 #include "Core/LimanTags.h"
 
 namespace
@@ -40,6 +41,64 @@ bool FArchPoseTest::RunTest(const FString&)
 	TestTrue(TEXT("The middle of the back comes up"), Height(Angry, CatBone::spine2) > Height(Calm, CatBone::spine2) + 2.f);
 	TestTrue(TEXT("The tail goes up"), Height(Angry, CatBone::tail5) > Height(Calm, CatBone::tail5));
 	TestTrue(TEXT("The head comes down"), Height(Angry, CatBone::head) < Height(Calm, CatBone::head));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrikePoseTest, "LimanPaws.Cat.Pose.AStrikeReachesTheOtherCatsFace", LimanTestFlags)
+
+bool FStrikePoseTest::RunTest(const FString&)
+{
+	const FCatPose Calm = CatPose::Compute(FCatPoseInput());
+	const FCatBoneRest& Head = CatPose::Rest(CatBone::head);
+	const FVector Nose = Calm.Bones[CatBone::head].TransformPosition(Head.End - Head.Joint);
+
+	FCatPoseInput Striking;
+	CatPose::Strike(Striking, CatPose::Contact);
+	const FVector Paw = CatPose::Compute(Striking).Bones[CatBone::fingers_r].GetLocation();
+	// The other cat stands face to face, so its nose is this far ahead of this one.
+	const float Face = UCatFightComponent::Gap - Nose.X;
+	TestTrue(FString::Printf(TEXT("The paw gets to the face: %.1f of %.1f cm"), Paw.X, Face), Paw.X >= Face && Paw.X <= Face + 12.f);
+	TestTrue(FString::Printf(TEXT("at the height of the head: %.1f by %.1f cm"), Paw.Z, Nose.Z), FMath::Abs(Paw.Z - Nose.Z) < 8.f);
+
+	FCatPoseInput Done;
+	CatPose::Strike(Done, 1.f);
+	TestTrue(TEXT("and it ends where it began"), FMath::IsNearlyZero(Done.Lunge) && FMath::IsNearlyZero(Done.Rear) && FMath::IsNearlyZero(Done.Swipe));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRivalHitsShowTest, "LimanPaws.Animals.Rival.EveryHitShows", LimanTestFlags)
+
+bool FRivalHitsShowTest::RunTest(const FString&)
+{
+	FRivalGame Game;
+	Game.Rival->Challenge(*Game.Cat);
+	const UCatPoseComponent& His = *Game.Rival->GetPose();
+	const UCatPoseComponent& Mine = *Game.Cat->GetPose();
+	const auto Until = [&Game](FStandoff::EBeat Beat, bool bArched)
+	{
+		for (int32 Frames = 0; Frames < 600 && Game.Rival->GetStandoff().Beat != Beat; ++Frames)
+		{
+			if (bArched)
+			{
+				Game.Does().RequestAction(ECatAction::Arch);
+			}
+			Game.Run(1.f / 60.f);
+		}
+		Game.Does().StopAction();
+	};
+	Until(FStandoff::EBeat::Open, true); // The lesson waits for a block.
+	Game.Run(0.8f);
+	Game.Does().RequestAction(ECatAction::Swipe);
+	TestTrue(TEXT("The cat pounces"), Mine.IsAttacking());
+	Game.Run(0.3f);
+	TestTrue(TEXT("and he reels"), His.IsHurt());
+
+	Game.Run(1.f);
+	Until(FStandoff::EBeat::Lifting, false);
+	Until(FStandoff::EBeat::Open, false); // Standing there.
+	TestTrue(TEXT("He pounces"), His.IsAttacking());
+	Game.Run(0.3f);
+	TestTrue(TEXT("and the cat reels"), Mine.IsHurt());
 	return true;
 }
 

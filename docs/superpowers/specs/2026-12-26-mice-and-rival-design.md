@@ -46,6 +46,10 @@ details below are **(my call)**.
 - His paw costs you a quarter, very little if you block, nothing if you jump back.
 - Your first fight waits for you: his paw stays up until you defend, and he sways until you swipe.
 - Losing is only until the next go. Beaten, he lies down for half a minute, and after that he will fight again for fun.
+- Every blow is seen (the author asked on 2026-12-26: it did not feel like a fight when nobody was touched). The one who
+  strikes pounces and gets a paw to the other's face; the one who is hit has its head knocked round, staggers back and
+  loses fur. A blocked blow is only a jolt, and after a jump back the pounce lands on nothing. The last blow is watched
+  before the camera leaves.
 - While it lasts, the music is the fight music.
 - Winning sends `World.Event.Standoff.Won`, so this mission too is "Count an event", data only.
 

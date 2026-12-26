@@ -62,7 +62,7 @@ public:
 	/** The fight, without the talk before it. */
 	void Challenge(ACatCharacter& Who);
 
-	virtual bool CanInteract(const AActor* By) const override { return !Standoff.bOn && !bBeaten; }
+	virtual bool CanInteract(const AActor* By) const override { return !Standoff.bOn && !bBeaten && FinishIn <= 0.f; }
 	virtual FText GetPrompt() const override;
 	virtual void Interact(AActor* By) override;
 
@@ -76,6 +76,8 @@ public:
 private:
 	void HandleSwipe(const FLimanGameEvent& Event);
 	void Settle(FStandoff::EEnd End);
+
+	/** After the last blow has been seen. */
 	void Finish();
 	void Show(float DeltaSeconds);
 	void Tell(const FGameplayTag& What);
@@ -96,7 +98,8 @@ private:
 	TWeakObjectPtr<ACatCharacter> Cat;
 	FDelegateHandle SwipeHandle;
 	FStandoff Standoff;
-	float Wait = 0.f;    // seconds until he gets over it
+	float Wait = 0.f;     // seconds until he gets over it
+	float FinishIn = 0.f; // seconds the last blow is still shown, or 0
 	float SpeakIn = 0.f; // seconds until he has the last word, or 0
 	float HomeYaw = 0.f; // degrees
 	bool bBeaten = false;
