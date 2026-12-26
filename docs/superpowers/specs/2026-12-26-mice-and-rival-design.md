@@ -1,0 +1,42 @@
+# Liman Paws 0.3: mice and a rival
+
+Date: 2026-12-26. Status: started on the author's request for the next feature. Every choice below that goes beyond the
+[first design](2026-12-23-liman-paws-design.md) is **(my call)**; change any of them.
+
+## Intent
+
+The second half of 0.3: *Bazaar Bandit & Pest Control* and *Territorial Dispute*. Hunting and standing your ground are
+things a cat does, and a mission needs each of them.
+
+## Order (my call)
+
+1. Mice, and *Bazaar Bandit* with 4 of them
+2. The guard dog
+3. The rival cat, and *Territorial Dispute*
+
+## Mice
+
+- A mouse potters between its burrows. It notices the cat by sight and by ear, a little at a time. When it has noticed
+  enough it bolts for the nearest burrow, and comes out again later.
+- Creeping up from behind works. Walking or running up does not.
+- It is caught when the cat lands on it or swipes it. It does not die: it is let go and runs home **(my call)**.
+- Catching one sends `World.Event.Caught.Mouse`, so the mission is the existing "Count an event" objective, data only.
+
+## Guard dog
+
+Lies in the bazaar. Gets up for a fast or loud cat and chases it to a safe spot. Caught mice still count.
+
+## Rival cat
+
+As in the first design: arch, hiss and timed swipes against its nerve. Losing means retreat, groom and try again. Its
+rules are settled before it is built.
+
+## Approaches
+
+| | How a mouse notices the cat | Trade-off |
+|---|---|---|
+| A. A circle | Bolts when the cat is within a distance | Simple, but stalking means nothing |
+| B. Unreal AI Perception | The engine's sight and hearing | Built in, but hard to tune for something this small and hard to test |
+| **C. A rising alarm (chosen)** | One function: how fast alarm grows, from distance, speed and facing | Testable, and the feel is tuned in one place |
+
+State machines in C++, as the first design says. Shapes and textures from our own Blender scripts.
