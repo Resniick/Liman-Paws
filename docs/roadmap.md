@@ -87,6 +87,10 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
     good, at least about 1500. Each version has to beat the one before it over many games, and the author plays him in the game to judge how
     strong he really is.
 - Swimming, and *Deep Turquoise*
+  Once the cat can swim, also asked for by the author on 2026-12-26:
+  - **The lighthouse** can be entered and climbed. Today it only stands far off.
+  - **An island** to swim to.
+  - **A tiny boat** that the cat can ride.
 - Gliding, and *Cliffside Aviator*
 - The full town, asked for by the author on 2026-12-26:
   - **A beach** with people sunbathing.
@@ -98,4 +102,5 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
   - **A secret way into the mountain.** Inside, a cats' nightclub: other cats, a cat DJ, nightclub lights and rave music for cats. The music
     is our own, like all music here.
   - **A house the cat can get into**, at least one, for instance through a window that someone forgot to close.
+  - **A highway** outside the town with cars driving on it. The cat can take over a car and drive it to a nearby city.
 - Release 1.0
