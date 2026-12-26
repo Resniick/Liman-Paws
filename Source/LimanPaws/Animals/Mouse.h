@@ -68,6 +68,7 @@ private:
 
 	TWeakObjectPtr<ACatCharacter> Cat;
 	FDelegateHandle CatHandle;
+	FDelegateHandle BarkHandle;
 	EState State = EState::Pottering;
 	FVector Home = FVector::ZeroVector;
 	FVector Goal = FVector::ZeroVector;

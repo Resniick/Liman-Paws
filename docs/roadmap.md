@@ -74,7 +74,7 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
 
 1. Climbing: plants on walls and the old plane tree, up to two roofs and down again
 2. *Bazaar Bandit & Pest Control* and *Territorial Dispute*. See the [design](superpowers/specs/2026-12-26-mice-and-rival-design.md).
-   Done: the mice and their mission. To come: the guard dog, then the rival cat
+   Done: the mice, their mission and the guard dog. To come: the rival cat
 
 ## After that
 

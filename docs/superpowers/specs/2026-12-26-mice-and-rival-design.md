@@ -26,6 +26,12 @@ things a cat does, and a mission needs each of them.
 
 Lies in the bazaar. Gets up for a fast or loud cat and chases it to a safe spot. Caught mice still count.
 
+- A sprint close by or a meow gets it up. Walking and a brisk walk never do **(my call)**.
+- It follows the way the cat went, as long as a dog fits there, so it needs no navigation system **(my call)**.
+- Safe: up on something, under something low, or far from where it lies. Cornered, it barks in the cat's face, and after a
+  few seconds goes home. A hiss makes it think twice.
+- Its barking sends the mice into their burrows. That is what being loud costs **(my call)**.
+
 ## Rival cat
 
 As in the first design: arch, hiss and timed swipes against its nerve. Losing means retreat, groom and try again. Its

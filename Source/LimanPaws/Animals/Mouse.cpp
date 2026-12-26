@@ -18,6 +18,7 @@ namespace LimanMouse
 	constexpr float SwipeAhead = 0.5f;  // how far to the side a paw still gets it: 60 degrees
 	constexpr float MeowHeard = 400.f;  // cm
 	constexpr float CalmsDown = 0.5f;   // alarm lost per second of noticing nothing
+	constexpr float BarkHeard = 500.f;  // cm
 }
 
 AMouse::AMouse()
@@ -37,6 +38,14 @@ void AMouse::BeginPlay()
 	Home = Goal = GetActorLocation();
 	CatHandle = GetGameInstance()->GetSubsystem<UGameEventSubsystem>()->Subscribe(LimanTags::Cat_Action,
 		FOnLimanEvent::FDelegate::CreateUObject(this, &AMouse::HandleCat));
+	BarkHandle = GetGameInstance()->GetSubsystem<UGameEventSubsystem>()->Subscribe(LimanTags::World_Event_Dog_Bark,
+		FOnLimanEvent::FDelegate::CreateWeakLambda(this, [this](const FLimanGameEvent& Event)
+		{
+			if (State == EState::Pottering && UCatInterestComponent::GroundDistance(GetActorLocation(), Event.Location) <= LimanMouse::BarkHeard)
+			{
+				Flee();
+			}
+		}));
 }
 
 void AMouse::EndPlay(const EEndPlayReason::Type Reason)
@@ -44,6 +53,7 @@ void AMouse::EndPlay(const EEndPlayReason::Type Reason)
 	if (UGameEventSubsystem* Events = GetGameInstance() ? GetGameInstance()->GetSubsystem<UGameEventSubsystem>() : nullptr)
 	{
 		Events->Unsubscribe(CatHandle);
+		Events->Unsubscribe(BarkHandle);
 	}
 	Super::EndPlay(Reason);
 }

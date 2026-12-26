@@ -20,6 +20,7 @@ namespace LimanTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Trinket_Collected);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Trinket_Given);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Caught_Mouse);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Dog_Bark);
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Ambient);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Combat);

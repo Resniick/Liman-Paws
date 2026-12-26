@@ -28,6 +28,7 @@
 #include "NPC/HumanCharacter.h"
 #include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
+#include "Animals/Dog.h"
 #include "Animals/Mouse.h"
 #include "World/Breakable.h"
 #include "World/RecoveryPoint.h"
@@ -934,6 +935,32 @@ bool FStoryTest::RunTest(const FString& Parameters)
 	Visit();
 	Finish(true);
 	TestFalse(TEXT("He has nothing more to ask"), Kaptan->HasNews());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHarborDogTest, "LimanPaws.World.Harbor.TheDogComesDownTheLaneAndGoesHome", LimanTestFlags)
+bool FHarborDogTest::RunTest(const FString& Parameters)
+{
+	FTestGame Game(TEXT("Dog"));
+	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	Game.Run(0.5f);
+	ACatCharacter* Cat = Cast<ACatCharacter>(Game.Instance->GetFirstLocalPlayerController()->GetPawn());
+	const TArray<ADog*> Dogs = All<ADog>(Game);
+	UTEST_EQUAL("A dog lies in the bazaar", Dogs.Num(), 1);
+	ADog* Dog = Dogs[0];
+	const FVector Home = Dog->GetActorLocation();
+	Game.Run(3.f);
+	TestTrue(TEXT("Nothing disturbs it at the start"), Dog->GetState() == ADog::EState::Asleep);
+
+	Cat->SetActorLocation(Home + FVector(0.f, -320.f, 20.f));
+	Game.Run(0.5f);
+	Cat->GetBehavior()->RequestAction(ECatAction::Meow);
+	Game.Run(2.5f);
+	const float Apart = FVector::Dist2D(Dog->GetActorLocation(), Cat->GetActorLocation());
+	TestTrue(FString::Printf(TEXT("It comes down the lane (%.0f cm from the cat)"), Apart), Apart < 100.f);
+	Game.Run(16.f);
+	TestTrue(TEXT("and goes back to sleep"), Dog->GetState() == ADog::EState::Asleep);
+	TestTrue(TEXT("where it lay"), FVector::Dist2D(Home, Dog->GetActorLocation()) < 10.f);
 	return true;
 }
 

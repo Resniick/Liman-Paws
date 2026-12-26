@@ -490,6 +490,11 @@ def mice():
                                                             math.sin(turn) * (bx - x) + math.cos(turn) * (by - y), 0) for bx, by in burrows])
 
 
+def dog():
+    """Lies in the middle of the bazaar lane, where a cat in a hurry comes past."""
+    spawn(unreal.load_asset("/Game/Animals/BP_Dog").generated_class(), 900, -620, QUAY, yaw=-70, folder="Animals")
+
+
 def waterfront():
     for i in range(10):
         y = -5400 + i * 1200
@@ -716,6 +721,7 @@ people()
 kaptan()
 sunny_spots()
 mice()
+dog()
 over_the_street()
 rules()
 title_view()
