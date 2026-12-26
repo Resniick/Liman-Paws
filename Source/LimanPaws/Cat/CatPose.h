@@ -45,6 +45,7 @@ struct FCatPoseInput
 	float Sit = 0.f;
 	float Purr = 0.f;
 	float Swipe = 0.f;
+	float Arch = 0.f;          // back up and tail bristling, at another cat
 	float Squash = 0.f;        // landing after a jump
 	float Gather = 0.f;        // getting ready to jump: low, with the weight on the hind legs
 	float Balance = 0.f;       // on something narrow

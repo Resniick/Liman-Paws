@@ -16,7 +16,9 @@ enum class ECatAction : uint8
 	Groom,
 	/** Starts by itself after standing still for a while. */
 	Loaf,
-	Swipe
+	Swipe,
+	/** Held: back up and fur on end, to stare another cat down. */
+	Arch
 };
 
 /** What is around the cat when it meows. Distances in cm. */
@@ -110,6 +112,10 @@ public:
 private:
 	void Meow();
 	void Swipe();
+
+	/** Turns the cat to the nearest rival within reach. */
+	void FaceRival(float Reach) const;
+
 	void Announce(FGameplayTag Action, AActor* OnActor, float Magnitude) const;
 	void HandleWindowActivation(bool bActive);
 	bool IsMovingByChoice() const;

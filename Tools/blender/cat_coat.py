@@ -11,6 +11,9 @@ STRAY = SimpleNamespace(ground=color("#86694a"), dark=color("#17110e"), cream=co
                         ginger=color("#94562a"), nose=color("#a4603c"), stripes=0.95, ticks=1.0, bib=0.0, socks=0.0, muzzle=0.0, old=False)
 KAPTAN = SimpleNamespace(ground=color("#b37a45"), dark=color("#83431f"), cream=color("#dfbf92"), white=color("#ece4d6"), flank=color("#c3935c"),
                          ginger=color("#a96f40"), nose=color("#b3685c"), stripes=0.72, ticks=0.35, bib=1.7, socks=1.5, muzzle=1.0, old=True)
+# Pasha, the tom of the square: black with a white shirt front, muzzle and feet.
+PASHA = SimpleNamespace(ground=color("#1d1a1c"), dark=color("#0b0a0b"), cream=color("#2b2628"), white=color("#e9e5de"), flank=color("#242023"),
+                        ginger=color("#211b1b"), nose=color("#3a2a2c"), stripes=0.3, ticks=0.1, bib=1.4, socks=1.2, muzzle=1.0, old=False)
 SKIN, INNER, PAD, RIM = color("#c98f80"), color("#8d4c38"), color("#5b3a30"), color("#120c0a")
 H = shape.HEAD
 

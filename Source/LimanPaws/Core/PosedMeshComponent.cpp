@@ -70,7 +70,7 @@ void UPosedMeshComponent::SetPose(TConstArrayView<FName> Names, TConstArrayView<
 	MarkRenderDynamicDataDirty();
 }
 
-void UPosedMeshComponent::Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding)
+void UPosedMeshComponent::Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding, UMaterialInterface* Color)
 {
 	if (Hair && !Hairs)
 	{
@@ -78,6 +78,10 @@ void UPosedMeshComponent::Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding)
 		Hairs->SetGroomAsset(Hair, Binding);
 		Hairs->SetupAttachment(this);
 		Hairs->RegisterComponent();
+		if (Color)
+		{
+			Hairs->SetMaterial(0, Color);
+		}
 	}
 }
 

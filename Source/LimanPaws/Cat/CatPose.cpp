@@ -261,6 +261,8 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	const float Bunch = In.Bunch * Ground * (1.f - Still), Balance = In.Balance * Ground * (1.f - Still);
 	Lift -= Bunch * 2.2f + Balance * 1.2f;
 	Lift -= In.Climb * 4.2f - Pull * 1.4f * Crest(S, 0.8f); // close to the wall
+	const float Bristle = In.Arch * Ground * (1.f - Still);
+	Lift += Bristle * 8.5f; // up on stiff legs
 	Lift = FMath::Lerp(Lift, -8.6f, Seated);
 	Lift = FMath::Lerp(Lift, -10.2f, In.Loaf);
 	Lift += Walk * 0.35f * Crest(S, 0.05f, 2.f) + Trot * -0.9f * Crest(S, 0.16f, 2.f) + Gallop * (2.9f * Crest(S, 0.36f) + 0.7f * Crest(S, 0.36f, 2.f));
@@ -274,6 +276,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	// The spine: arched when the paws gather under the cat, hollow when they stretch out.
 	float Arch = Gallop * (31.f * Crest(S, 0.86f) + 5.f) + In.Squash * 10.f + Gather * 12.f + In.Purr * 5.f * (1.f - Still) - Rise * 10.f - In.Crouch * 4.f + Bunch * 24.f + In.Climb * 3.f + Pull * 15.f * Crest(S, 0.95f);
 	Arch += FMath::Max(In.Groom * 24.f, In.Sit * 14.f) * (1.f - In.Loaf) + In.Loaf * 6.f;
+	Arch += Bristle * 74.f;
 	const float ChestYaw = Bend * 0.6f + Walk * 5.f * Crest(S, 0.25f);
 	const float ChestRoll = Walk * 3.5f * Crest(S, 0.55f);
 	const float HipYaw = -Bend * 0.6f + Walk * 7.f * Crest(S, 0.f) + Wiggle * 7.f;
@@ -296,7 +299,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Carry += Gather * (6.f + FMath::Min(float(In.Look.Pitch), 0.f) * 1.1f); // stretches down to look over an edge
 	Carry += -14.f * In.Groom * (1.f - In.Loaf) - 4.f * In.Loaf + 8.f * In.Purr * (1.f - Still);
 	Carry -= 8.f * In.Climb; // Along the wall, not out from it.
-	Carry -= In.HeadLower;
+	Carry -= In.HeadLower + 24.f * Bristle; // head down, eyes up
 	const FQuat Level = Turn(0.f, In.HeadAside * 0.75f) * FQuat::Slerp(Body.Turned(chest), Turn(0.f, Bend * 0.9f), 0.65f);
 	const FRotator Glance(4.f * Wave(In.Time * 0.37f), 9.f * Wave(In.Time * 0.53f) * Wave(In.Time * 0.21f), 0.f); // looks around a little
 	FQuat Face = Turn(Rise * 8.f, Bend * 1.5f) * (In.Look + Glance * (1.f - FMath::Max(FMath::Max3(Gallop, In.Crouch, In.Groom), Gather))).Quaternion();
@@ -321,7 +324,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	{
 		const float Side = FMath::Sign(RestBones[Ear].Joint.Y);
 		const float Flick = FMath::Pow(FMath::Max(Wave(In.Time * 0.9f + Side * 1.7f), 0.f), 60.f) * Wave(In.Time * 38.f);
-		Body.Hang(Ear, head, Face * Turn(26.f * Gallop + 12.f * In.Crouch + 5.f * In.Purr + 14.f * Flick, 0.f, Side * (10.f * In.Crouch + 8.f * In.Purr)));
+		Body.Hang(Ear, head, Face * Turn(26.f * Gallop + 12.f * In.Crouch + 5.f * In.Purr + 14.f * Flick, 0.f, Side * (10.f * In.Crouch + 8.f * In.Purr) + Side * 24.f * In.Arch));
 	}
 
 	// Legs.
@@ -426,6 +429,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Blend(Tail, { 20.f - 30.f * Rise, 2.f, 6.f, 0.f }, In.Air);
 	Blend(Tail, { 80.f, 2.f, 20.f, 0.f }, In.Purr * (1.f - Still));
 	Blend(Tail, { -32.f, 4.f, 2.f, 25.f }, Still);
+	Blend(Tail, { 74.f, -9.f, -14.f, 0.f }, Bristle); // up and over
 	const FQuat Seat = FQuat::Slerp(FQuat::Identity, Body.Turned(pelvis), 0.45f * (1.f - Still));
 	const float Swing = In.TailSwing * (1.f - Still), Loose = (1.f - 0.8f * Gallop) * (1.f - 0.85f * Still);
 	const float Weight = Balance * (1.1f * Waver + 9.f * Wave(In.Time * 2.3f + 1.f)); // swings against the way the body tips

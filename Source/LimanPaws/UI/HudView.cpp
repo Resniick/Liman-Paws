@@ -1,5 +1,6 @@
 #include "UI/HudView.h"
 
+#include "Animals/RivalCat.h"
 #include "Cat/CatBehaviorComponent.h"
 #include "Cat/CatCharacter.h"
 #include "Cat/CatClimbComponent.h"
@@ -120,7 +121,54 @@ FHudView ReadHud(const ACatCharacter& Cat)
 		View.Affection = Person->GetMoodTrust()->GetAffection() / UMoodTrustComponent::FullAffection;
 	}
 
-	if (const IInteractable* Usable = Cast<IInteractable>(Cat.GetInteraction()->GetFocused()))
+	// Another cat comes before everything else.
+	const ARivalCat* Rival = nullptr;
+	constexpr float StaredAt = 300.f; // cm
+	for (TActorIterator<ARivalCat> It(Cat.GetWorld()); It; ++It)
+	{
+		if (It->GetStandoff().bOn || (!It->IsBeaten() && UCatInterestComponent::GroundDistance(It->GetActorLocation(), Cat.GetActorLocation()) < StaredAt))
+		{
+			Rival = *It;
+		}
+	}
+
+	if (Rival)
+	{
+		const FStandoff& Standoff = Rival->GetStandoff();
+		View.Person = nullptr;
+		if (Standoff.bOn)
+		{
+			View.Rival = Rival->DisplayName;
+			View.MyNerve = Standoff.Mine;
+			View.HisNerve = Standoff.His;
+			switch (Standoff.Beat)
+			{
+			case FStandoff::EBeat::Lifting:
+				View.Hint = LOCTEXT("Dodge", "His paw is up: step back, or hold your back up");
+				View.HintAction = Cat.GetControls().Arch;
+				break;
+			case FStandoff::EBeat::Open:
+				View.Hint = LOCTEXT("Now", "He is off balance: swipe!");
+				View.HintAction = Cat.GetControls().Swipe;
+				break;
+			default:
+				View.Hint = LOCTEXT("Stare", "Hold your back up and wait for his paw");
+				View.HintAction = Cat.GetControls().Arch;
+				break;
+			}
+		}
+		else if (Standoff.IsReady())
+		{
+			View.Hint = FText::Format(LOCTEXT("Challenge", "Arch your back at {0}"), Rival->DisplayName);
+			View.HintAction = Cat.GetControls().Arch;
+		}
+		else
+		{
+			View.Hint = LOCTEXT("Recover", "Step back and groom to get your nerve again");
+			View.HintAction = Cat.GetControls().Groom;
+		}
+	}
+	else if (const IInteractable* Usable = Cast<IInteractable>(Cat.GetInteraction()->GetFocused()))
 	{
 		View.Hint = Usable->GetPrompt();
 		View.HintAction = Cat.GetControls().Interact;

@@ -34,8 +34,23 @@ Lies in the bazaar. Gets up for a fast or loud cat and chases it to a safe spot.
 
 ## Rival cat
 
-As in the first design: arch, hiss and timed swipes against its nerve. Losing means retreat, groom and try again. Its
-rules are settled before it is built.
+As in the first design: arch, hiss and timed swipes against its nerve. Losing means retreat, groom and try again.
+He is called Pasha, black with a white front, and has a corner of the square. All that follows is **(my call)**.
+
+- Both cats have nerve, and whoever runs out first gives way. Nobody is hurt.
+- Arching your back or hissing near him starts it. So does coming too close.
+- He goes round three beats: he watches (arched, side on), lifts a paw, and then sways off balance.
+- A swipe while he sways costs him a quarter. A swipe at any other time costs you some. One swipe to a sway.
+- His paw costs you a quarter, less if your back is up, nothing if you have stepped back. An arched back also wears him
+  down slowly, and a hiss a little, not more than once every three seconds.
+- Walking off ends it. Your nerve comes back slowly by itself, and quickly if you groom away from him.
+- Beaten, he lies down and looks the other way. A minute later, with the cat gone, he is back.
+- While it lasts, the music is the fight music. It is the standoff that says so, not the mission, so strolling about
+  with the mission open stays calm.
+- Winning sends `World.Event.Standoff.Won`, so this mission too is "Count an event", data only.
+
+The rules are one struct, `FStandoff`, apart from how either cat looks, so they are tested without a world and tuned in
+one place.
 
 ## Approaches
 

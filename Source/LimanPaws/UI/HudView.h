@@ -28,6 +28,11 @@ struct FHudView
 	/** Someone with something new to say, for the mark above their head. */
 	TWeakObjectPtr<const AMissionGiver> Giver;
 
+	/** Two cats staring each other down: who the other is, and what nerve is left, 0 to 1. Empty when nobody is at it. */
+	FText Rival;
+	float MyNerve = 1.f;
+	float HisNerve = 1.f;
+
 	float Stamina = 1.f; // 0 to 1
 	int32 Trinkets = 0;
 };

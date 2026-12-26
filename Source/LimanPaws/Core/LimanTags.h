@@ -14,6 +14,7 @@ namespace LimanTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Groom);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Loaf);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Swipe);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Arch);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cat_Action_Climb); // It got to the top of something, so many meters.
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Pet);
@@ -21,6 +22,9 @@ namespace LimanTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Trinket_Given);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Caught_Mouse);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Dog_Bark);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Standoff_Won);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Standoff_Began);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Standoff_Over);
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Ambient);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Combat);

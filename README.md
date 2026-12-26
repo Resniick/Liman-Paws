@@ -12,8 +12,8 @@ reason, own a hang glider.
 |---|---|
 | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
-**Status: 0.2.3, with 0.3 under way.** One harbor, six people, mice and a guard dog in the bazaar, and five missions from an old cat who wants a warm
-house before winter. Diving, the hang glider, the rival cat and more missions come later; see the [roadmap](docs/roadmap.md).
+**Status: 0.2.3, with 0.3 under way.** One harbor, six people, mice and a guard dog in the bazaar, a rival cat in the square, and six missions from
+an old cat who wants a warm house before winter. Diving, the hang glider and more missions come later; see the [roadmap](docs/roadmap.md).
 
 ## Playing it
 
@@ -47,6 +47,7 @@ window can stay black for up to half a minute while the game gets its graphics r
 | Talk, take or give | T | LB |
 | Groom (hold) | R | D-pad down |
 | Swipe | Left click | RB |
+| Arch your back (hold) | Right click | LT |
 | Missions | Q | View |
 | Map | M | D-pad up |
 | Pause | Esc | Menu |

@@ -257,7 +257,8 @@ void FLimanMenu::Show(EMenuPage NewPage)
 				{ LOCTEXT("Purr", "Rub and purr (hold)"), Cat->Purr },
 				{ LOCTEXT("Interact", "Talk, take or give"), Cat->Interact },
 				{ LOCTEXT("GroomKey", "Groom (hold)"), Cat->Groom },
-				{ LOCTEXT("Swipe", "Swipe"), Cat->Swipe }
+				{ LOCTEXT("Swipe", "Swipe"), Cat->Swipe },
+				{ LOCTEXT("ArchKey", "Arch your back (hold)"), Cat->Arch }
 			};
 			for (const TPair<FText, const UInputAction*>& Action : Actions)
 			{

@@ -238,7 +238,7 @@ void ACatCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindActionValueLambda(Controls->Interact, ETriggerEvent::Started, [this](const FInputActionValue&) { Interaction->Interact(); });
 
 	// Held: asked for every frame, so the cat starts as soon as it can.
-	for (const TPair<UInputAction*, ECatAction>& Held : { TPair<UInputAction*, ECatAction>(Controls->Purr, ECatAction::Purr), TPair<UInputAction*, ECatAction>(Controls->Groom, ECatAction::Groom) })
+	for (const TPair<UInputAction*, ECatAction>& Held : { TPair<UInputAction*, ECatAction>(Controls->Purr, ECatAction::Purr), TPair<UInputAction*, ECatAction>(Controls->Groom, ECatAction::Groom), TPair<UInputAction*, ECatAction>(Controls->Arch, ECatAction::Arch) })
 	{
 		const ECatAction Action = Held.Value;
 		Input->BindActionValueLambda(Held.Key, ETriggerEvent::Triggered, [this, Action](const FInputActionValue&) { Behavior->RequestAction(Action); });

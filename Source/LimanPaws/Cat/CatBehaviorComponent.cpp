@@ -20,6 +20,8 @@ namespace LimanBehavior
 	constexpr float SwipeAhead = 30.f;  // cm in front of the cat
 	constexpr float SwipeRadius = 28.f; // cm
 	constexpr float SwipeSpeed = 250.f; // cm/s given to whatever is hit
+	constexpr float SwipeTurns = 100.f; // cm: a paw finds a rival this close, whichever way the cat stands
+	constexpr float ArchTurns = 300.f;  // cm
 
 	FGameplayTag TagFor(ECatAction Action)
 	{
@@ -30,6 +32,7 @@ namespace LimanBehavior
 		case ECatAction::Loaf: return LimanTags::Cat_Action_Loaf;
 		case ECatAction::Swipe: return LimanTags::Cat_Action_Swipe;
 		case ECatAction::Meow: return LimanTags::Cat_Action_Meow;
+		case ECatAction::Arch: return LimanTags::Cat_Action_Arch;
 		default: return FGameplayTag();
 		}
 	}
@@ -104,6 +107,16 @@ bool UCatBehaviorComponent::RequestAction(ECatAction Action)
 		Current = ECatAction::Groom;
 		return true;
 
+	case ECatAction::Arch:
+		if (IsMovingByChoice())
+		{
+			return false;
+		}
+		StopAction();
+		Current = ECatAction::Arch;
+		FaceRival(LimanBehavior::ArchTurns);
+		return true;
+
 	default:
 		return false; // Loafing cannot be asked for. It is a cat.
 	}
@@ -165,6 +178,7 @@ void UCatBehaviorComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 
 	case ECatAction::Groom:
 	case ECatAction::Loaf:
+	case ECatAction::Arch:
 		if (IsMovingByChoice())
 		{
 			StopAction();
@@ -212,6 +226,7 @@ void UCatBehaviorComponent::Swipe()
 {
 	SwipeWait = SwipeCooldown;
 	StillFor = 0.f;
+	FaceRival(LimanBehavior::SwipeTurns);
 
 	const FVector Forward = GetOwner()->GetActorForwardVector();
 	TArray<FOverlapResult> Hits;
@@ -236,6 +251,15 @@ void UCatBehaviorComponent::Swipe()
 	}
 	OnSwipe.Broadcast(LimanTags::Cat_Action_Swipe, FirstHit);
 	Announce(LimanTags::Cat_Action_Swipe, FirstHit, 1.f);
+}
+
+void UCatBehaviorComponent::FaceRival(float Reach) const
+{
+	const FVector Here = GetOwner()->GetActorLocation();
+	if (const AActor* Rival = UCatInterestComponent::FindNearest(GetWorld(), ECatInterest::Rival, Here, Reach))
+	{
+		GetOwner()->SetActorRotation(FRotator(0.f, (Rival->GetActorLocation() - Here).Rotation().Yaw, 0.f));
+	}
 }
 
 void UCatBehaviorComponent::Announce(FGameplayTag Action, AActor* OnActor, float Magnitude) const

@@ -13,7 +13,7 @@ import liman_assets
 FOLDER = "/Game/Missions"
 
 CHARM, SHINY, GRAVITY, SPOTS = "Mission.HarborCharm", "Mission.SomethingShiny", "Mission.Gravity", "Mission.GoodSpots"
-BANDIT = "Mission.BazaarBandit"
+BANDIT, DISPUTE = "Mission.BazaarBandit", "Mission.TerritorialDispute"
 
 # In the order they are offered.
 MISSIONS = [
@@ -66,6 +66,16 @@ MISSIONS = [
         reminder=["Mice don't look behind them often. Stay low, don't meow, and don't hurry."],
         thanks=["Four! The man with the sacks gave me a whole sardine. I saved you the smell."],
         step=(unreal.Objective_CountEvent, "Catch mice in the bazaar", dict(event_tag="World.Event.Caught.Mouse", required_count=4))),
+    dict(
+        file="DA_Mission_TerritorialDispute", tag=DISPUTE, title="Territorial Dispute", needs=[BANDIT],
+        description="Stare down Pasha, who has taken the best corner of the square. Arch your back at him, and swipe when he is off balance.",
+        purpose="A cat with a house has a town to share. Pasha does not share.",
+        offer=["Word has got about. Pasha, up in the square, says a cat who sleeps indoors has given up any claim to it.",
+               "Arch your back and let him look. When his paw goes up, step back, or stand tall and take it. When he has swung, he sways. That is when.",
+               "No claws. We're not dogs. If your nerve goes, walk away, have a wash and try again. Will you?"],
+        reminder=["Wait for the paw. Swipe after it, not before. And if you lose your nerve, groom, well out of his sight."],
+        thanks=["He lay down? And looked the other way? Little one, from Pasha that is a written apology."],
+        step=(unreal.Objective_CountEvent, "Stare down Pasha in the square", dict(event_tag="World.Event.Standoff.Won", required_count=1))),
 ]
 
 

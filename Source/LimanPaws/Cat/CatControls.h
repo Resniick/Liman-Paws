@@ -36,4 +36,5 @@ public:
 	UPROPERTY() TObjectPtr<UInputAction> Interact;
 	UPROPERTY() TObjectPtr<UInputAction> Groom;
 	UPROPERTY() TObjectPtr<UInputAction> Swipe;
+	UPROPERTY() TObjectPtr<UInputAction> Arch;
 };

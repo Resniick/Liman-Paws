@@ -65,6 +65,7 @@ UCatControls* UCatControls::Create(UObject* Outer)
 	Controls->Interact = Button(TEXT("Interact"), EKeys::T, EKeys::Gamepad_LeftShoulder);
 	Controls->Groom = Button(TEXT("Groom"), EKeys::R, EKeys::Gamepad_DPad_Down);
 	Controls->Swipe = Button(TEXT("Swipe"), EKeys::LeftMouseButton, EKeys::Gamepad_RightShoulder);
+	Controls->Arch = Button(TEXT("Arch"), EKeys::RightMouseButton, EKeys::Gamepad_LeftTrigger);
 	return Controls;
 }
 
@@ -81,6 +82,8 @@ FText UCatControls::GetKeyText(const UInputAction* Action, bool bGamepad) const
 		{ EKeys::LeftShift, LOCTEXT("Shift", "Shift") },
 		{ EKeys::LeftControl, LOCTEXT("Ctrl", "Ctrl") },
 		{ EKeys::LeftMouseButton, LOCTEXT("LeftClick", "Left click") },
+		{ EKeys::RightMouseButton, LOCTEXT("RightClick", "Right click") },
+		{ EKeys::Gamepad_LeftTrigger, INVTEXT("LT") },
 		{ EKeys::Gamepad_FaceButton_Bottom, INVTEXT("A") },
 		{ EKeys::Gamepad_FaceButton_Right, INVTEXT("B") },
 		{ EKeys::Gamepad_FaceButton_Left, INVTEXT("X") },

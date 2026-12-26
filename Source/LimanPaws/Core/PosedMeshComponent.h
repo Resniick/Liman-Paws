@@ -23,8 +23,8 @@ public:
 	 */
 	void SetPose(TConstArrayView<FName> Names, TConstArrayView<FTransform> Bones);
 
-	/** Grows hairs on the mesh. Does nothing without any. */
-	void Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding);
+	/** Grows hairs on the mesh. Does nothing without any. With a color they wear that instead of their own material. */
+	void Grow(UGroomAsset* Hair, UGroomBindingAsset* Binding, UMaterialInterface* Color = nullptr);
 
 	/** Draws the hairs only when the camera is closer than this, in cm, and not on the lowest graphics quality. */
 	void ShowHairs(float Closer);

@@ -34,7 +34,7 @@ editor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
 STORY = ["HarborCharm", "SomethingShiny", "Gravity", "GoodSpots"]  # Made by make_missions.py. These get the cat house built.
-MISSIONS = STORY + ["BazaarBandit"]
+MISSIONS = STORY + ["BazaarBandit", "TerritorialDispute"]
 
 INTRO = [
     "You came to the harbor asleep in a crate of lemons. Nobody had ordered a cat.",
@@ -495,6 +495,11 @@ def dog():
     spawn(unreal.load_asset("/Game/Animals/BP_Dog").generated_class(), 900, -620, QUAY, yaw=-70, folder="Animals")
 
 
+def rival():
+    """Sits in the open between the benches and the fountain, and thinks the square is his."""
+    spawn(unreal.load_asset("/Game/Animals/BP_Pasha").generated_class(), 3600, 1150, TERRACE + 18, yaw=-120, folder="Animals")
+
+
 def waterfront():
     for i in range(10):
         y = -5400 + i * 1200
@@ -722,6 +727,7 @@ kaptan()
 sunny_spots()
 mice()
 dog()
+rival()
 over_the_street()
 rules()
 title_view()

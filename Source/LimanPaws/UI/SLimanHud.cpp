@@ -53,6 +53,7 @@ void SLimanHud::Construct(const FArguments& Arguments)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(EdgeMargin) [ MakeBody() ]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(EdgeMargin, 0.f, EdgeMargin, 90.f) [ MakeHint() ]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, 140.f, 0.f, 0.f) [ MakeBanner() ]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.f, EdgeMargin, 0.f, 0.f) [ MakeStandoff() ]
 	];
 }
 
@@ -142,6 +143,32 @@ TSharedRef<SWidget> SLimanHud::MakeHint()
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[ Text(TAttribute<FText>::CreateLambda([this] { return View.Hint; }), 15) ]
+		];
+}
+
+TSharedRef<SWidget> SLimanHud::MakeStandoff()
+{
+	const auto Nerve = [this](const TAttribute<FText>& Who, float FHudView::* Left, const FLinearColor& Color)
+	{
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center) [ Text(Who, 14, true) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(180.f).HeightOverride(12.f)
+				[
+					SNew(SProgressBar).Style(LimanStyle::Bar()).FillColorAndOpacity(Color)
+					.Percent_Lambda([this, Left] { return TOptional<float>(View.*Left); })
+				]
+			];
+	};
+	return SNew(SBorder)
+		.BorderImage(LimanStyle::Panel())
+		.Padding(FMargin(20.f, 10.f))
+		.Visibility_Lambda([this] { return ShowIf(!View.Rival.IsEmpty()); })
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth() [ Nerve(LOCTEXT("Yours", "Your nerve"), &FHudView::MyNerve, LimanStyle::Turquoise) ]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(30.f, 0.f, 0.f, 0.f) [ Nerve(TAttribute<FText>::CreateLambda([this] { return View.Rival; }), &FHudView::HisNerve, LimanStyle::Terracotta) ]
 		];
 }
 

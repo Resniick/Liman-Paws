@@ -11,6 +11,7 @@ namespace LimanTags
 	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Groom, "Cat.Action.Groom");
 	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Loaf, "Cat.Action.Loaf");
 	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Swipe, "Cat.Action.Swipe");
+	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Arch, "Cat.Action.Arch");
 	UE_DEFINE_GAMEPLAY_TAG(Cat_Action_Climb, "Cat.Action.Climb");
 
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Pet, "World.Event.Pet");
@@ -18,6 +19,9 @@ namespace LimanTags
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Trinket_Given, "World.Event.Trinket.Given");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Caught_Mouse, "World.Event.Caught.Mouse");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Dog_Bark, "World.Event.Dog.Bark");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Standoff_Won, "World.Event.Standoff.Won");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Standoff_Began, "World.Event.Standoff.Began");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Standoff_Over, "World.Event.Standoff.Over");
 
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Ambient, "Music.Mood.Ambient");
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Combat, "Music.Mood.Combat");

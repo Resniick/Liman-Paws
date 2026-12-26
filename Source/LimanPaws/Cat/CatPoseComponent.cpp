@@ -69,7 +69,7 @@ void UCatPoseComponent::Apply(const FCatPose& Pose)
 			Worn->SetupAttachment(this);
 			Worn->RegisterComponent();
 		}
-		Body->Grow(Fur, FurBinding);
+		Body->Grow(Fur, FurBinding, Looks.FindRef(TEXT("Fur")));
 	}
 	Body->SetPose(CatPose::Names(), Pose.Bones);
 	if (Worn)
@@ -360,10 +360,16 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Body->ShowHairs(FurSeen);
 
 	const auto Blend = [DeltaTime](float& Value, bool bOn, float Speed) { Value = FMath::FInterpTo(Value, bOn ? 1.f : 0.f, DeltaTime, Speed); };
-	Blend(Input.Sit, bSits && Input.Speed < 15.f && Input.Air < 0.5f, 3.f);
+	Blend(Input.Sit, bSits && Input.Speed < 15.f && Input.Air < 0.5f && ActArch + ActFlat + ActPaw <= 0.f, bSits ? 6.f : 3.f);
+	SwipeLeft = FMath::Max(SwipeLeft - DeltaTime, 0.f);
 	if (!Movement)
 	{
-		Apply(CatPose::Compute(Input)); // Never walks.
+		// Never walks.
+		Input.Arch = FMath::FInterpTo(Input.Arch, ActArch, DeltaTime, 8.f);
+		Input.Crouch = FMath::FInterpTo(Input.Crouch, ActFlat, DeltaTime, 8.f);
+		Blend(Input.Loaf, bActLie, 3.f);
+		Input.Swipe = FMath::Max(FMath::Sin(SwipeLeft / SwipeSeconds * UE_PI), FMath::FInterpTo(Input.Swipe, ActPaw, DeltaTime, 10.f));
+		Apply(CatPose::Compute(Input));
 		return;
 	}
 	const ECatAction Action = Behavior ? Behavior->GetCurrentAction() : ECatAction::None;
@@ -391,8 +397,8 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Blend(Input.Loaf, Action == ECatAction::Loaf, 2.5f);
 	Blend(Input.Groom, Action == ECatAction::Groom, 4.f);
 	Blend(Input.Purr, Action == ECatAction::Purr, 4.f);
+	Blend(Input.Arch, Action == ECatAction::Arch, 9.f);
 	Input.RubSide = FMath::FInterpTo(Input.RubSide, RubSide, DeltaTime, 6.f);
-	SwipeLeft = FMath::Max(SwipeLeft - DeltaTime, 0.f);
 	Input.Swipe = FMath::Sin(SwipeLeft / SwipeSeconds * UE_PI);
 
 	const float Yaw = GetOwner()->GetActorRotation().Yaw;
@@ -433,6 +439,19 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Input.Bunch = FMath::FInterpTo(Bunch, Input.Bunch, DeltaTime, 7.f);
 	Input.Over = FMath::Vector2DInterpTo(Over, Input.Over, DeltaTime, 7.f);
 	Apply(CatPose::Compute(Input));
+}
+
+void UCatPoseComponent::Act(float Arch, float Flat, float Paw, bool bLie)
+{
+	ActArch = Arch;
+	ActFlat = Flat;
+	ActPaw = Paw;
+	bActLie = bLie;
+}
+
+void UCatPoseComponent::Strike()
+{
+	SwipeLeft = SwipeSeconds;
 }
 
 void UCatPoseComponent::HandleSwipe(FGameplayTag Action, AActor* Target)

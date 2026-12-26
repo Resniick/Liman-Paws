@@ -30,6 +30,7 @@
 #include "NPC/MoodTrustComponent.h"
 #include "Animals/Dog.h"
 #include "Animals/Mouse.h"
+#include "Animals/RivalCat.h"
 #include "World/Breakable.h"
 #include "World/RecoveryPoint.h"
 #include "World/ShownAfter.h"
@@ -798,7 +799,7 @@ bool FStoryTest::RunTest(const FString& Parameters)
 	ULimanSaveSubsystem& Saves = Game.Get<ULimanSaveSubsystem>();
 
 	// Everything a mission says is there.
-	TestEqual(TEXT("Missions"), Missions.GetMissions().Num(), 5);
+	TestEqual(TEXT("Missions"), Missions.GetMissions().Num(), 6);
 	for (const UMissionDataAsset* Mission : Missions.GetMissions())
 	{
 		TestTrue(FString::Printf(TEXT("%s has all its texts"), *Mission->GetName()), !Mission->Title.IsEmpty() && !Mission->Description.IsEmpty() && !Mission->Purpose.IsEmpty()
@@ -932,6 +933,13 @@ bool FStoryTest::RunTest(const FString& Parameters)
 		}
 	}
 	Tell(TEXT("World.Event.Caught.Mouse"), 4);
+	Visit();
+	Finish(true);
+	TestTrue(TEXT("Then the square: Pasha"), Active(TEXT("Mission.TerritorialDispute")));
+	const TArray<ARivalCat*> Rivals = All<ARivalCat>(Game);
+	UTEST_EQUAL("One rival", Rivals.Num(), 1);
+	TestTrue(TEXT("The cat can get to him"), Walk.Reaches(Rivals[0]->GetActorLocation(), 100.f, 30.f));
+	Tell(TEXT("World.Event.Standoff.Won"), 1);
 	Visit();
 	Finish(true);
 	TestFalse(TEXT("He has nothing more to ask"), Kaptan->HasNews());

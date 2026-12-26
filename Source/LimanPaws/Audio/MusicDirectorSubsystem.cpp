@@ -2,6 +2,7 @@
 
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/AudioComponent.h"
+#include "Core/GameEventSubsystem.h"
 #include "Core/LimanSettings.h"
 #include "Core/LimanTags.h"
 #include "Engine/GameInstance.h"
@@ -33,6 +34,8 @@ void UMusicDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Random.GenerateNewSeed();
 	MissionHandle = Collection.InitializeDependency<UMissionSubsystem>()->OnMissionChanged.AddUObject(
 		this, &UMusicDirectorSubsystem::HandleMissionChanged);
+	StandoffHandle = Collection.InitializeDependency<UGameEventSubsystem>()->Subscribe(FGameplayTag::RequestGameplayTag(TEXT("World.Event.Standoff")),
+		FOnLimanEvent::FDelegate::CreateUObject(this, &UMusicDirectorSubsystem::HandleStandoff));
 }
 
 void UMusicDirectorSubsystem::Deinitialize()
@@ -40,6 +43,10 @@ void UMusicDirectorSubsystem::Deinitialize()
 	if (UMissionSubsystem* Missions = GetGameInstance()->GetSubsystem<UMissionSubsystem>())
 	{
 		Missions->OnMissionChanged.Remove(MissionHandle);
+	}
+	if (UGameEventSubsystem* Events = GetGameInstance()->GetSubsystem<UGameEventSubsystem>())
+	{
+		Events->Unsubscribe(StandoffHandle);
 	}
 	for (UAudioComponent* Player : { AmbientPlayer.Get(), CombatPlayer.Get(), TensionPlayer.Get() })
 	{
@@ -195,7 +202,17 @@ void UMusicDirectorSubsystem::HandleMissionChanged(FGameplayTag Mission, EMissio
 {
 	const UMissionSubsystem* Missions = GetGameInstance()->GetSubsystem<UMissionSubsystem>();
 	const UMissionDataAsset* Focused = Missions->GetActiveData(Missions->GetFocusedMission());
-	SetMood(Focused && Focused->MusicMood.IsValid() ? Focused->MusicMood : LimanTags::Music_Mood_Ambient.GetTag());
+	const FGameplayTag Asked = Focused && Focused->MusicMood.IsValid() ? Focused->MusicMood : LimanTags::Music_Mood_Ambient.GetTag();
+	SetMood(bStandoff ? LimanTags::Music_Mood_Combat.GetTag() : Asked);
+}
+
+void UMusicDirectorSubsystem::HandleStandoff(const FLimanGameEvent& Event)
+{
+	if (Event.Tag == LimanTags::World_Event_Standoff_Began || Event.Tag == LimanTags::World_Event_Standoff_Over)
+	{
+		bStandoff = Event.Tag == LimanTags::World_Event_Standoff_Began;
+		HandleMissionChanged(FGameplayTag(), EMissionStatus());
+	}
 }
 
 UAudioComponent* UMusicDirectorSubsystem::MakePlayer(USoundBase* Sound) const

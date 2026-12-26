@@ -21,6 +21,8 @@ struct FMusicPlan
 	float AmbientLowPass = 0.f;
 };
 
+struct FLimanGameEvent;
+
 /**
  * Plays the music. Shuffles the ambient tracks, and for tense moments plays a combat track if there is one.
  * Without one it quietens and muffles the ambient track and adds a synthesized tension layer.
@@ -56,6 +58,7 @@ private:
 	void ApplyMood(float FadeSeconds);
 	void HandleAmbientFinished(UAudioComponent* Component);
 	void HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status);
+	void HandleStandoff(const FLimanGameEvent& Event);
 	UAudioComponent* MakePlayer(USoundBase* Sound) const;
 	static void FindTracks(const TCHAR* Folder, TArray<TObjectPtr<USoundBase>>& OutTracks);
 
@@ -79,4 +82,6 @@ private:
 	int32 LastAmbient = INDEX_NONE;
 	int32 LastCombat = INDEX_NONE;
 	FDelegateHandle MissionHandle;
+	FDelegateHandle StandoffHandle;
+	bool bStandoff = false; // Sounds like a fight, whatever the mission says.
 };

@@ -1,7 +1,8 @@
 """Makes the cat: a skinned body, painted coat, eyes, whiskers and fur. Output goes to Saved/Blender/Cat.
 
 Run with: Tools/run-blender.ps1 -Script Tools/blender/make_cat.py
-With "kaptan" added it makes only what the old cat on the quay has of his own: another coat, and a scarf.
+With "kaptan" added it makes only what the old cat on the quay has of his own: another coat, and a scarf. With "pasha",
+only the coat of the tom in the square.
 "look" takes pictures as well. "face" makes nothing but pictures of the head, in a few seconds.
 """
 import os
@@ -334,6 +335,11 @@ def scarf():
 view.clear()
 cat = body()
 note(f"body {len(cat.data.polygons)} faces")
+if "pasha" in sys.argv:  # He wears the stray's hairs, which take their color from his coat.
+    textures(cat.data, coat.PASHA, "T_PashaCoat", bumps=False)
+    note("Pasha's coat painted")
+    print("DONE")
+    sys.exit(0)
 if "kaptan" in sys.argv:
     textures(cat.data, coat.KAPTAN, "T_KaptanCoat", bumps=False)
     note("Kaptan's coat painted")

@@ -60,6 +60,12 @@ public:
 	/** Keeps the head turned to someone, as far as a neck goes. Null looks around again. */
 	void LookAt(const AActor* Who) { LookingAt = Who; }
 
+	/** For a cat that never walks: how far its back is up, its ears flat and its right paw raised, and whether it lies down. */
+	void Act(float Arch, float Flat, float Paw, bool bLie);
+
+	/** Strikes out with the right paw, for a cat that nothing else tells to. */
+	void Strike();
+
 	/** Sits down when not walking. */
 	UPROPERTY(EditAnywhere, Category = "Cat")
 	bool bSits = false;
@@ -144,5 +150,7 @@ private:
 	float GroundPitch = 0.f;
 	FTransform OnTheWall = FTransform::Identity; // the wall as it stands on that, seen from the middle of the cat
 	float SwipeLeft = 0.f; // seconds
+	float ActArch = 0.f, ActFlat = 0.f, ActPaw = 0.f;
+	bool bActLie = false;
 	float RubSide = 0.f;
 };
