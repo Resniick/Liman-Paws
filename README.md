@@ -12,8 +12,8 @@ reason, own a hang glider.
 |---|---|
 | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
-**Status: 0.2.3.** One harbor, six people, and four missions from an old cat who wants a warm house before winter.
-Diving, the hang glider, other animals and larger missions come later; see the [roadmap](docs/roadmap.md).
+**Status: 0.2.3, with 0.3 under way.** One harbor, six people, mice in the bazaar, and five missions from an old cat who wants a warm
+house before winter. Diving, the hang glider, the guard dog, the rival cat and more missions come later; see the [roadmap](docs/roadmap.md).
 
 ## Playing it
 

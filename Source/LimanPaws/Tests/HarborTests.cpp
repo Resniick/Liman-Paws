@@ -28,6 +28,7 @@
 #include "NPC/HumanCharacter.h"
 #include "NPC/MissionGiver.h"
 #include "NPC/MoodTrustComponent.h"
+#include "Animals/Mouse.h"
 #include "World/Breakable.h"
 #include "World/RecoveryPoint.h"
 #include "World/ShownAfter.h"
@@ -796,7 +797,7 @@ bool FStoryTest::RunTest(const FString& Parameters)
 	ULimanSaveSubsystem& Saves = Game.Get<ULimanSaveSubsystem>();
 
 	// Everything a mission says is there.
-	TestEqual(TEXT("Missions"), Missions.GetMissions().Num(), 4);
+	TestEqual(TEXT("Missions"), Missions.GetMissions().Num(), 5);
 	for (const UMissionDataAsset* Mission : Missions.GetMissions())
 	{
 		TestTrue(FString::Printf(TEXT("%s has all its texts"), *Mission->GetName()), !Mission->Title.IsEmpty() && !Mission->Description.IsEmpty() && !Mission->Purpose.IsEmpty()
@@ -914,6 +915,22 @@ bool FStoryTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Every spot tried: the mission is done"), Missions.GetStatus(FGameplayTag::RequestGameplayTag(TEXT("Mission.GoodSpots"))) == EMissionStatus::Complete);
 	TestFalse(TEXT("and the cat house stands"), Houses[0]->IsHidden());
+	Visit();
+	Finish(true);
+	TestTrue(TEXT("The house brings work: mice"), Active(TEXT("Mission.BazaarBandit")));
+
+	const TArray<AMouse*> Mice = All<AMouse>(Game);
+	TestTrue(FString::Printf(TEXT("Enough mice in the bazaar (%d)"), Mice.Num()), Mice.Num() >= 4);
+	for (const AMouse* Mouse : Mice)
+	{
+		TestTrue(FString::Printf(TEXT("The cat can get to %s"), *Mouse->GetName()), Walk.Reaches(Mouse->GetActorLocation(), 60.f, 20.f));
+		TestTrue(TEXT("and it has somewhere to hide"), Mouse->GetBurrowPlaces().Num() > 0);
+		for (const FVector& Burrow : Mouse->GetBurrowPlaces())
+		{
+			TestTrue(FString::Printf(TEXT("Hiding places are along the ground (%s)"), *Burrow.ToCompactString()), FMath::IsNearlyEqual(Burrow.Z, Mouse->GetActorLocation().Z, 1.0));
+		}
+	}
+	Tell(TEXT("World.Event.Caught.Mouse"), 4);
 	Visit();
 	Finish(true);
 	TestFalse(TEXT("He has nothing more to ask"), Kaptan->HasNews());

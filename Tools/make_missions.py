@@ -13,6 +13,7 @@ import liman_assets
 FOLDER = "/Game/Missions"
 
 CHARM, SHINY, GRAVITY, SPOTS = "Mission.HarborCharm", "Mission.SomethingShiny", "Mission.Gravity", "Mission.GoodSpots"
+BANDIT = "Mission.BazaarBandit"
 
 # In the order they are offered.
 MISSIONS = [
@@ -55,6 +56,16 @@ MISSIONS = [
         thanks=["The quay, then. I could have told them that. But they were so quick with their hammers, I didn't have the heart.",
                 "Look beside me. Two doors. One for an old cat, and one for you."],
         step=(unreal.Objective_EachOf, "Rest in the good spots", dict(event_tags=["World.Event.Rest.Quay", "World.Event.Rest.Terrace", "World.Event.Rest.Pier"]))),
+    dict(
+        file="DA_Mission_BazaarBandit", tag=BANDIT, title="Bazaar Bandit & Pest Control", needs=[SPOTS],
+        description="Catch four mice in the bazaar. Creep up from behind and jump on them, or swipe them.",
+        purpose="The town kept its promise. Now the stall keepers want to know what a cat is good for.",
+        offer=["You have a house. Don't get comfortable. The stall keepers say mice are eating the bazaar, and the town built a house for a mouser.",
+               "Creep. From behind, low and slow. Then jump, or give them a paw. Walk up like a tourist and you'll see nothing but tail.",
+               "You don't have to eat them. I don't, with these teeth. Catch four and let them think about it. Will you?"],
+        reminder=["Mice don't look behind them often. Stay low, don't meow, and don't hurry."],
+        thanks=["Four! The man with the sacks gave me a whole sardine. I saved you the smell."],
+        step=(unreal.Objective_CountEvent, "Catch mice in the bazaar", dict(event_tag="World.Event.Caught.Mouse", required_count=4))),
 ]
 
 

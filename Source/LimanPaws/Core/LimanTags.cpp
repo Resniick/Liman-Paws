@@ -16,6 +16,7 @@ namespace LimanTags
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Pet, "World.Event.Pet");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Trinket_Collected, "World.Event.Trinket.Collected");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Trinket_Given, "World.Event.Trinket.Given");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Caught_Mouse, "World.Event.Caught.Mouse");
 
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Ambient, "Music.Mood.Ambient");
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Combat, "Music.Mood.Combat");

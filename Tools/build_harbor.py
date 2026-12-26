@@ -33,7 +33,8 @@ HILLS = ((13500, -5000, 0, 3.2), (15500, 4500, 20, 3.8), (5500, -15500, 80, 3.0)
 editor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
-MISSIONS = ["HarborCharm", "SomethingShiny", "Gravity", "GoodSpots"]  # Made by make_missions.py.
+STORY = ["HarborCharm", "SomethingShiny", "Gravity", "GoodSpots"]  # Made by make_missions.py. These get the cat house built.
+MISSIONS = STORY + ["BazaarBandit"]
 
 INTRO = [
     "You came to the harbor asleep in a crate of lemons. Nobody had ordered a cat.",
@@ -57,7 +58,7 @@ def map_name(text, x, y):
 
 
 def game_mode():
-    sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny"}
+    sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny", "World.Event.Caught.Mouse": "MS_Shiny"}
     made = liman_assets.blueprint("/Game/Core/BP_LimanGameMode", unreal.LimanGameMode, {}, {
         "default_pawn_class": unreal.load_asset("/Game/Cat/BP_Cat").generated_class(),
         "missions": [unreal.load_asset(f"/Game/Missions/DA_Mission_{name}") for name in MISSIONS],
@@ -470,6 +471,25 @@ def bazaar():
         breakable("FlowerPot", "Pot", 560, y, QUAY)
 
 
+# Where a mouse potters, which way it looks, and where it can hide: under the sacks and the crates of the stalls.
+MICE = [
+    ((1180, -3300), 90, [(1345, -3478), (1560, -3125)]),
+    ((1170, -2100), -90, [(1345, -2228), (1560, -1875)]),
+    ((1190, -1560), 90, [(1345, -1678), (1560, -1325)]),
+    ((1180, 90), -90, [(1345, 72), (1560, 425)]),
+    ((1170, 2120), 90, [(1345, 2022), (1560, 2375)]),
+]
+
+
+def mice():
+    kind = unreal.load_asset("/Game/Animals/BP_Mouse").generated_class()
+    for (x, y), yaw, burrows in MICE:
+        mouse = spawn(kind, x, y, QUAY, yaw=yaw, folder="Animals")
+        turn = math.radians(-yaw)  # Burrows are told from the mouse's own point of view.
+        mouse.set_editor_property("burrows", [unreal.Vector(math.cos(turn) * (bx - x) - math.sin(turn) * (by - y),
+                                                            math.sin(turn) * (bx - x) + math.cos(turn) * (by - y), 0) for bx, by in burrows])
+
+
 def waterfront():
     for i in range(10):
         y = -5400 + i * 1200
@@ -575,7 +595,7 @@ def kaptan():
     home = spawn(unreal.ShownAfter, -330, -690, QUAY, yaw=12, folder="Kaptan")
     home.static_mesh_component.set_static_mesh(piece("CatHouse"))
     everything = unreal.GameplayTagContainer()
-    everything.import_text("(GameplayTags=(" + ",".join(f'(TagName="Mission.{name}")' for name in MISSIONS) + "))")
+    everything.import_text("(GameplayTags=(" + ",".join(f'(TagName="Mission.{name}")' for name in STORY) + "))")
     home.set_editor_property("missions", everything)
 
 
@@ -695,6 +715,7 @@ square()
 people()
 kaptan()
 sunny_spots()
+mice()
 over_the_street()
 rules()
 title_view()
