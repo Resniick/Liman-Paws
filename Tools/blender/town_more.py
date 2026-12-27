@@ -121,5 +121,158 @@ def sea_bream():
     return b
 
 
+# The lighthouse on the island. A cat goes in at the door, which faces +X, and up the stair to the gallery.
+FLOOR = 720.0             # cm, the gallery floor
+STEP, TURN = 12.0, 9.0    # cm and degrees from one step to the next
+INSIDE, OUTSIDE = 230.0, 260.0
+
+
+def _ring(b, slot, color, radius, angle, thick, z0, z1, wide, edge=0.3):
+    """One part of a round wall, at an angle."""
+    a = np.radians(angle)
+    b.box(slot, color, (thick, wide, z1 - z0), (radius * np.cos(a), radius * np.sin(a), z0), yaw=angle, edge=edge, solid=True)
+
+
+def lighthouse_tower():
+    b = Build("SM_LighthouseTower")
+    white, red, stone = paint("#eee6d6"), paint("#b5473a"), paint("#9c8f7e")
+    wide = 2 * OUTSIDE * np.tan(np.radians(9)) + 0.5
+    for i in range(20):
+        angle = i * 18.0
+        openings = [(0, 190)] if i == 0 else [(250, 340)] if i == 5 else [(470, 560)] if i == 13 else []
+        low = 0.0
+        for band in range(5):
+            high = (band + 1) * FLOOR / 5 - (1.0 if band == 4 else 0.0)   # just under the gallery floor
+            z = band * FLOOR / 5
+            color = white if band % 2 == 0 else red
+            for open_low, open_high in openings:
+                if open_low < high and open_high > z:
+                    if open_low > z:
+                        _ring(b, "Trim", color, (INSIDE + OUTSIDE) / 2, angle, OUTSIDE - INSIDE, z, open_low, wide)
+                    z = max(z, open_high)
+            if z < high:
+                _ring(b, "Trim", color, (INSIDE + OUTSIDE) / 2, angle, OUTSIDE - INSIDE, z, high, wide)
+    # The floor inside, and the stair round a column.
+    b.lathe("Rubble", stone, [(0, 0.6), (INSIDE, 0.6)], detail=40)
+    b.lathe("Trim", white, [(55, 0), (55, FLOOR - 16), (0, FLOOR - 16)], detail=20)
+    b.drum([(55, 0), (55, FLOOR - 16)], detail=12)
+    count = int(FLOOR / STEP)
+    for i in range(count):
+        a = 30.0 + i * TURN
+        top = (i + 1) * STEP
+        r = np.radians(a)
+        b.box("Wood", paint("#8a6a45"), (178, 38, 14), (141 * np.cos(r), 141 * np.sin(r), top - 14), yaw=a, edge=0.4, solid=True)
+    landing = 30.0 + count * TURN                                   # 210 degrees
+    r = np.radians(landing + 2)
+    b.box("Wood", paint("#8a6a45"), (178, 46, 14), (141 * np.cos(r), 141 * np.sin(r), FLOOR - 14), yaw=landing + 2, edge=0.4, solid=True)
+    # The gallery: a floor with a gap where the stair comes up.
+    for i in range(20):
+        angle = i * 18.0
+        if 130 < angle < 205:
+            continue
+        _ring(b, "Rubble", stone, 185, angle, 260, FLOOR - 16 - 0.2 * (i % 2), FLOOR - 0.2 * (i % 2), 2 * 315 * np.tan(np.radians(9)))
+    for i in range(24):
+        a = np.radians(i * 15.0)
+        b.box("Iron", paint("#33383d"), (3, 3, 45), (308 * np.cos(a), 308 * np.sin(a), FLOOR), edge=0.3)
+        _ring(b, "Iron", paint("#33383d"), 308, i * 15.0 + 7.5, 4, FLOOR + 45, FLOOR + 49, 2 * 308 * np.tan(np.radians(7.5)) + 1)
+    # The lamp room: posts, the lamp and a roof.
+    for i in range(6):
+        a = np.radians(i * 60.0 + 30)
+        b.box("Iron", paint("#33383d"), (8, 8, 230), (105 * np.cos(a), 105 * np.sin(a), FLOOR), edge=0.5, solid=True)
+    b.lathe("Iron", paint("#33383d"), [(36, FLOOR), (30, FLOOR + 70), (0, FLOOR + 70)], detail=16)
+    b.drum([(36, FLOOR), (30, FLOOR + 70)], detail=10)
+    b.lathe("Glow", paint("#ffe2a0"), [(0, FLOOR + 70), (26, FLOOR + 80), (30, FLOOR + 130), (18, FLOOR + 160), (0, FLOOR + 165)], detail=20)
+    b.lathe("Trim", red, [(150, FLOOR + 228), (140, FLOOR + 240), (60, FLOOR + 320), (8, FLOOR + 350), (0, FLOOR + 370)], detail=28)
+    b.drum([(140, FLOOR + 228), (60, FLOOR + 320)], detail=12)
+    return b
+
+
+def island():
+    """Rock with a flat top, and a shore that a swimming cat can walk up. The origin is on the water."""
+    b = Build("SM_Island")
+    shape = [(1230, -380), (1150, -60), (1050, -8), (940, 50), (500, 57), (0, 58)]
+    b.lathe("Rubble", paint("#b7a180"), shape, detail=36, sharp=50)
+    b.drum(shape[:5] + [(10, 58)], detail=24)
+    return b
+
+
+# The mountain behind the town. A ledge winds twice round it up to the flat top; between the turns it is too steep to
+# climb. A hole at its foot is the way into the tunnel. The origin is in the middle, at the level of the ground around it.
+TOP = 2400.0                     # cm
+TUNNEL = 135.0                   # degrees: which side the hidden way in is on
+LEDGE = 210.0                    # cm, half the width of the path
+
+
+def path_at(s):
+    """Where the middle of the path is, a share s of the way up: angle in radians, radius and height."""
+    return np.pi + 4 * np.pi * s, 2800.0 - 2300.0 * s, TOP * s
+
+
+def mountain_height(x, y):
+    r, angle = np.hypot(x, y), np.arctan2(y, x)
+    first = ((angle - np.pi) % (2 * np.pi)) / (4 * np.pi)
+    (_, r0, h0), (_, r1, h1) = path_at(first), path_at(first + 0.5)
+    inner = r1 - LEDGE
+    radii = [0.0, max(inner - (TOP - h1) / 1.7, 1.0), inner, r1 + LEDGE, r0 - LEDGE, r0 + LEDGE, r0 + LEDGE + h0 / 1.7 + 1.0]
+    heights = [TOP, TOP, h1, h1, h0, h0, -3.0]
+    radii = np.maximum.accumulate(radii)
+    return float(np.interp(r, radii, heights))
+
+
+def mountain():
+    b = Build("SM_Mountain")
+    step = 50.0
+    at = np.arange(-3900.0, 3901.0, step)
+    gx, gy = np.meshgrid(at, at, indexing="ij")
+    z = np.vectorize(mountain_height)(gx, gy)
+    z += np.where(z > 1, 7.0 * np.sin(gx * 0.031 + gy * 0.017) * np.sin(gy * 0.023), 0.0)      # not as smooth as a cake
+    p = np.stack((gx, gy, z), -1)
+    n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    index = np.arange(z.size).reshape(z.shape)
+    faces = np.stack((index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, 1:]), -1).reshape(-1, 4)
+    flat = p.reshape(-1, 3)[faces]
+    keep = flat[:, :, 2].max(1) > -2.0
+    # The way in.
+    t = np.radians(TUNNEL)
+    middle = flat.mean(1)
+    along = middle[:, 0] * np.cos(t) + middle[:, 1] * np.sin(t)
+    across = np.abs(-middle[:, 0] * np.sin(t) + middle[:, 1] * np.cos(t))
+    keep &= ~((along > 600) & (across < 160) & (flat[:, :, 2].min(1) < 325))
+    faces = faces[keep]
+    steep = n.reshape(-1, 3)[:, 2] < 0.75
+    color = np.where(steep[:, None], paint("#8d7b66"), paint("#c9b28a"))
+    color = np.where((p.reshape(-1, 3)[:, 2] > TOP - 20)[:, None], paint("#8a9a54"), color)
+    uv = np.stack((p[..., 0] + p[..., 2], p[..., 1] + p[..., 2]), -1).reshape(-1, 2) / 100
+    b.add("Rubble", color, p.reshape(-1, 3), n.reshape(-1, 3), uv, faces)
+    # The tunnel from the hole to the middle.
+    stone = paint("#6f6254")
+    for side, size, up in ((-135, (2000, 50, 300), 0), (135, (2000, 50, 300), 0), (0, (2000, 320, 40), 300)):
+        here = (1650 * np.cos(t) - side * np.sin(t), 1650 * np.sin(t) + side * np.cos(t), up)
+        b.box("Rubble", stone, size, here, yaw=TUNNEL, edge=1.0, solid=True)
+    return b
+
+
+def footbridge():
+    """Over the river, along Y, in steps a cat can take."""
+    b = Build("SM_Footbridge")
+    wood, dark = paint("#9a7448"), paint("#5d452c")
+    count, long = 14, 50.0
+    for i in range(count):
+        y = (i - (count - 1) / 2) * long
+        top = 8.0 * min(i + 1, count - i)
+        b.box("Wood", wood, (190, long + 1, 9), (0, y, top - 9), edge=0.6, grain="x", solid=True)
+        for x in (-90, 90):
+            b.box("Wood", dark, (8, 8, 55), (x, y, top - 4), edge=0.8)
+            b.box("Wood", dark, (7, long + 2, 6), (x, y, top + 50), edge=0.8)
+            b.solid((x - 4, y - long / 2, top - 4), (x + 4, y + long / 2, top + 56))
+    for x in (-70, 70):
+        for y in (-260, 0, 260):
+            b.box("Wood", dark, (16, 16, 150), (x, y, -100), edge=1.5, solid=True)
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
-          "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream}
+          "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
+          "LighthouseTower": lighthouse_tower, "Island": island,
+          "Mountain": mountain, "Footbridge": footbridge}

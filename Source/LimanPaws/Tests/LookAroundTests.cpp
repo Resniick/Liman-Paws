@@ -8,7 +8,7 @@
 /**
  * Pictures of any places in the town, for looking at what has been built. Saved/look.txt has a line for each picture:
  * where the camera is, what it looks at, and how wide it sees: x y z x y z degrees. The picture is Saved/Pictures/Look.png.
- * A line "cat x y z yaw" puts the cat somewhere first.
+ * A line "cat x y z yaw" puts the cat somewhere first, and "cmd ..." is typed into the console.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLookAroundTest, "LimanVisual.Look", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
 
@@ -28,6 +28,10 @@ bool FLookAroundTest::RunTest(const FString&)
 	{
 		TArray<FString> Words;
 		Line.ParseIntoArrayWS(Words);
+		if (Line.StartsWith(TEXT("cmd ")))
+		{
+			GEngine->Exec(Game.Instance->GetWorld(), *Line.RightChop(4));
+		}
 		if (Words.Num() >= 5 && Words[0] == TEXT("cat"))
 		{
 			APawn* Cat = Game.Instance->GetFirstLocalPlayerController()->GetPawn();

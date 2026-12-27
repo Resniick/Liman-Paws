@@ -660,8 +660,8 @@ def materials(pictures):
             variant(slot, "plain", numbers=dict(Rough=rough, Metal=metal, Glow={"Glow": 7.0, "Tea": 0.45}.get(slot, 0.0)))
 
 
-# Flat shapes colored in patches. Nanite thins a flat surface for free, and drags the patches out of shape with it.
-PAINTED_FLAT = ("ChessTable",)
+# Built of large flat parts. Nanite thins a flat surface for free, and drags parts and patches out of shape with it.
+PAINTED_FLAT = ("ChessTable", "LighthouseTower", "Mountain", "Footbridge")
 
 
 def piece(name):
@@ -705,8 +705,8 @@ def piece(name):
         own = file.read().count(b"UCX_") > 0
     if not own:
         body.set_editor_property("agg_geom", unreal.KAggregateGeom())
-    # Paving is as uneven to walk on as it looks.
-    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE if name.startswith("SM_Paving") else unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AND_COMPLEX)
+    # Paving and the mountain are as uneven to walk on as they look.
+    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE if name.startswith(("SM_Paving", "SM_Mountain")) else unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AND_COMPLEX)
     liman_assets.save(mesh, path)
     unreal.log(f"made {path}: {mesh.get_num_triangles(0)} triangles, {len(body.get_editor_property('agg_geom').get_editor_property('convex_elems'))} hulls, {'Nanite' if solid else 'plain'}, {' '.join(slots)}")
 

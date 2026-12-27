@@ -13,6 +13,8 @@ AWaterReturnVolume::AWaterReturnVolume()
 {
 	Water = CreateDefaultSubobject<UBoxComponent>(TEXT("Water"));
 	Water->SetCollisionProfileName(TEXT("OverlapOnlyPawn"));
+	Water->SetCollisionResponseToAllChannels(ECR_Ignore); // Water stops nothing: it only notices who goes in.
+	Water->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	Water->OnComponentBeginOverlap.AddDynamic(this, &AWaterReturnVolume::HandleEntered);
 	RootComponent = Water;
 }

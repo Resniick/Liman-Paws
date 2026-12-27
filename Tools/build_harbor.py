@@ -23,12 +23,17 @@ from liman_mesh import rgb
 from liman_waves import BOATS
 
 SLABS, SETTS, SCALES, SEA_FLOOR = (f"/Game/Materials/{name}" for name in ("MI_Ground", "MI_GroundSetts", "MI_GroundTerrace", "MI_SeaFloor"))
+SAND, STILL, FALL = (f"/Game/Materials/{name}" for name in ("MI_Sand", "MI_Water", "MI_Fall"))
 
 MAP = "/Game/Maps/L_Harbor"
 SEA, QUAY, TERRACE = -90, 0, 300
-EDGE = 6000
+EDGE = 6000                    # cm: where the old town ends, to the north with a cape
+SOUTH = 11200                  # and to the south, past the river and the beach
+RIVER = (-6750, -6250)         # from which y to which
+FAR = 15900                    # as far inland as one can walk
+PEAK = (12500, 3500)           # the middle of the mountain
 CAPE = -6                                                             # so that its foot is just under the flat bottom of the sea
-HILLS = ((13500, -5000, 0, 3.2), (15500, 4500, 20, 3.8), (5500, -15500, 80, 3.0), (6500, 16000, 100, 3.1), (-42000, -26000, 60, 4.5), (-52000, 21000, 110, 5.0))
+HILLS = ((24000, -9000, 0, 3.6), (26000, 8000, 20, 4.2), (5500, -15500, 80, 3.0), (6500, 16000, 100, 3.1), (-42000, -26000, 60, 4.5), (-52000, 21000, 110, 5.0))
 
 editor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
@@ -147,6 +152,7 @@ def invisible_wall(x, y, size_x, size_y):
 
 
 def land():
+    inland()
     ground(-1500, 60, -EDGE, EDGE, QUAY, 500, "#fff3e0")
     ground(60, 1800, -EDGE, EDGE, QUAY, 500, "#fff0dc", SETTS)
     ground(1800, EDGE, -EDGE, EDGE, TERRACE, 800, "#fff4e4", SCALES)
@@ -156,12 +162,12 @@ def land():
     ground(-20000, -1500, -20000, 20000, -470, 100, "#ffffff", SEA_FLOOR)
     put("SeaBed", -1500, 0, SEA, folder="Ground")
     for side in (1, -1):                                              # the same cape at both ends of the town, mirrored
-        put("Headland", 0, side * EDGE, CAPE, scale=(1, side, 1), folder="Capes")
+        put("Headland", 0, EDGE if side > 0 else -SOUTH, CAPE, scale=(1, side, 1), folder="Capes")
     for i in range(30):
         put("QuayEdge", -1500, -EDGE + 200 + i * 400, QUAY, folder="Ground")
     for y in (1200, -4100):
         put("Stairs", 960, y, QUAY)
-    for y, yaw in ((-5650, 0), (-5080, 180), (4950, 180), (5550, 0)):
+    for y, yaw in ((4950, 180), (5550, 0)):
         put("Rocks", -1610, y, SEA + 12, yaw=yaw, folder="Waterfront")
     # A low wall along the terrace, open where the stairs arrive.
     y = -EDGE + 200
@@ -180,9 +186,11 @@ def land():
     for name, value in dict(cast_shadow=False, affect_distance_field_lighting=False, bounds_scale=1.01).items():
         sea.set_editor_property(name, value)
 
-    invisible_wall(2250, -EDGE - 50, 7600, 100)
-    invisible_wall(2250, EDGE + 50, 7600, 100)
-    invisible_wall(EDGE + 50, 0, 100, 2 * EDGE)
+    invisible_wall((FAR - 1550) / 2, -SOUTH - 50, FAR + 1550, 100)
+    invisible_wall(3975, EDGE + 50, 11050, 100)
+    invisible_wall((9500 + FAR) / 2, 7250, FAR - 9500, 100)
+    invisible_wall(9500, 6650, 100, 1300)
+    invisible_wall(FAR + 50, (7300 - SOUTH) / 2, 100, 7300 + SOUTH)
 
 
 WALLS, LANE = [], []                                                  # where houses stand: x, and from which y to which; those with shops on the lane
@@ -197,6 +205,80 @@ FRONT2 = [("Small", 800, "#d3a68c", "#3c7a70", "#dcae4e"), ("Bay", 1000, "#e9e2d
 BACK = [("Tall", 900, "#e8dabc", "#a4523f", "#2f6d8c"), ("Flat", 1100, "#ebe5d8", "#2f78a8", "#dcae4e"), ("Bay", 1000, "#d8b096", "#3c8f84", "#3a6fa4"), ("Small", 800, "#e8dcc0", "#4c7a5a", "#b8543f"),
         ("Tall", 900, "#dcb5a0", "#2f7f93", "#8c4a34"), ("Bay", 1000, "#e9e4d8", "#b8543f", "#2f7f93"), ("Flat", 1100, "#e5d0a8", "#3a7ca6", "#a4523f"), ("Small", 800, "#cbd6d6", "#2f6d8c", "#d09a48"),
         ("Tall", 900, "#ebe0c6", "#4c8a66", "#a4523f"), ("Bay", 1000, "#dab59a", "#2f78a8", "#3c7a70"), ("Small", 800, "#ece7db", "#b8543f", "#2f78a8")]
+
+
+def river_bed(x0, x1, level, deep, bank):
+    """A channel through the ground along x: banks that slope down to a shallow bed, with water over it."""
+    low, high = RIVER
+    ground(x0, x1, low, high, level - deep, 400, "#d8c49a", SAND)
+    tilt, slope = math.degrees(math.atan2(deep, bank)), math.hypot(bank, deep)
+    for middle, roll in ((low + bank / 2, tilt), (high - bank / 2, -tilt)):
+        side = put("Block", (x0 + x1) / 2, middle, level - deep / 2, roll=roll, scale=((x1 - x0) / 100, slope / 100, 0.3), folder="Ground", dye="#cbb684")
+        side.static_mesh_component.set_material(0, unreal.load_asset(SAND))
+    water = put("Block", (x0 + x1) / 2, (low + high) / 2, level - deep + 15, scale=((x1 - x0) / 100, (high - low - bank) / 100, 0.01), folder="Ground")
+    water.static_mesh_component.set_material(0, unreal.load_asset(STILL))
+    water.static_mesh_component.set_collision_profile_name("NoCollision")
+
+
+def inland():
+    """The land round the old town: the beach and the river to the south, the wood, the upper quarter and the mountain."""
+    low, high = RIVER
+    # The beach, which goes on under the sea, and the ground behind it.
+    slope = put("Block", -1450, (low - SOUTH) / 2, -85, pitch=math.degrees(math.atan2(170, 1300)), scale=(13.11, (low + SOUTH) / 100, 2), folder="Ground", dye="#ffe9bd")
+    slope.static_mesh_component.set_material(0, unreal.load_asset(SAND))
+    ground(-800, 1800, -SOUTH, low, QUAY, 500, "#ffe9bd", SAND)
+    ground(-1500, 1800, high, -EDGE, QUAY, 500, "#fff3e0")
+    ground(1800, FAR, -SOUTH, low, TERRACE, 800, "#b8c47c", SAND)
+    ground(1800, EDGE, high, -EDGE, TERRACE, 800, "#fff4e4", SCALES)
+    ground(EDGE, FAR, high, EDGE, TERRACE, 800, "#a9b86e", SAND)
+    ground(9500, FAR, EDGE, 7300, TERRACE, 800, "#a9b86e", SAND)
+    river_bed(-1500, 1800, QUAY, 105, 150)
+    river_bed(1800, 9500, TERRACE, 30, 150)
+    ground(9500, FAR, low, high, TERRACE, 800, "#a9b86e", SAND)       # it comes out of the ground here
+    fall = put("Block", 1800, (low + high) / 2, TERRACE - 12, scale=(0.02, 3.4, 3.9), folder="Ground")
+    fall.static_mesh_component.set_material(0, unreal.load_asset(FALL))
+    fall.static_mesh_component.set_collision_profile_name("NoCollision")
+    put("Footbridge", 0, (low + high) / 2, QUAY, folder="Bridge")
+    put("Footbridge", 3600, (low + high) / 2, TERRACE - 4, folder="Bridge")
+    put("Mountain", *PEAK, TERRACE, folder="Mountain")
+
+    # The upper quarter: a lane of houses that face each other.
+    for x, yaw, row in ((8700, 0, FRONT2), (6900, 180, FRONT)):
+        y = 2250
+        for piece_ in row[:4]:
+            if piece_:
+                kind, width, *look = piece_
+                house(kind, x, y + width / 2, TERRACE, yaw=yaw, look=look)
+                y += width + 40
+    for x, y in ((7800, 2300), (7800, 3600), (7800, 4900)):
+        put("Lamp", x, y, TERRACE, folder="Upper quarter")
+    for x, y, yaw, dye in ((7750, 2950, 0, "#3f8c9c"), (7850, 4250, 180, "#c8705c")):
+        put("Bench", x, y, TERRACE, yaw=yaw, folder="Upper quarter", dye=dye, accent="#ece2cc")
+
+    # Bushes that hide the crack in the mountain's foot.
+    t = math.radians(135)
+    for far_, aside, size in ((2760, -130, 1.5), (2800, 40, 1.3), (2770, 180, 1.6), (2900, -40, 1.1)):
+        put("Shrub", PEAK[0] + far_ * math.cos(t) - aside * math.sin(t), PEAK[1] + far_ * math.sin(t) + aside * math.cos(t), TERRACE - 4,
+            yaw=aside, scale=(size, size, size), folder="Mountain").static_mesh_component.set_collision_profile_name("NoCollision")
+
+
+def wood():
+    """Old olives, cypresses and undergrowth behind the town."""
+    dice = random.Random(31)
+    olives, cypresses, shrubs, tufts = [], [], [], []
+    for x0, x1, y0, y1, trees, grass in ((6200, 9400, -5900, 1600, 90, 700), (2100, 9000, -11000, -7000, 70, 450), (9700, 15500, -11000, -1200, 90, 400)):
+        for i in range(trees):
+            x, y = dice.uniform(x0, x1), dice.uniform(y0, y1)
+            if 6200 < x < 7200 and 150 < y < 1300:                    # room where one comes out of town
+                continue
+            (cypresses if i % 5 == 0 else olives).append((x, y, TERRACE - 4, dice.uniform(0.7, 1.3), None))
+        for i in range(grass):
+            x, y = dice.uniform(x0, x1), dice.uniform(y0, y1)
+            (shrubs if i % 9 == 0 else tufts).append((x, y, TERRACE - 2, dice.uniform(0.6, 1.4), None))
+    grow("Olives in the wood", "OliveTree", olives, dice)
+    grow("Cypresses in the wood", "Cypress", cypresses, dice, 0.1, 0.1)
+    grow("Undergrowth", "Shrub", shrubs, dice, 0.2, 0.2, petals="#e8d86a")
+    grow("Grass in the wood", "Tuft", tufts, dice, 0.18, 0.22, shadow=False)
 
 
 def house(kind, x, y, z, yaw=0, look=None):
@@ -220,9 +302,10 @@ def houses():
             LANE.append((width, y + width / 2))
             y += width + 40
     y = -5700
-    for kind, width, *look in BACK:
-        house(kind, 5350, y + width / 2, TERRACE, look=look)
-        WALLS.append((5350, y + 90, y + width - 90))
+    for index, (kind, width, *look) in enumerate(BACK):
+        if index != 6:                                                # the way out of town, to the wood and the upper quarter
+            house(kind, 5350, y + width / 2, TERRACE, look=look)
+            WALLS.append((5350, y + 90, y + width - 90))
         y += width + 30
     house("Flat", 2900, -5350, TERRACE, yaw=-90, look=("#e4cfa6", "#3a8ba0", "#a4523f"))
     house("Bay", 2700, 5350, TERRACE, yaw=90, look=("#ebe5d8", "#4c7a5a", "#3a74a8"))
@@ -366,7 +449,7 @@ def greenery():
                 z, level = cape.at(x, out)
                 if z < 45 or level < (0.86 if kind == "olive" else 0.72):
                     continue
-                place = (x, side * (EDGE + out), z + CAPE)
+                place = (x, side * ((EDGE if side > 0 else SOUTH) + out), z + CAPE)
                 if kind == "olive":
                     olives.append((*place[:2], place[2] - 8, dice.uniform(0.75, 1.35), None))
                 elif kind == "shrub":
@@ -421,7 +504,7 @@ def greenery():
 
 def life():
     """What moves by itself: spray where waves break, and dust in the sun."""
-    for x, y, open_ in ((-1720, -5650, 1.1), (-1720, -5080, 1.1), (-1720, 4950, 1.1), (-1720, 5550, 1.1), (-2700, -6350, 1.25), (-3150, 6500, 1.25)):   # rocks and capes
+    for x, y, open_ in ((-1720, 4950, 1.1), (-1720, 5550, 1.1), (-2700, -11550, 1.25), (-3150, 6500, 1.25)):   # rocks and capes
         effect("NS_Spray", x, y, SEA + 4).set_actor_scale3d(unreal.Vector(open_, open_, open_))
     for i in range(27):                                               # the whole quay, 4 m at a time. Boats and the pier shelter what is behind them.
         y = -5300 + i * 400
@@ -665,6 +748,35 @@ def fish(places, deep=68):
         made.set_actor_scale3d(unreal.Vector(1.3, 1.3, 1.3))  # a good fish, and easy to see
 
 
+ISLE = (-9500, -4000)                 # the island with the lighthouse
+ISLE_TOP = SEA + 57
+
+
+def island():
+    x, y = ISLE
+    put("Island", x, y, SEA, folder="Island")
+    put("LighthouseTower", x - 150, y, ISLE_TOP - 1, folder="Island")
+    for dz, strength in ((250, 700), (560, 700)):
+        lamp = spawn(unreal.PointLight, x - 150, y, ISLE_TOP + dz, folder="Island").get_component_by_class(unreal.PointLightComponent)
+        lamp.set_editor_property("intensity_units", unreal.LightUnits.CANDELAS)
+        lamp.set_editor_property("intensity", strength / 20)
+        lamp.set_editor_property("attenuation_radius", 700)
+        lamp.set_light_color(unreal.LinearColor(1.0, 0.78, 0.5))
+    for dx, dy, yaw in ((330, 560, 20), (420, -520, 130), (-640, 420, 250), (-700, -300, 70)):
+        put("Palm", x + dx, y + dy, ISLE_TOP - 4, yaw=yaw, folder="Island")
+    for dx, dy, yaw in ((600, 300, 0), (540, -350, 90), (-300, 700, 200), (-350, -680, 40), (-800, 80, 300)):
+        put("Shrub", x + dx, y + dy, ISLE_TOP - 6, yaw=yaw, folder="Island")
+    for dx, dy, yaw in ((700, 120, 0), (250, 750, 90), (-100, -760, 200), (-760, 300, 40), (680, -220, 120), (150, 520, 10), (200, -480, 75)):
+        put("Tuft", x + dx, y + dy, ISLE_TOP - 3, yaw=yaw, folder="Island")
+    boat = spawn(unreal.TinyBoat, -5180, -1100, SEA, yaw=90, folder="Rides")
+    body = boat.get_editor_property("body")
+    body.set_static_mesh(piece("Boat"))
+    body.set_relative_location(unreal.Vector(0, 0, -23), False, False)
+    body.set_relative_scale3d(unreal.Vector(0.6, 0.6, 0.6))
+    body.set_default_custom_primitive_data_vector4(0, vector4(rgb("#e05a4a")))
+    body.set_default_custom_primitive_data_vector4(4, vector4(rgb("#f0e2c0")))
+
+
 def rules():
     spawn(unreal.PlayerStart, -850, -650, QUAY + 100, yaw=20)
     kind = unreal.load_asset("/Game/NPC/BP_Trinket").generated_class()
@@ -767,6 +879,8 @@ waterfront()
 square()
 people()
 fish([(-2500, -720), (-3400, -1490), (-4200, -700), (-5250, -1350), (-5300, -850), (-2900, -1500)])
+fish([(-8100, -3500), (-8600, -5300), (-10900, -4300), (-9700, -2600)])
+island()
 ice_cream()
 chess()
 kaptan()
@@ -779,6 +893,7 @@ rules()
 title_view()
 light()
 greenery()
+wood()
 life()
 world.get_world_settings().set_editor_property("default_game_mode", mode)
 if not unreal.EditorLoadingAndSavingUtils.save_map(world, MAP):

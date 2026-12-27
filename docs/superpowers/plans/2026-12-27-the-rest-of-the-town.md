@@ -12,7 +12,7 @@ file.
 - [x] 3. Chess in the town: table, chairs, old man, board on screen
 - [x] 4. Ice cream seller
 - [x] 5. Swimming, breath, fish, *Deep Turquoise*
-- [ ] 6. Rides, the tiny boat, the island, the lighthouse to climb
+- [x] 6. Rides, the tiny boat, the island, the lighthouse to climb
 - [ ] 7. The land inland: river, bridge, beach, wood, upper quarter, mountain and path
 - [ ] 8. Gliding, updrafts, feathers, *Cliffside Aviator*
 - [ ] 9. Seagulls and sunbathers
