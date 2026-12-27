@@ -6,12 +6,11 @@
 
 class ACharacter;
 class UBoxComponent;
-class UNiagaraComponent;
 class UNiagaraSystem;
 class UPrimitiveComponent;
 class USoundBase;
 
-/** Water, until the cat learns to swim: it paddles for a moment and is put back on shore. */
+/** The sea, the river: the surface of water. What goes in splashes; a cat swims there, see UCatSwimComponent. */
 UCLASS()
 class LIMANPAWS_API AWaterReturnVolume : public AActor
 {
@@ -19,10 +18,6 @@ class LIMANPAWS_API AWaterReturnVolume : public AActor
 
 public:
 	AWaterReturnVolume();
-
-	/** How long the cat paddles before it is back on shore, in seconds. */
-	UPROPERTY(EditAnywhere, Category = "Water")
-	float PaddleSeconds = 1.2f;
 
 	UPROPERTY(EditAnywhere, Category = "Water")
 	TObjectPtr<USoundBase> Splash;
@@ -44,7 +39,11 @@ public:
 	/** Whether a place is under water. */
 	static bool Covers(const UWorld& World, const FVector& Place);
 
-	virtual void Tick(float DeltaSeconds) override;
+	/** The water around a place, or null. */
+	static const AWaterReturnVolume* At(const UWorld& World, const FVector& Place);
+
+	/** The height of the water around a place. False where there is none. */
+	static bool SurfaceAt(const UWorld& World, const FVector& Place, float& OutSurface);
 
 private:
 	UFUNCTION()
@@ -53,12 +52,4 @@ private:
 	/** The top of the box is the surface. */
 	UPROPERTY(VisibleAnywhere, Category = "Water")
 	TObjectPtr<UBoxComponent> Water;
-
-	struct FSwimmer
-	{
-		TWeakObjectPtr<ACharacter> Character;
-		float Left = 0.f; // seconds
-		TWeakObjectPtr<UNiagaraComponent> Ripples;
-	};
-	TArray<FSwimmer> Swimmers;
 };

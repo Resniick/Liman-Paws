@@ -108,5 +108,18 @@ def ice_cone():
     return b
 
 
+def sea_bream():
+    """A sea bream, 22 cm long, facing +X, with the middle of it at the origin."""
+    b = Build("SM_SeaBream")
+    body = [(0, -8), (1.2, -7), (2.6, -4), (4.0, 0), (3.8, 3), (2.8, 6), (1.4, 8), (0, 9)]
+    b.lathe("Enamel", paint("#c3d0d8"), body, pitch=-90, detail=16, squash=(1, 0.38))
+    b.plank("Enamel", "#46545e", [(-7, 0), (-12.5, 3.6), (-11, 0), (-12.5, -3.6)], 0.35)     # tail
+    b.plank("Enamel", "#46545e", [(-4, 3.2), (1, 5.8), (3.5, 3.4)], 0.3)                      # back fin
+    for s in (-1, 1):
+        b.lathe("Enamel", "#14181c", [(0, 0), (0.55, 0.3), (0, 0.7)], (5.6, s * 0.95, 0.5), detail=8)   # eye
+        b.lathe("Enamel", "#2a3238", [(0, 0), (0.9, 0.2), (0, 0.4)], (2.6, s * 1.4, 1.0), detail=8)     # the dark spot behind the gill
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
-          "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone}
+          "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream}

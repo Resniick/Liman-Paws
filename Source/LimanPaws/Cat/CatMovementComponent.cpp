@@ -6,6 +6,7 @@
 #include "Cat/CatEdgeComponent.h"
 #include "Cat/CatLeapComponent.h"
 #include "Cat/CatStaminaComponent.h"
+#include "Cat/CatSwimComponent.h"
 #include "GameFramework/Actor.h"
 
 namespace LimanPlunge
@@ -48,6 +49,10 @@ bool UCatMovementComponent::IsSprinting() const
 
 float UCatMovementComponent::GetMaxSpeed() const
 {
+	if (Swim && Swim->IsSwimming())
+	{
+		return UCatSwimComponent::SwimSpeed;
+	}
 	if (Behavior && Behavior->GetCurrentAction() == ECatAction::Purr)
 	{
 		return Behavior->bAtTarget ? RubSpeed : WalkSpeed + LegSpeed;
@@ -65,6 +70,7 @@ void UCatMovementComponent::BeginPlay()
 	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
 	Balance = GetOwner()->FindComponentByClass<UCatBalanceComponent>();
 	Climb = GetOwner()->FindComponentByClass<UCatClimbComponent>();
+	Swim = GetOwner()->FindComponentByClass<UCatSwimComponent>();
 }
 
 void UCatMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)

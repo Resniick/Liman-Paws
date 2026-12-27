@@ -8,6 +8,7 @@
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
+#include "Cat/CatSwimComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PosedMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -39,6 +40,7 @@ void UCatPoseComponent::BeginPlay()
 	Edge = GetOwner()->FindComponentByClass<UCatEdgeComponent>();
 	Balance = GetOwner()->FindComponentByClass<UCatBalanceComponent>();
 	Climb = GetOwner()->FindComponentByClass<UCatClimbComponent>();
+	Swim = GetOwner()->FindComponentByClass<UCatSwimComponent>();
 	Fight = GetOwner()->FindComponentByClass<UCatFightComponent>();
 	if (Behavior)
 	{
@@ -389,6 +391,8 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		Blend(Input.Squash, false, 9.f);
 	}
 	Blend(Input.Air, bFalling, bFalling ? 12.f : 22.f);
+	const bool bSwimming = Swim && Swim->IsSwimming();
+	Blend(Swimming, bSwimming, 8.f);
 	float Gather = 0.f;
 	if (Leap && Leap->IsGathering())
 	{
@@ -424,7 +428,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Blend(Input.Balance, bBalancing, 5.f);
 	Steps.Widest = bBalancing ? FMath::Max(Balance->GetWidth() / 2.f - 1.4f, 0.4f) : 100.f;
 	Steps.bClimbs = Input.Climb > 0.f;
-	if (bFalling || (Input.Climb > 0.f && Input.Climb < 1.f))
+	if (bSwimming || bFalling || (Input.Climb > 0.f && Input.Climb < 1.f))
 	{
 		Steps.Stand(Ground);
 	}
@@ -445,7 +449,27 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Steps.Tell(Input, Ground);
 	Input.Bunch = FMath::FInterpTo(Bunch, Input.Bunch, DeltaTime, 7.f);
 	Input.Over = FMath::Vector2DInterpTo(Over, Input.Over, DeltaTime, 7.f);
+	Paddle();
 	Apply(CatPose::Compute(Input));
+}
+
+void UCatPoseComponent::Paddle()
+{
+	if (Swimming <= 0.01f)
+	{
+		return;
+	}
+	// Each paw goes round, the diagonal pairs together, forward in the air and back through the water.
+	const float Beat = Input.Time * (Input.Speed > 30.f ? 13.f : 7.f);
+	for (int32 Paw = 0; Paw < 4; ++Paw)
+	{
+		const float Phase = Beat + (Paw == 0 || Paw == 3 ? 0.f : UE_PI);
+		const FVector Stroke = CatPose::StandingPaw(Paw) + FVector(5.f * FMath::Cos(Phase), 0.f, 3.5f + 3.f * FMath::Sin(Phase));
+		Input.Paws[Paw] = FMath::Lerp(Input.Paws[Paw], Stroke, Swimming);
+		Input.PawAir[Paw] = FMath::Lerp(Input.PawAir[Paw], 0.5f + 0.45f * FMath::Sin(Phase), Swimming);
+	}
+	Input.Look.Pitch = FMath::Lerp(Input.Look.Pitch, 18.f, Swimming); // The nose stays dry.
+	Input.TailRaise = FMath::Lerp(Input.TailRaise, -0.1f, Swimming);
 }
 
 void UCatPoseComponent::Act(float Arch, float Flat, float Paw, bool bLie, float Rear)

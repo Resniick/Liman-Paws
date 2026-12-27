@@ -37,6 +37,7 @@
 #include "World/ClimbArea.h"
 #include "World/SunnySpot.h"
 #include "World/TrinketPickup.h"
+#include "Cat/CatSwimComponent.h"
 #include "World/WaterReturnVolume.h"
 #include "UObject/UObjectIterator.h"
 
@@ -177,36 +178,6 @@ namespace
 		FCollisionQueryParams Ignore;
 		TMap<FIntPoint, float> Reached;
 	};
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWaterTest, "LimanPaws.World.Water.CatIsBackOnShoreInTwoSeconds", LimanTestFlags)
-bool FWaterTest::RunTest(const FString& Parameters)
-{
-	FCatGame Game;
-	Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld = 2;
-	AWaterReturnVolume* Water = Game.Spawn<AWaterReturnVolume>(FVector(5000.f, 0.f, -300.f));
-	Water->FindComponentByClass<UBoxComponent>()->SetBoxExtent(FVector(1500.f, 3000.f, 200.f));
-	const FVector NearShore(2500.f, 100.f, 20.f);
-	Game.Spawn<ARecoveryPoint>(FVector(-2500.f, 0.f, 20.f));
-	Game.Spawn<ARecoveryPoint>(NearShore);
-	Game.Run(0.2f);
-
-	Game.Cat->SetActorLocation(FVector(4000.f, 0.f, -60.f)); // Just above the surface, past the edge of the floor.
-	float InWater = 0.f, Lowest = 0.f;
-	while (InWater < 5.f && Game.Cat->GetActorLocation().X > 3000.f)
-	{
-		Game.Run(1.f / 60.f);
-		InWater += 1.f / 60.f;
-		Lowest = FMath::Min(Lowest, float(Game.Cat->GetActorLocation().Z));
-	}
-	TestTrue(FString::Printf(TEXT("Back within 2 s (took %.2f)"), InWater), InWater <= 2.f);
-	TestTrue(TEXT("at the nearest shore"), FVector::Dist2D(Game.Cat->GetActorLocation(), NearShore) < 5.f);
-	TestTrue(FString::Printf(TEXT("having stayed near the surface (lowest %.0f)"), Lowest), Lowest > -160.f && Lowest < -90.f);
-	Game.Run(0.5f);
-	TestTrue(TEXT("It stands on dry land"), Game.Cat->GetCatMovement()->IsMovingOnGround());
-	TestEqual(TEXT("and can walk again"), Game.SpeedAfterRunning(0.5f), 100.f, 5.f);
-	TestEqual(TEXT("It keeps what it carried"), Game.Get<ULimanSaveSubsystem>().Get().TrinketsHeld, 2);
-	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSplashTest, "LimanPaws.World.Water.SplashesWhereTheCatGoesIn", LimanTestFlags)
@@ -426,14 +397,16 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	Game.Key(EKeys::E, false);
 	TestEqual(TEXT("E meows"), Meows, 1);
 
-	// The real sea gives the cat back.
+	// The cat can swim in the real sea.
 	const TArray<AWaterReturnVolume*> Waters = All<AWaterReturnVolume>(Game);
 	UTEST_TRUE("There is a sea", Waters.Num() > 0);
 	TestTrue(TEXT("It splashes"), Waters[0]->Splash && Waters[0]->SplashLook && Waters[0]->PaddleLook);
 	const FBox Sea = Waters[0]->GetComponentsBoundingBox(true);
 	Cat->SetActorLocation(FVector(Sea.GetCenter().X, Sea.GetCenter().Y, Sea.Max.Z + 20.f));
 	Game.Run(2.2f);
-	TestTrue(TEXT("The cat is out of the sea after 2 s"), Cat->GetActorLocation().Z > Sea.Max.Z && Cat->GetCatMovement()->IsMovingOnGround());
+	TestTrue(TEXT("The cat swims in the sea"), Cat->GetSwim()->IsSwimming() && FMath::Abs(Cat->GetActorLocation().Z - Sea.Max.Z) < 20.f);
+	Cat->TeleportTo(FVector(-1300.f, -1100.f, 30.f), FRotator::ZeroRotator, false, true);
+	Game.Run(0.5f);
 
 	// The mission, from its real data.
 	const FGameplayTag Mission = FGameplayTag::RequestGameplayTag(TEXT("Mission.HarborCharm"));
@@ -799,7 +772,7 @@ bool FStoryTest::RunTest(const FString& Parameters)
 	ULimanSaveSubsystem& Saves = Game.Get<ULimanSaveSubsystem>();
 
 	// Everything a mission says is there.
-	TestEqual(TEXT("Missions"), Missions.GetMissions().Num(), 6);
+	TestEqual(TEXT("Missions"), Missions.GetMissions().Num(), 7);
 	for (const UMissionDataAsset* Mission : Missions.GetMissions())
 	{
 		TestTrue(FString::Printf(TEXT("%s has all its texts"), *Mission->GetName()), !Mission->Title.IsEmpty() && !Mission->Description.IsEmpty() && !Mission->Purpose.IsEmpty()

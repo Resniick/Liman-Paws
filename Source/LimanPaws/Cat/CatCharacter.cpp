@@ -13,6 +13,7 @@
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
 #include "Cat/CatStaminaComponent.h"
+#include "Cat/CatSwimComponent.h"
 #include "Cat/CatVoiceComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/LocalPlayer.h"
@@ -63,6 +64,7 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 	Voice = CreateDefaultSubobject<UCatVoiceComponent>(TEXT("Voice"));
 	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("Interaction"));
 	Fight = CreateDefaultSubobject<UCatFightComponent>(TEXT("Fight"));
+	Swim = CreateDefaultSubobject<UCatSwimComponent>(TEXT("Swim"));
 
 	Pose = CreateDefaultSubobject<UCatPoseComponent>(TEXT("Pose"));
 	Pose->SetupAttachment(GetCapsuleComponent());
@@ -96,6 +98,11 @@ void ACatCharacter::Jump()
 	if (Climb->IsClimbing())
 	{
 		Climb->LetGo();
+		return;
+	}
+	if (Swim->IsSwimming())
+	{
+		Swim->Jump();
 		return;
 	}
 	Leap->Request(/*bPlain*/ Climb->SeesHold(Leap->GetWay()));

@@ -25,6 +25,8 @@ using namespace LimanChess;
 namespace
 {
 	constexpr int Numbers = int(sizeof(FNet) / sizeof(float));
+	constexpr float ResultShare = 0.1f;  // of the target; the rest is what the search thought
+	constexpr float Decay = 1.f;
 	float* Raw(FNet& Net) { return &Net.InWeights[0][0]; }
 
 	/** One position from a game, as the network's inputs see it. */
@@ -34,6 +36,8 @@ namespace
 		uint8_t Count = 0;
 		float Target = 0.f;   // between 0 and 1, for the side to move
 		float Base = 0.f;     // what the judge by hand says, which the network adds to
+		float Searched = 0.f; // what the search thought of it
+		float Result = 0.f;   // how the game ended for the side to move
 	};
 
 	FSample Describe(const FBoard& Board)
@@ -143,7 +147,8 @@ namespace
 				std::lock_guard<std::mutex> Held(Lock);
 				for (size_t i = 0; i < Kept.size(); ++i)
 				{
-					Kept[i].first.Target = 0.6f * Kept[i].second + 0.4f * (Sides[i] == White ? Result : 1.f - Result);
+					Kept[i].first.Searched = Kept[i].second;
+					Kept[i].first.Result = Sides[i] == White ? Result : 1.f - Result;
 					All.push_back(Kept[i].first);
 				}
 				if ((Game + 1) % 2000 == 0) { std::printf("  %d games, %zu positions\n", Game + 1, All.size()); std::fflush(stdout); }
@@ -152,7 +157,13 @@ namespace
 		return All;
 	}
 
-	void Train(FNet& Net, std::vector<FSample>& Data, int Epochs, int Threads)
+	void Aim(std::vector<FSample>& Data, float ResultShare)
+	{
+		for (FSample& Each : Data) Each.Target = (1.f - ResultShare) * Each.Searched + ResultShare * Each.Result;
+	}
+
+	/** Weights shrink by Decay at every step, which keeps the network from learning games by heart. */
+	void Train(FNet& Net, std::vector<FSample>& Data, int Epochs, int Threads, float Decay)
 	{
 		constexpr int Batch = 4096;
 		constexpr int H = FNet::Hidden;
@@ -218,7 +229,7 @@ namespace
 					Slope /= Batch;
 					Mean[i] = 0.9f * Mean[i] + 0.1f * Slope;
 					Spread[i] = 0.999f * Spread[i] + 0.001f * Slope * Slope;
-					Weights[i] -= Rate * (Mean[i] / Kept1) / (std::sqrt(Spread[i] / Kept2) + 1e-8f);
+					Weights[i] -= Rate * ((Mean[i] / Kept1) / (std::sqrt(Spread[i] / Kept2) + 1e-8f) + Decay * Weights[i]);
 				}
 			}
 			double Loss = 0.;
@@ -297,6 +308,45 @@ namespace
 		Out << "\n};\n";
 	}
 
+	float Forward(const FNet& Net, const FSample& Sample)
+	{
+		float Out = Net.OutBias + Sample.Base;
+		for (int Half = 0; Half < 2; ++Half)
+		{
+			float Sum[FNet::Hidden];
+			std::memcpy(Sum, Net.InBias, sizeof(Sum));
+			for (int k = 0; k < Sample.Count; ++k)
+				for (int i = 0; i < FNet::Hidden; ++i) Sum[i] += Net.InWeights[Sample.Seen[Half][k]][i];
+			for (int i = 0; i < FNet::Hidden; ++i) Out += std::clamp(Sum[i], 0.f, 1.f) * Net.OutWeights[Half * FNet::Hidden + i];
+		}
+		return Out;
+	}
+
+	void Probe(int Games, int Threads)
+	{
+		std::vector<FSample> Data = PlayItself(nullptr, Games, Threads, 99);
+		std::vector<FSample> Unseen = PlayItself(nullptr, Games / 8, Threads, 7777);
+		const auto Loss = [](const std::vector<FSample>& Of, auto Logit)
+		{
+			double Sum = 0.;
+			for (const FSample& Each : Of) { const float Off = Chance(Logit(Each)) - Each.Target; Sum += Off * Off; }
+			return Sum / double(Of.size());
+		};
+		Aim(Unseen, 0.4f);
+		std::printf("unseen with the hand judge alone %.5f\n", Loss(Unseen, [](const FSample& S) { return S.Base; }));
+		struct FTry { float ResultShare, Decay; int Epochs; };
+		for (const FTry Try : { FTry{ 0.4f, 0.03f, 20 }, FTry{ 0.4f, 0.3f, 20 }, FTry{ 0.1f, 0.1f, 20 }, FTry{ 0.1f, 1.f, 20 } })
+		{
+			Aim(Data, Try.ResultShare);
+			auto Net = std::make_unique<FNet>();
+			Scatter(*Net);
+			Train(*Net, Data, Try.Epochs, Threads, Try.Decay);
+			std::printf("result %.1f decay %.2f: unseen %.5f, ", Try.ResultShare, Try.Decay, Loss(Unseen, [&](const FSample& S) { return Forward(*Net, S); }));
+			std::printf("%.1f %% against the hand judge\n", 100. * Match(Net.get(), nullptr, 150, Threads));
+			std::fflush(stdout);
+		}
+	}
+
 	bool Check()
 	{
 		struct FCase { const char* Fen; int Depth; uint64_t Count; };
@@ -327,6 +377,11 @@ int main(int Count, char** Words)
 	{
 		return Check() ? 0 : 1;
 	}
+	if (Command == "probe")
+	{
+		Probe(Count > 2 ? std::atoi(Words[2]) : 6000, std::max(1, int(std::thread::hardware_concurrency()) - 4));
+		return 0;
+	}
 	const std::string Path = Words[2];
 	const int Generations = Count > 3 ? std::atoi(Words[3]) : 4;
 	const int Games = Count > 4 ? std::atoi(Words[4]) : 20000;
@@ -345,7 +400,8 @@ int main(int Count, char** Words)
 
 		auto New = std::make_unique<FNet>();
 		if (Version) *New = *Best; else Scatter(*New);
-		Train(*New, Data, 20, Threads);
+		Aim(Data, ResultShare);
+		Train(*New, Data, 20, Threads, Decay);
 
 		const double Score = Match(New.get(), Version ? Best.get() : nullptr, 300, Threads);
 		const double Elo = -400. * std::log10(1. / std::clamp(Score, 0.001, 0.999) - 1.);

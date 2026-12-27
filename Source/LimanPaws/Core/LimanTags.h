@@ -27,6 +27,7 @@ namespace LimanTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Standoff_Over);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Chess_Won);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Cone_Caught);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Caught_Fish);
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Ambient);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Combat);

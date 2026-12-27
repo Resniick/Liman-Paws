@@ -34,6 +34,7 @@ struct FHudView
 	float HisNerve = 1.f;
 
 	float Stamina = 1.f; // 0 to 1
+	float Breath = 1.f;  // 0 to 1, less than 1 only after diving
 	int32 Trinkets = 0;
 };
 

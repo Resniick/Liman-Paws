@@ -1,6 +1,6 @@
 # Compiles Tools/chess/train.cpp with the game's chess engine and trains the old man's network.
-# -Check only tests the rules. Needs the C++ compiler the game is built with.
-param([switch]$Check, [int]$Generations = 4, [int]$Games = 20000)
+# -Check only tests the rules. -Probe says whether a training learns anything, without keeping it. Needs the C++ compiler the game is built with.
+param([switch]$Check, [switch]$Probe, [int]$Generations = 4, [int]$Games = 20000)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'Saved\Chess'
@@ -19,6 +19,7 @@ try {
     & $script
     if ($LASTEXITCODE -ne 0) { throw 'The trainer did not compile.' }
     if ($Check) { .\train.exe check }
+    elseif ($Probe) { .\train.exe probe $Games }
     else { .\train.exe train (Join-Path $source 'Chess\ChessWeights.inl') $Generations $Games }
     exit $LASTEXITCODE
 } finally { Pop-Location }

@@ -14,6 +14,7 @@ FOLDER = "/Game/Missions"
 
 CHARM, SHINY, GRAVITY, SPOTS = "Mission.HarborCharm", "Mission.SomethingShiny", "Mission.Gravity", "Mission.GoodSpots"
 BANDIT, DISPUTE = "Mission.BazaarBandit", "Mission.TerritorialDispute"
+DEEP = "Mission.DeepTurquoise"
 
 # In the order they are offered.
 MISSIONS = [
@@ -66,6 +67,16 @@ MISSIONS = [
         reminder=["Mice don't look behind them often. Stay low, don't meow, and don't hurry."],
         thanks=["Four! The man with the sacks gave me a whole sardine. I saved you the smell."],
         step=(unreal.Objective_CountEvent, "Catch mice in the bazaar", dict(event_tag="World.Event.Caught.Mouse", required_count=4))),
+    dict(
+        file="DA_Mission_DeepTurquoise", tag=DEEP, title="Deep Turquoise", needs=[SPOTS],
+        description="Swim out and catch three sea bream. Dive with the stalk button, and come up before your breath runs out.",
+        purpose="Kaptan has not had a fresh fish since his swimming days.",
+        offer=["When I was young I swam after my own supper. Yes, swam. A harbor cat that won't get wet is only a town cat.",
+               "The bream run off the pier. Jump in, dive, and give one a paw. Then another. Come up when your chest burns.",
+               "Three of them. One for you, one for me, and one for me. Will you?"],
+        reminder=["Off the pier and down. They're quick, but you're quicker if you don't stop to think about the water."],
+        thanks=["Three bream! Look at you, dripping all over my crate. I have not been this happy since the fish cart tipped over."],
+        step=(unreal.Objective_CountEvent, "Catch sea bream", dict(event_tag="World.Event.Caught.Fish", required_count=3))),
     dict(
         file="DA_Mission_TerritorialDispute", tag=DISPUTE, title="Territorial Dispute", needs=[], giver="Pasha",
         description="Pasha has taken the best corner of the square, and he wants a fight. Talk to him.",

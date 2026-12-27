@@ -10,6 +10,7 @@ class UCatClimbComponent;
 class UCatEdgeComponent;
 class UCatLeapComponent;
 class UCatStaminaComponent;
+class UCatSwimComponent;
 
 /** How a cat walks, runs and jumps. While it climbs, UCatClimbComponent moves it. */
 UCLASS()
@@ -82,6 +83,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UCatClimbComponent> Climb;
+
+	UPROPERTY()
+	TObjectPtr<UCatSwimComponent> Swim;
 
 	float SinceLook = 0.f; // seconds since the cat at the edge looked for something to land on
 	bool bLooked = false;

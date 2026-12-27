@@ -123,6 +123,19 @@ TSharedRef<SWidget> SLimanHud::MakeBody()
 				.Percent_Lambda([this] { return TOptional<float>(View.Stamina); })
 				.FillColorAndOpacity_Lambda([this] { return FSlateColor(View.Stamina < 0.2f ? LimanStyle::Terracotta : LimanStyle::Turquoise); })
 			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0.f, 8.f, 0.f, 0.f)
+		[
+			SNew(SBox)
+			.WidthOverride(240.f)
+			.HeightOverride(12.f)
+			.Visibility_Lambda([this] { return ShowIf(View.Breath < 0.995f); })
+			[
+				SNew(SProgressBar)
+				.Style(LimanStyle::Bar())
+				.Percent_Lambda([this] { return TOptional<float>(View.Breath); })
+				.FillColorAndOpacity_Lambda([this] { return FSlateColor(View.Breath < 0.25f ? LimanStyle::Terracotta : LimanStyle::Cream); })
+			]
 		];
 }
 

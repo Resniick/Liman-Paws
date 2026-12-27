@@ -8,6 +8,7 @@
 /**
  * Pictures of any places in the town, for looking at what has been built. Saved/look.txt has a line for each picture:
  * where the camera is, what it looks at, and how wide it sees: x y z x y z degrees. The picture is Saved/Pictures/Look.png.
+ * A line "cat x y z yaw" puts the cat somewhere first.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLookAroundTest, "LimanVisual.Look", LimanTestFlags | EAutomationTestFlags::NonNullRHI)
 
@@ -23,6 +24,16 @@ bool FLookAroundTest::RunTest(const FString&)
 
 	FTestGame Game(TEXT("Look"));
 	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	for (const FString& Line : Lines)
+	{
+		TArray<FString> Words;
+		Line.ParseIntoArrayWS(Words);
+		if (Words.Num() >= 5 && Words[0] == TEXT("cat"))
+		{
+			APawn* Cat = Game.Instance->GetFirstLocalPlayerController()->GetPawn();
+			Cat->TeleportTo(FVector(FCString::Atof(*Words[1]), FCString::Atof(*Words[2]), FCString::Atof(*Words[3])), FRotator(0.f, FCString::Atof(*Words[4]), 0.f), false, true);
+		}
+	}
 	Game.Run(6.f); // So that people and cats have taken their poses, and things that move are under way.
 
 	const FIntPoint Size(1280, 720);
@@ -31,7 +42,7 @@ bool FLookAroundTest::RunTest(const FString&)
 	{
 		TArray<FString> Words;
 		Line.ParseIntoArrayWS(Words);
-		if (Words.Num() < 7)
+		if (Words.Num() < 7 || Words[0] == TEXT("cat"))
 		{
 			continue;
 		}

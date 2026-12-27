@@ -15,6 +15,7 @@ class UCatLeapComponent;
 class UCatMovementComponent;
 class UCatPoseComponent;
 class UCatStaminaComponent;
+class UCatSwimComponent;
 class UCatVoiceComponent;
 class UInteractionComponent;
 class USpringArmComponent;
@@ -38,6 +39,7 @@ public:
 	UCatClimbComponent* GetClimb() const { return Climb; }
 	UInteractionComponent* GetInteraction() const { return Interaction; }
 	UCatFightComponent* GetFight() const { return Fight; }
+	UCatSwimComponent* GetSwim() const { return Swim; }
 	const UCatControls& GetControls() const { return *Controls; }
 
 	/** Gathers itself first, then leaps. On a wall or a trunk it lets go, and in a fight it hops back. */
@@ -105,6 +107,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatFightComponent> Fight;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cat")
+	TObjectPtr<UCatSwimComponent> Swim;
 
 	UPROPERTY()
 	TObjectPtr<UCatControls> Controls;

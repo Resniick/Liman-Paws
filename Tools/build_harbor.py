@@ -34,7 +34,7 @@ editor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
 STORY = ["HarborCharm", "SomethingShiny", "Gravity", "GoodSpots"]  # Made by make_missions.py. These get the cat house built.
-MISSIONS = STORY + ["BazaarBandit", "TerritorialDispute"]
+MISSIONS = STORY + ["BazaarBandit", "DeepTurquoise", "TerritorialDispute"]
 
 INTRO = [
     "You came to the harbor asleep in a crate of lemons. Nobody had ordered a cat.",
@@ -58,7 +58,7 @@ def map_name(text, x, y):
 
 
 def game_mode():
-    sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny", "World.Event.Caught.Mouse": "MS_Shiny", "World.Event.Chess.Won": "MS_Shiny", "World.Event.Cone.Caught": "MS_Shiny"}
+    sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny", "World.Event.Caught.Mouse": "MS_Shiny", "World.Event.Chess.Won": "MS_Shiny", "World.Event.Cone.Caught": "MS_Shiny", "World.Event.Caught.Fish": "MS_Shiny"}
     made = liman_assets.blueprint("/Game/Core/BP_LimanGameMode", unreal.LimanGameMode, {}, {
         "default_pawn_class": unreal.load_asset("/Game/Cat/BP_Cat").generated_class(),
         "missions": [unreal.load_asset(f"/Game/Missions/DA_Mission_{name}") for name in MISSIONS],
@@ -658,6 +658,13 @@ def ice_cream(x=2330, y=2790):
     stand.set_editor_property("customer", someone("Deniz"))
 
 
+def fish(places, deep=68):
+    for x, y in places:
+        made = spawn(unreal.SeaFish, x, y, SEA - deep, folder="Fish")
+        made.get_editor_property("body").set_static_mesh(piece("SeaBream"))
+        made.set_actor_scale3d(unreal.Vector(1.3, 1.3, 1.3))  # a good fish, and easy to see
+
+
 def rules():
     spawn(unreal.PlayerStart, -850, -650, QUAY + 100, yaw=20)
     kind = unreal.load_asset("/Game/NPC/BP_Trinket").generated_class()
@@ -759,6 +766,7 @@ bazaar()
 waterfront()
 square()
 people()
+fish([(-2500, -720), (-3400, -1490), (-4200, -700), (-5250, -1350), (-5300, -850), (-2900, -1500)])
 ice_cream()
 chess()
 kaptan()

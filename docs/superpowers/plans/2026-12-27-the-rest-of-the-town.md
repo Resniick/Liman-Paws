@@ -8,10 +8,10 @@ in `Tools/`; no heavy tests unless a change is specifically suspected to affect 
 file.
 
 - [x] 1. Chess engine (`Source/LimanPaws/Chess`, plain C++ without Unreal types), perft tests, search
-- [ ] 2. Network and self-play training (`Tools/chess`), gated versions
+- [x] 2. Network and self-play training (`Tools/chess`), gated versions
 - [x] 3. Chess in the town: table, chairs, old man, board on screen
 - [x] 4. Ice cream seller
-- [ ] 5. Swimming, breath, fish, *Deep Turquoise*
+- [x] 5. Swimming, breath, fish, *Deep Turquoise*
 - [ ] 6. Rides, the tiny boat, the island, the lighthouse to climb
 - [ ] 7. The land inland: river, bridge, beach, wood, upper quarter, mountain and path
 - [ ] 8. Gliding, updrafts, feathers, *Cliffside Aviator*

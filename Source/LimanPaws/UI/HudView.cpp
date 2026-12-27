@@ -9,6 +9,7 @@
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatStaminaComponent.h"
+#include "Cat/CatSwimComponent.h"
 #include "Core/LimanSaveGame.h"
 #include "Core/LimanSaveSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -73,6 +74,7 @@ FHudView ReadHud(const ACatCharacter& Cat)
 {
 	FHudView View;
 	View.Stamina = Cat.GetStamina()->Get() / Cat.GetStamina()->Max;
+	View.Breath = Cat.GetSwim()->GetBreath();
 
 	const UGameInstance* Game = Cat.GetGameInstance();
 	if (!Game)

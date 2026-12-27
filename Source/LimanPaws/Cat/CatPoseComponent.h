@@ -14,6 +14,7 @@ class UCatEdgeComponent;
 class UCatFightComponent;
 class UCatLeapComponent;
 class UCatMovementComponent;
+class UCatSwimComponent;
 class UGroomAsset;
 class UGroomBindingAsset;
 class UPosedMeshComponent;
@@ -156,6 +157,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCatFightComponent> Fight;
 
+	UPROPERTY()
+	TObjectPtr<UCatSwimComponent> Swim;
+
+	/** The legs paddle instead of stepping. */
+	void Paddle();
+
+	float Swimming = 0.f; // 0 on land, 1 in the water
 	TWeakObjectPtr<const AActor> LookingAt;
 	FCatPose Shown;
 	FCatPoseInput Input;
