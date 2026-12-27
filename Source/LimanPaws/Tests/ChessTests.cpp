@@ -6,6 +6,11 @@
 #include "Camera/CameraComponent.h"
 #include "Chess/ChessTable.h"
 #include "Core/LimanSaveGame.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInterface.h"
+#include "NPC/HumanCharacter.h"
+#include "UI/HudView.h"
 #include "Interaction/InteractionComponent.h"
 
 using namespace LimanChess;
@@ -123,6 +128,38 @@ bool FChessButtonTest::RunTest(const FString&)
 	Game.Run(0.3f);
 	TestTrue(TEXT("The button is there"), Game.Cat->GetInteraction()->Interact());
 	TestTrue(TEXT("and seats the cat"), Table->IsPlaying());
+	return true;
+}
+
+/** The editor forgives a material that is not marked for copies. The game draws its own dull gray one instead. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChessPaintTest, "LimanPaws.Chess.Table.TheGameCanPaintTheMen", LimanTestFlags)
+
+bool FChessPaintTest::RunTest(const FString&)
+{
+	for (const TCHAR* Name : { TEXT("ChessPawn"), TEXT("ChessKnight"), TEXT("ChessBishop"), TEXT("ChessRook"), TEXT("ChessQueen"), TEXT("ChessKing"), TEXT("BoardMark") })
+	{
+		const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Town/SM_%s.SM_%s"), Name, Name));
+		UTEST_NOT_NULL(Name, Mesh);
+		for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
+		{
+			const UMaterial* Base = Slot.MaterialInterface->GetMaterial();
+			TestTrue(FString::Printf(TEXT("%s: %s may be drawn in copies"), Name, *Base->GetName()), Base->bUsedWithInstancedStaticMeshes != 0);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChessQuietTest, "LimanPaws.Chess.Table.NothingElseIsOfferedWhilePlaying", LimanTestFlags)
+
+bool FChessQuietTest::RunTest(const FString&)
+{
+	FCatGame Game;
+	AChessTable* Table = Game.Spawn<AChessTable>(FVector(200.f, 0.f, 0.f));
+	Table->Sit(*Game.Cat);
+	Game.Spawn<AHumanCharacter>(Game.Cat->GetActorLocation() + FVector(150.f, 0.f, 40.f));
+	Game.Run(0.5f);
+	const FHudView View = ReadHud(*Game.Cat);
+	TestTrue(FString::Printf(TEXT("No hint over the board (%s)"), *View.Hint.ToString()), View.Hint.IsEmpty() && !View.Person.IsValid());
 	return true;
 }
 

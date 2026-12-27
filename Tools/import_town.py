@@ -40,7 +40,7 @@ def finish(m, path):
     """Without these marks Unreal quietly draws a much simpler stand-in for the piece, or grey plants."""
     if m.get_editor_property("blend_mode") != unreal.BlendMode.BLEND_TRANSLUCENT and not path.endswith("M_Sea"):
         m.set_editor_property("used_with_nanite", True)
-        if path.endswith(("M_Town", "M_TownLeaf")):
+        if path.endswith(("M_Town", "M_TownLeaf", "M_TownPlain")):  # plain: the chessmen and board marks
             m.set_editor_property("used_with_instanced_static_meshes", True)
     liman_material.finish(m, path)
 

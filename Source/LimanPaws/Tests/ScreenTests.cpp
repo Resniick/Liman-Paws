@@ -10,6 +10,7 @@
 #include "Cat/CatLeapComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
+#include "Chess/ChessTable.h"
 #include "Core/GameEventSubsystem.h"
 #include "Core/LimanPlayerController.h"
 #include "Core/LimanSaveGame.h"
@@ -588,6 +589,31 @@ bool FQuickSpeedScreenTest::RunTest(const FString& Parameters)
 {
 	UTEST_NOT_NULL("The game is running", PlayedWorld());
 	MeasureSpeed(*this, false);
+	return true;
+}
+
+/** The board as the player sees it, after a move: Saved/Pictures/Chess1.png. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChessScreenTest, "LimanScreen.Chess", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FChessScreenTest::RunTest(const FString& Parameters)
+{
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, [] { SkipStory(); });
+	Later(1.f, []
+	{
+		for (TActorIterator<AChessTable> It(PlayedWorld()); It; ++It)
+		{
+			Player()->GetPawn()->SetActorLocation(It->GetActorLocation() + FVector(-90.f, 0.f, 30.f), false, nullptr, ETeleportType::ResetPhysics);
+			It->Sit(*CastChecked<ACatCharacter>(Player()->GetPawn()));
+			It->NewGame();
+			It->Point(12);
+			It->Choose();
+			It->Point(28);
+			It->Choose();
+		}
+	});
+	Picture(8.f, TEXT("Chess1.png"));
 	return true;
 }
 

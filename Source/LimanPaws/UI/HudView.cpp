@@ -10,6 +10,7 @@
 #include "Cat/CatInterestComponent.h"
 #include "Cat/CatStaminaComponent.h"
 #include "Cat/CatSwimComponent.h"
+#include "Chess/ChessTable.h"
 #include "Core/LimanSaveGame.h"
 #include "Core/LimanSaveSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -129,6 +130,14 @@ FHudView ReadHud(const ACatCharacter& Cat)
 	const ECatAction Action = Cat.GetBehavior()->GetCurrentAction();
 	const AActor* Nearest = Action == ECatAction::Purr ? Cat.GetBehavior()->GetTarget()
 		: UCatInterestComponent::FindNearest(Cat.GetWorld(), ECatInterest::Person, Cat.GetActorLocation(), GetDefault<UMoodTrustComponent>()->NoticeRange);
+	for (TActorIterator<AChessTable> It(Cat.GetWorld()); It; ++It)
+	{
+		if (It->IsPlaying())
+		{
+			return View; // The board says what there is to do, and nothing may cover it.
+		}
+	}
+
 	const AHumanCharacter* Person = Cast<AHumanCharacter>(Nearest);
 	View.Person = Person;
 	if (Person)
