@@ -15,7 +15,7 @@ def chess_table():
     for rank in range(8):
         for file in range(8):
             light = (rank + file) % 2 == 1
-            b.box("Enamel", "#e9ddbc" if light else "#5b3a22", (SQUARE, SQUARE, 0.4), (-21 + rank * SQUARE, -21 + file * SQUARE, BOARD_TOP - 0.4), edge=0.02)
+            b.box("Enamel", "#cdb080" if light else "#8a5a37", (SQUARE, SQUARE, 0.4), (-21 + rank * SQUARE, -21 + file * SQUARE, BOARD_TOP - 0.4), edge=0.02)
     b.lathe("Wood", paint("#4a2e1b"), [(15, 0), (16, 2), (6, 5), (3.6, 12), (4.4, 30), (3.0, 48), (4.6, 62), (9, 69), (0, 69)], detail=16)
     b.solid((-32, -32, 66), (32, 32, BOARD_TOP))
     b.drum([(16, 0), (7, 5), (5, 69)])

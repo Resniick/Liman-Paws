@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Chess/ChessNet.h"
+#include "Camera/CameraComponent.h"
 #include "Chess/ChessTable.h"
 #include "Core/LimanSaveGame.h"
 #include "Interaction/InteractionComponent.h"
@@ -122,6 +123,71 @@ bool FChessButtonTest::RunTest(const FString&)
 	Game.Run(0.3f);
 	TestTrue(TEXT("The button is there"), Game.Cat->GetInteraction()->Interact());
 	TestTrue(TEXT("and seats the cat"), Table->IsPlaying());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChessViewTest, "LimanPaws.Chess.Table.TheWholeBoardIsInView", LimanTestFlags)
+
+bool FChessViewTest::RunTest(const FString&)
+{
+	FCatGame Game;
+	const AChessTable* Table = Game.Spawn<AChessTable>(FVector(200.f, 0.f, 0.f));
+	const UCameraComponent* View = Table->FindComponentByClass<UCameraComponent>();
+	const float Half = FMath::Tan(FMath::DegreesToRadians(View->FieldOfView / 2.f));
+	const FTransform Camera = View->GetComponentTransform();
+	for (const float X : { -24.f, 24.f })
+	{
+		for (const float Y : { -24.f, 24.f })
+		{
+			for (const float Up : { 0.f, 12.f }) // the squares, and the heads of what stands on them
+			{
+				const FVector Point = Table->GetActorTransform().TransformPosition(FVector(X, Y, AChessTable::BoardTop + Up));
+				const FVector Seen = Camera.InverseTransformPositionNoScale(Point);
+				const double Right = Seen.Y / Seen.X / Half, High = Seen.Z / Seen.X / (Half * 9.0 / 16.0);
+				// The top of the screen is taken by what says whose turn it is.
+				TestTrue(FString::Printf(TEXT("On a wide screen, %.0f %.0f %.0f is at %.2f across, %.2f up"), X, Y, Up, Right, High), FMath::Abs(Right) < 0.92 && High > -0.92 && High < 0.76);
+			}
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChessDragTest, "LimanPaws.Chess.Table.PiecesCanBeDragged", LimanTestFlags)
+
+bool FChessDragTest::RunTest(const FString&)
+{
+	FCatGame Game;
+	AChessTable* Table = Game.Spawn<AChessTable>(FVector(200.f, 0.f, 0.f));
+	Table->Sit(*Game.Cat);
+	const auto Over = [Table](int32 Square) { Table->Drag(Table->GetSquarePlace(Square)); Table->Point(Square); };
+
+	Table->Point(12);
+	Table->Press();
+	Over(36); // e5 is too far
+	TestTrue(TEXT("The pawn is in the air"), Table->IsCarrying());
+	Table->Release();
+	TestEqual(TEXT("Let go where it cannot go, it goes back"), Table->GetGame().GetPlies(), 0);
+	TestEqual(TEXT("and nothing stays chosen"), Table->GetChosen(), static_cast<int32>(INDEX_NONE));
+
+	Table->Point(12);
+	Table->Press();
+	Table->Release();
+	TestEqual(TEXT("A click picks a piece up"), Table->GetChosen(), 12);
+	Table->Press();
+	Table->Release();
+	TestEqual(TEXT("and another puts it down again"), Table->GetChosen(), static_cast<int32>(INDEX_NONE));
+
+	Table->Point(48); // his pawn
+	Table->Press();
+	TestFalse(TEXT("His pieces stay where they are"), Table->IsCarrying());
+	Table->Release();
+
+	Table->Point(12);
+	Table->Press();
+	Over(28);
+	Table->Release();
+	TestEqual(TEXT("Dragged to e4, it is a move"), Table->GetGame().GetPlies(), 1);
+	TestFalse(TEXT("and the hand is empty"), Table->IsCarrying());
 	return true;
 }
 

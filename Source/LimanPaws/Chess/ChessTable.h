@@ -78,6 +78,15 @@ public:
 	void Point(int32 Square);
 	void Choose();
 
+	/** The mouse button goes down and comes up on the square pointed at. A piece can be clicked, or held and dragged. */
+	void Press();
+	void Release();
+
+	/** Where the mouse is over the board, in the world: a held piece goes there. */
+	void Drag(const FVector& Place);
+
+	bool IsCarrying() const { return bCarrying; }
+
 	/** Sets the pieces up again. */
 	void NewGame();
 
@@ -94,6 +103,8 @@ public:
 
 private:
 	bool IsCatsTurn() const;
+	bool TryMove(int32 To); // the chosen piece, if it may
+	void Drop();            // whatever is held goes back down
 	void PlayMove(LimanChess::FMove Move);
 	void StartThinking();
 	void StopThinking();
@@ -124,6 +135,9 @@ private:
 	TArray<FString> Moves; // since the start, as written in the save
 	int32 Cursor = 12;     // e2
 	int32 Chosen = INDEX_NONE;
+	bool bCarrying = false;
+	bool bWasChosen = false; // already, when the button went down
+	FVector CarriedAt = FVector::ZeroVector;
 
 	TWeakObjectPtr<ACatCharacter> Player;
 

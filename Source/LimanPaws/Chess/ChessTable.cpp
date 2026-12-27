@@ -24,11 +24,13 @@ namespace LimanChessTable
 {
 	const FVector CatSeat(-52.f, 0.f, 62.f);  // where the middle of the cat is, on its stool and cushion
 	const FVector Aside(-60.f, 75.f, 20.f);   // where it lands when it gets up
-	const FVector ViewFrom(-33.f, 0.f, 128.f);
-	const FRotator ViewTowards(-61.f, 0.f, 0.f);
+	const FVector ViewFrom(-50.f, 0.f, 190.f);
+	const FRotator ViewTowards(-65.f, 0.f, 0.f);
+	constexpr float Lifted = 4.f;             // cm above the board, a piece in the hand
 	constexpr float ReachSeconds = 0.55f;     // his hand, to the piece and then to where it goes
 
-	static const FLinearColor Ivory(0.82f, 0.72f, 0.52f), Ebony(0.035f, 0.018f, 0.01f);
+	// The dark side is glazed blue: brown was lost against the dark squares and the shadows.
+	static const FLinearColor Ivory(0.9f, 0.86f, 0.74f), Cobalt(0.01f, 0.09f, 0.6f);
 	static const FLinearColor Pointing(1.f, 0.6f, 0.05f), Held(0.05f, 0.7f, 0.65f), Open(0.2f, 0.9f, 0.25f);
 
 	void Dye(UPrimitiveComponent& What, const FLinearColor& Color)
@@ -50,6 +52,9 @@ AChessTable::AChessTable()
 	View->SetRelativeLocationAndRotation(LimanChessTable::ViewFrom, LimanChessTable::ViewTowards);
 	View->SetFieldOfView(56.f);
 	View->bConstrainAspectRatio = false;
+	View->SetAspectRatio(16.f / 9.f);
+	View->bOverrideAspectRatioAxisConstraint = true;
+	View->AspectRatioAxisConstraint = AspectRatio_MaintainYFOV; // a wider screen shows more table, never less board
 }
 
 FVector AChessTable::GetSquarePlace(int32 Square) const
@@ -89,7 +94,8 @@ void AChessTable::BeginPlay()
 	{
 		UInstancedStaticMeshComponent* Made = NewObject<UInstancedStaticMeshComponent>(this);
 		Add(Made, PieceMeshes.IsValidIndex(Index % 6) ? PieceMeshes[Index % 6] : nullptr);
-		LimanChessTable::Dye(*Made, Index < 6 ? LimanChessTable::Ivory : LimanChessTable::Ebony);
+		LimanChessTable::Dye(*Made, Index < 6 ? LimanChessTable::Ivory : LimanChessTable::Cobalt);
+		Made->SetCastShadow(false); // Long shadows of one side looked like pieces of the other.
 		Pieces.Add(Made);
 	}
 	CursorMark = NewObject<UStaticMeshComponent>(this);
@@ -125,6 +131,7 @@ void AChessTable::Recall()
 	Game.Reset();
 	Moves.Reset();
 	Chosen = INDEX_NONE;
+	bCarrying = false;
 	const UGameInstance* Instance = GetGameInstance();
 	if (Instance)
 	{
@@ -214,6 +221,7 @@ void AChessTable::Leave()
 {
 	ACatCharacter* Cat = Player.Get();
 	Player = nullptr;
+	Drop();
 	Chosen = INDEX_NONE;
 	ShowMarks();
 	if (!Cat)
@@ -241,6 +249,7 @@ void AChessTable::Handle(EMenuInput Input)
 	case EMenuInput::Back:
 		if (Chosen != INDEX_NONE)
 		{
+			Drop();
 			Chosen = INDEX_NONE;
 			ShowMarks();
 		}
@@ -273,21 +282,94 @@ void AChessTable::Choose()
 	{
 		return;
 	}
-	if (Chosen != INDEX_NONE)
+	if (TryMove(Cursor))
 	{
-		for (const FMove Move : Game.GetBoard().LegalMoves())
-		{
-			// A pawn that gets to the end becomes a queen.
-			if (Move.From() == Chosen && Move.To() == Cursor && (!Move.Promotion() || Move.Promotion() == Queen))
-			{
-				Chosen = INDEX_NONE;
-				PlayMove(Move);
-				return;
-			}
-		}
+		return;
 	}
 	Chosen = Game.GetBoard().ColorAt(Cursor) == White && Chosen != Cursor ? Cursor : INDEX_NONE;
 	ShowMarks();
+}
+
+bool AChessTable::TryMove(int32 To)
+{
+	if (Chosen == INDEX_NONE)
+	{
+		return false;
+	}
+	for (const FMove Move : Game.GetBoard().LegalMoves())
+	{
+		// A pawn that gets to the end becomes a queen.
+		if (Move.From() == Chosen && Move.To() == To && (!Move.Promotion() || Move.Promotion() == Queen))
+		{
+			Chosen = INDEX_NONE;
+			bCarrying = false;
+			PlayMove(Move);
+			return true;
+		}
+	}
+	return false;
+}
+
+void AChessTable::Press()
+{
+	if (Game.GetResult() != EResult::Ongoing)
+	{
+		NewGame();
+		return;
+	}
+	if (!IsCatsTurn() || TryMove(Cursor))
+	{
+		return;
+	}
+	if (Game.GetBoard().ColorAt(Cursor) != White)
+	{
+		Chosen = INDEX_NONE;
+		ShowMarks();
+		return;
+	}
+	bWasChosen = Chosen == Cursor;
+	Chosen = Cursor;
+	bCarrying = true;
+	CarriedAt = GetSquarePlace(Cursor);
+	ShowPieces();
+	ShowMarks();
+}
+
+void AChessTable::Drag(const FVector& Place)
+{
+	if (bCarrying)
+	{
+		CarriedAt = Place;
+		ShowPieces();
+	}
+}
+
+void AChessTable::Release()
+{
+	if (!bCarrying)
+	{
+		return;
+	}
+	const bool bAway = Cursor != Chosen;
+	if (bAway && TryMove(Cursor))
+	{
+		return;
+	}
+	if (bAway || bWasChosen)
+	{
+		Chosen = INDEX_NONE;
+	}
+	Drop();
+	ShowMarks();
+}
+
+void AChessTable::Drop()
+{
+	if (bCarrying)
+	{
+		bCarrying = false;
+		ShowPieces();
+	}
 }
 
 void AChessTable::NewGame()
@@ -296,6 +378,7 @@ void AChessTable::NewGame()
 	Game.Reset();
 	Moves.Reset();
 	Chosen = INDEX_NONE;
+	bCarrying = false;
 	Remember();
 	ShowPieces();
 	ShowMarks();
@@ -425,7 +508,8 @@ void AChessTable::ShowPieces()
 			continue;
 		}
 		const int Color = Game.GetBoard().ColorAt(Square);
-		const FVector At = GetActorTransform().InverseTransformPosition(GetSquarePlace(Square));
+		const bool bHeld = bCarrying && Square == Chosen;
+		const FVector At = GetActorTransform().InverseTransformPosition(bHeld ? CarriedAt + FVector(0.f, 0.f, LimanChessTable::Lifted) : GetSquarePlace(Square));
 		Pieces[Color * 6 + Type]->AddInstance(FTransform(FRotator(0.f, Color == White ? 0.f : 180.f, 0.f), At)); // Knights face each other.
 	}
 }

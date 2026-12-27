@@ -37,7 +37,7 @@ void SLimanChess::Construct(const FArguments& Arguments)
 				SNew(STextBlock)
 				.Font(LimanStyle::Font(13))
 				.ColorAndOpacity(LimanStyle::Faded)
-				.Text(LOCTEXT("How", "Click, or move with WASD and press Space   ·   N new game   ·   Esc get up"))
+				.Text(LOCTEXT("How", "Drag or click, or move with WASD and press Space   ·   N new game   ·   Esc get up"))
 			]
 		]
 	];
@@ -48,16 +48,23 @@ AChessTable* SLimanChess::GetTable() const
 	return Player.IsValid() ? Player->GetChess() : nullptr;
 }
 
-bool SLimanChess::PointAtMouse() const
+bool SLimanChess::PointAtMouse(const FGeometry& Geometry, const FPointerEvent& Event) const
 {
+	// From the event, because while the button is held the viewport no longer hears where the mouse is.
 	AChessTable* Table = GetTable();
+	const FVector2D Pixel = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()) * Geometry.Scale;
 	FVector From, Way;
-	if (!Table || !Player->DeprojectMousePositionToWorld(From, Way))
+	if (!Table || !Player->DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, From, Way))
 	{
 		return false;
 	}
 	const int32 Square = Table->SquareHit(From, Way);
 	Table->Point(Square);
+	const FVector Top = Table->GetSquarePlace(0);
+	if (Way.Z < -UE_KINDA_SMALL_NUMBER)
+	{
+		Table->Drag(From + Way * ((Top.Z - From.Z) / Way.Z));
+	}
 	return Square != INDEX_NONE;
 }
 
@@ -91,18 +98,45 @@ FReply SLimanChess::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 
 FReply SLimanChess::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event)
 {
-	PointAtMouse();
+	PointAtMouse(Geometry, Event);
 	return FReply::Handled();
 }
 
 FReply SLimanChess::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
 {
 	AChessTable* Table = GetTable();
-	if (Table && PointAtMouse())
+	if (Event.GetEffectingButton() != EKeys::LeftMouseButton || !Table)
 	{
-		Table->Choose();
+		return FReply::Handled();
 	}
-	return GetTable() ? FReply::Handled().SetUserFocus(AsShared()) : FReply::Handled();
+	if (PointAtMouse(Geometry, Event))
+	{
+		Table->Press();
+	}
+	return FReply::Handled().SetUserFocus(AsShared()).CaptureMouse(AsShared());
+}
+
+FReply SLimanChess::OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+	AChessTable* Table = GetTable();
+	if (Event.GetEffectingButton() == EKeys::LeftMouseButton && Table)
+	{
+		if (!PointAtMouse(Geometry, Event))
+		{
+			Table->Point(Table->GetChosen()); // Let go beside the board, it goes back where it was.
+		}
+		Table->Release();
+	}
+	return FReply::Handled().ReleaseMouseCapture();
+}
+
+void SLimanChess::OnMouseCaptureLost(const FCaptureLostEvent& Event)
+{
+	if (AChessTable* Table = GetTable())
+	{
+		Table->Point(Table->GetChosen());
+		Table->Release();
+	}
 }
 
 #undef LOCTEXT_NAMESPACE
