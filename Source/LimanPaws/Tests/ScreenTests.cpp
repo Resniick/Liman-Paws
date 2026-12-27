@@ -613,7 +613,15 @@ bool FChessScreenTest::RunTest(const FString& Parameters)
 			It->Choose();
 		}
 	});
-	Picture(8.f, TEXT("Chess1.png"));
+	Later(6.f, []
+	{
+		for (TActorIterator<AChessTable> It(PlayedWorld()); It; ++It)
+		{
+			It->Point(6); // the knight on g1, to see where it may go
+			It->Choose();
+		}
+	});
+	Picture(1.f, TEXT("Chess1.png"));
 	return true;
 }
 

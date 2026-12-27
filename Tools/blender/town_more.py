@@ -8,15 +8,21 @@ BOARD_TOP = 73.2      # cm above the ground
 
 
 def chess_table():
-    """A small table with a board laid into its top. The white side faces -X, where the cat sits."""
+    """A small old table with a board of weathered wood laid into its top. The white side faces -X, where the cat sits."""
     b = Build("SM_ChessTable")
-    b.box("Wood", paint("#6b4327"), (64, 64, 3), (0, 0, 69), edge=1.0, grain="y")
-    b.box("Wood", paint("#3c2415"), (52, 52, 0.8), (0, 0, 72), edge=0.2)
+    b.box("Wood", paint("#3a2a1d"), (64, 64, 3), (0, 0, 69), edge=1.0, grain="y")
+    for s in (-1, 1):                                                        # the planks round the board
+        b.box("Wood", paint("#55402c"), (5.8, 63.8, 0.7), (s * 29, 0, 72), edge=0.25, grain="y")
+        b.box("Wood", paint("#4c3826"), (52, 5.8, 0.7), (0, s * 29, 72), edge=0.25, grain="x")
+        for t in (-1, 1):
+            b.lathe("Iron", paint("#57504a"), [(0.9, 0), (0.7, 0.35), (0, 0.5)], (s * 29, t * 29, 72.7), detail=10)
+    b.box("Wood", paint("#24180f"), (52, 52, 0.8), (0, 0, 72), edge=0.2)
     for rank in range(8):
         for file in range(8):
             light = (rank + file) % 2 == 1
-            b.box("Enamel", "#cdb080" if light else "#8a5a37", (SQUARE, SQUARE, 0.4), (-21 + rank * SQUARE, -21 + file * SQUARE, BOARD_TOP - 0.4), edge=0.02)
-    b.lathe("Wood", paint("#4a2e1b"), [(15, 0), (16, 2), (6, 5), (3.6, 12), (4.4, 30), (3.0, 48), (4.6, 62), (9, 69), (0, 69)], detail=16)
+            b.box("Wood", paint("#8c745a" if light else "#4e3829"), (SQUARE - 0.08, SQUARE - 0.08, 0.4),
+                  (-21 + rank * SQUARE, -21 + file * SQUARE, BOARD_TOP - 0.4), edge=0.06, grain="y" if light else "x")
+    b.lathe("Wood", paint("#3f2c1c"), [(15, 0), (16, 2), (6, 5), (3.6, 12), (4.4, 30), (3.0, 48), (4.6, 62), (9, 69), (0, 69)], detail=16)
     b.solid((-32, -32, 66), (32, 32, BOARD_TOP))
     b.drum([(16, 0), (7, 5), (5, 69)])
     return b
@@ -24,61 +30,68 @@ def chess_table():
 
 def _foot(b, wide, high):
     """What every chessman stands on."""
-    b.lathe("Enamel", dyed(1.0), [(0, 0), (wide, 0), (wide, 0.5), (wide * 0.82, 0.9), (wide * 0.82, 1.2), (wide * 0.55, 1.7), (wide * 0.34, high), (0, high)], detail=18)
+    b.lathe("Horn", dyed(1.0), [(0, 0), (wide, 0), (wide, 0.6), (wide * 0.8, 1.0), (wide * 0.8, 1.3), (wide * 0.55, 1.8), (wide * 0.4, high), (0, high)], detail=20)
 
 
+# Each must be known at a glance: by how tall it is, and by what is on top.
 def chess_pawn():
+    """Small and plain, with a round head."""
     b = Build("SM_ChessPawn")
-    _foot(b, 1.9, 3.6)
-    b.lathe("Enamel", dyed(1.0), [(0, 3.3), (1.25, 3.4), (1.25, 3.8), (0.6, 4.0), (1.15, 4.7), (1.15, 5.3), (0.6, 6.0), (0, 6.1)], detail=18)
+    _foot(b, 1.8, 2.8)
+    b.lathe("Horn", dyed(1.0), [(0, 2.5), (1.3, 2.7), (1.3, 3.1), (0.55, 3.4), (0.55, 3.7), (1.05, 4.0), (1.3, 4.7), (1.05, 5.4), (0.55, 5.8), (0, 5.9)], detail=18)
     return b
 
 
 def chess_rook():
+    """A tower: straight and broad, with four big teeth."""
     b = Build("SM_ChessRook")
-    _foot(b, 2.2, 3.0)
-    b.lathe("Enamel", dyed(1.0), [(0, 2.6), (1.3, 2.8), (1.2, 6.0), (1.9, 6.4), (1.9, 7.8), (1.3, 7.8), (1.3, 7.0), (0, 7.0)], detail=18, sharp=30)
-    for i in range(6):
-        a = i * np.pi / 3
-        b.box("Enamel", dyed(1.0), (0.9, 0.9, 0.9), (1.6 * np.cos(a), 1.6 * np.sin(a), 7.7), yaw=np.degrees(a), edge=0.1)
+    _foot(b, 2.4, 2.4)
+    b.lathe("Horn", dyed(1.0), [(0, 2.0), (1.75, 2.2), (1.6, 6.0), (2.3, 6.5), (2.3, 7.4), (0, 7.4)], detail=20, sharp=30)
+    for i in range(4):
+        a = i * np.pi / 2 + np.pi / 4
+        b.box("Horn", dyed(1.0), (1.2, 2.0, 1.6), (1.65 * np.cos(a), 1.65 * np.sin(a), 7.3), yaw=np.degrees(a), edge=0.15)
     return b
 
 
 def chess_knight():
+    """A horse's head, cut from one piece and set sideways on the board, so that the player sees its profile."""
     b = Build("SM_ChessKnight")
-    _foot(b, 2.1, 2.6)
-    b.tube("Enamel", dyed(1.0), [(-0.5, 0, 2.2), (-1.1, 0, 4.2), (-0.4, 0, 6.2), (0.3, 0, 7.0)], (1.5, 1.2, 1.15, 1.1), 12)
-    b.tube("Enamel", dyed(1.0), [(-0.3, 0, 6.8), (0.9, 0, 6.6), (2.4, 0, 5.4)], (1.3, 1.0, 0.65), 12)  # the nose
+    _foot(b, 2.3, 2.4)
+    head = [(-1.7, 2.2), (1.5, 2.2), (1.2, 3.8), (0.3, 5.3), (1.0, 5.7), (2.7, 4.9), (3.2, 6.0), (1.8, 7.6), (0.8, 8.5),
+            (0.6, 10.2), (-0.3, 9.0), (-1.0, 9.9), (-1.5, 8.4), (-2.4, 6.6), (-2.3, 4.2)]
+    b.plank("Horn", dyed(1.0), head, 1.9)
     for s in (-1, 1):
-        b.tube("Enamel", dyed(1.0), [(-0.4, s * 0.55, 7.4), (-0.6, s * 0.75, 8.8)], (0.45, 0.08), 8)    # ears
-        b.lathe("Enamel", dyed(0.25), [(0, 0), (0.22, 0.2), (0, 0.4)], (0.75, s * 1.05, 6.7), detail=8)
+        b.lathe("Horn", dyed(0.15), [(0, 0), (0.45, 0.25), (0, 0.5)], (0.7, s * 0.95, 7.5), detail=8)
     return b
 
 
 def chess_bishop():
+    """Tall and slim, a pointed hat with a slash in it and a knob on top."""
     b = Build("SM_ChessBishop")
-    _foot(b, 2.1, 3.4)
-    b.lathe("Enamel", dyed(1.0), [(0, 3.0), (1.3, 3.2), (1.3, 3.6), (0.7, 4.0), (1.2, 5.6), (1.25, 6.6), (0.8, 7.8), (0.2, 8.4), (0.5, 8.8), (0.5, 9.2), (0, 9.4)], detail=18)
-    b.box("Enamel", dyed(0.3), (2.8, 0.25, 0.3), (0.3, 0, 6.6), pitch=40, edge=0.05)
+    _foot(b, 2.2, 3.2)
+    b.lathe("Horn", dyed(1.0), [(0, 2.8), (1.6, 3.0), (1.6, 3.5), (0.65, 4.0), (0.6, 4.6), (1.5, 5.6), (1.7, 6.8), (1.2, 8.2), (0.35, 9.4), (0.35, 9.6), (0.75, 10.0), (0.75, 10.4), (0, 10.8)], detail=20)
+    b.box("Horn", dyed(0.2), (3.4, 3.0, 0.4), (0.7, 0, 7.2), pitch=45, edge=0.05)
     return b
 
 
 def chess_queen():
+    """Tall, with a wide crown of points that each end in a ball."""
     b = Build("SM_ChessQueen")
-    _foot(b, 2.4, 4.2)
-    b.lathe("Enamel", dyed(1.0), [(0, 3.8), (1.5, 4.0), (1.5, 4.4), (0.8, 4.9), (1.0, 7.0), (1.7, 9.0), (1.2, 9.2), (0.9, 9.6), (0.4, 9.9), (0.6, 10.3), (0, 10.7)], detail=18)
-    for i in range(8):
-        a = i * np.pi / 4
-        b.lathe("Enamel", dyed(1.0), [(0, 0), (0.35, 0.35), (0, 0.7)], (1.55 * np.cos(a), 1.55 * np.sin(a), 8.9), detail=8)
+    _foot(b, 2.6, 3.8)
+    b.lathe("Horn", dyed(1.0), [(0, 3.4), (1.7, 3.6), (1.7, 4.1), (0.85, 4.6), (0.9, 7.8), (1.5, 8.3), (1.1, 8.7), (2.0, 10.6), (0.9, 10.3), (0.5, 11.0), (0.75, 11.5), (0, 12.0)], detail=20)
+    for i in range(6):
+        a = i * np.pi / 3
+        b.lathe("Horn", dyed(1.0), [(0, 0), (0.55, 0.3), (0.55, 0.8), (0, 1.1)], (2.0 * np.cos(a), 2.0 * np.sin(a), 10.3), detail=8)
     return b
 
 
 def chess_king():
+    """The tallest, with a large cross."""
     b = Build("SM_ChessKing")
-    _foot(b, 2.5, 4.4)
-    b.lathe("Enamel", dyed(1.0), [(0, 4.0), (1.6, 4.2), (1.6, 4.6), (0.9, 5.1), (1.05, 7.4), (1.7, 9.4), (1.3, 9.8), (0, 10.2)], detail=18)
-    b.box("Enamel", dyed(1.0), (0.55, 0.55, 2.4), (0, 0, 10.0), edge=0.1)
-    b.box("Enamel", dyed(1.0), (0.55, 1.7, 0.55), (0, 0, 11.2), edge=0.1)
+    _foot(b, 2.7, 4.0)
+    b.lathe("Horn", dyed(1.0), [(0, 3.6), (1.8, 3.8), (1.8, 4.3), (0.95, 4.8), (1.0, 8.2), (1.6, 8.7), (1.2, 9.1), (1.8, 10.8), (0.7, 11.3), (0, 11.4)], detail=20)
+    b.box("Horn", dyed(1.0), (0.9, 0.9, 3.6), (0, 0, 11.1), edge=0.15)
+    b.box("Horn", dyed(1.0), (0.9, 3.2, 0.9), (0, 0, 12.7), edge=0.15)
     return b
 
 

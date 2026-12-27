@@ -24,13 +24,12 @@ namespace LimanChessTable
 {
 	const FVector CatSeat(-52.f, 0.f, 62.f);  // where the middle of the cat is, on its stool and cushion
 	const FVector Aside(-60.f, 75.f, 20.f);   // where it lands when it gets up
-	const FVector ViewFrom(-50.f, 0.f, 190.f);
-	const FRotator ViewTowards(-65.f, 0.f, 0.f);
+	const FVector ViewFrom(-65.f, 0.f, 184.f); // low enough to see the pieces from the side as well as from above
+	const FRotator ViewTowards(-58.f, 0.f, 0.f);
 	constexpr float Lifted = 4.f;             // cm above the board, a piece in the hand
 	constexpr float ReachSeconds = 0.55f;     // his hand, to the piece and then to where it goes
 
-	// The dark side is glazed blue: brown was lost against the dark squares and the shadows.
-	static const FLinearColor Ivory(0.9f, 0.86f, 0.74f), Cobalt(0.01f, 0.09f, 0.6f);
+	static const FLinearColor Boxwood(0.5f, 0.36f, 0.18f), Ebony(0.012f, 0.008f, 0.006f);
 	static const FLinearColor Pointing(1.f, 0.6f, 0.05f), Held(0.05f, 0.7f, 0.65f), Open(0.2f, 0.9f, 0.25f);
 
 	void Dye(UPrimitiveComponent& What, const FLinearColor& Color)
@@ -94,7 +93,7 @@ void AChessTable::BeginPlay()
 	{
 		UInstancedStaticMeshComponent* Made = NewObject<UInstancedStaticMeshComponent>(this);
 		Add(Made, PieceMeshes.IsValidIndex(Index % 6) ? PieceMeshes[Index % 6] : nullptr);
-		LimanChessTable::Dye(*Made, Index < 6 ? LimanChessTable::Ivory : LimanChessTable::Cobalt);
+		LimanChessTable::Dye(*Made, Index < 6 ? LimanChessTable::Boxwood : LimanChessTable::Ebony);
 		Made->SetCastShadow(false); // Long shadows of one side looked like pieces of the other.
 		Pieces.Add(Made);
 	}
@@ -510,7 +509,9 @@ void AChessTable::ShowPieces()
 		const int Color = Game.GetBoard().ColorAt(Square);
 		const bool bHeld = bCarrying && Square == Chosen;
 		const FVector At = GetActorTransform().InverseTransformPosition(bHeld ? CarriedAt + FVector(0.f, 0.f, LimanChessTable::Lifted) : GetSquarePlace(Square));
-		Pieces[Color * 6 + Type]->AddInstance(FTransform(FRotator(0.f, Color == White ? 0.f : 180.f, 0.f), At)); // Knights face each other.
+		// Knights and bishops stand sideways: that is how the cat sees a horse's head and the slash in a hat.
+		const float Turn = Type == Knight || Type == Bishop ? 90.f : 0.f;
+		Pieces[Color * 6 + Type]->AddInstance(FTransform(FRotator(0.f, (Color == White ? 1.f : -1.f) * Turn + (Color == White || Turn ? 0.f : 180.f), 0.f), At));
 	}
 }
 
