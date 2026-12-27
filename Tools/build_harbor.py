@@ -19,6 +19,7 @@ import unreal
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import liman_assets
+import liman_layout
 from liman_mesh import rgb
 from liman_waves import BOATS
 
@@ -808,9 +809,10 @@ def driving():
     ground(FAR, HIGHWAY + 800, -SOUTH, cy0, TERRACE, 800, "#a9b86e")
     ground(cx0, cx1, cy0, cy1, TERRACE, 800, "#fff4e4", SCALES)
     put("Highway", 0, 0, TERRACE, folder="Road").static_mesh_component.set_collision_profile_name("NoCollision")
-    car = spawn(unreal.Car, HIGHWAY - 260, 200, TERRACE + 44, 90, folder="Road")
+    car = spawn(unreal.Car, HIGHWAY - 260, 200, TERRACE + 48, 90, folder="Road")
     car.get_editor_property("body").set_static_mesh(piece("Car"))
-    car.get_editor_property("body").set_editor_property("relative_location", unreal.Vector(0, 0, -44))
+    car.set_editor_property("wheel_mesh", piece("CarWheel"))
+    car.set_editor_property("helm_mesh", piece("CarHelm"))
     car.set_editor_property("song", unreal.load_asset("/Game/Audio/Music/Radio/SW_WindowDown"))
     dice = random.Random(77)
     for side, x in ((-1, HIGHWAY - 1400), (1, HIGHWAY + 1600)):
@@ -848,8 +850,7 @@ def beach_life():
             part.set_editor_property("relative_location", unreal.Vector(1, side * 5.2, 13.5))
 
 
-TRAM = [(7450, 4200), (7450, 1400), (6300, 720), (4500, 720), (4200, -800), (4200, -5200), (4200, -7200), (3300, -7700), (2250, -7700)]
-TRAM_STOPS = [0, 3, len(TRAM) - 1]                                    # the upper quarter, the square and the beach
+TRAM, TRAM_STOPS = liman_layout.tram()
 
 
 def tram_line():
@@ -861,25 +862,21 @@ def tram_line():
             rail = put("Block", (x0 + x1) / 2 - side * math.sin(a), (y0 + y1) / 2 + side * math.cos(a), TERRACE + 2.4, yaw=yaw,
                        scale=((long + 8) / 100, 0.05, 0.02), folder="Tram", dye="#4a4744")
             rail.static_mesh_component.set_collision_profile_name("NoCollision")
-    deck = put("Block", 4200, sum(RIVER) / 2, TERRACE + 0.6, scale=(2.4, (RIVER[1] - RIVER[0] + 40) / 100, 0.18), folder="Tram", dye="#b9a48a")
+    deck = put("Block", 4200, sum(RIVER) / 2, TERRACE + 0.6, scale=(2.8, (RIVER[1] - RIVER[0] + 40) / 100, 0.18), folder="Tram", dye="#b9a48a")
     deck.static_mesh_component.set_material(0, unreal.load_asset(SLABS))
     put("Stairs", 960, -7700, QUAY, folder="Tram")
-    z = TERRACE + 100
-    tram = spawn(unreal.Tram, *TRAM[0], z, -90, folder="Tram")
+    tram = spawn(unreal.Tram, *TRAM[TRAM_STOPS[0]], TERRACE, 0, folder="Tram")
     tram.get_editor_property("body").set_static_mesh(piece("Tram"))
-    tram.set_editor_property("route", [unreal.Vector(x, y, z) for x, y in TRAM])
+    tram.set_editor_property("route", [unreal.Vector(x, y, TERRACE) for x, y in TRAM])
     tram.set_editor_property("stops", TRAM_STOPS)
-    for x, y in ((7640, 4200), (4500, 920), (2250, -7500)):           # a lamp marks each stop
+    tram.set_editor_property("bell", unreal.load_asset("/Game/Audio/World/MS_TramBell"))
+    for x, y in ((2450, -7480), (4950, 940), (6420, 1650)):           # a lamp marks each stop
         put("Lamp", x, y, TERRACE, folder="Tram")
 
 
 def beside_the_line(x, y, room=230):
     """Whether a place is clear of the tram."""
-    for (x0, y0), (x1, y1) in zip(TRAM, TRAM[1:]):
-        t = max(0.0, min(1.0, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2)))
-        if math.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)) < room:
-            return False
-    return True
+    return liman_layout.nearest(TRAM, x, y)[0] >= room
 
 
 def at_their_post(name, shown, x, y, z, yaw, sits=False):
@@ -952,6 +949,8 @@ def island():
     body.set_relative_scale3d(unreal.Vector(0.6, 0.6, 0.6))
     body.set_default_custom_primitive_data_vector4(0, vector4(rgb("#e05a4a")))
     body.set_default_custom_primitive_data_vector4(4, vector4(rgb("#f0e2c0")))
+    boat.set_editor_property("motor_mesh", piece("Outboard"))
+    boat.set_editor_property("motor_place", unreal.Vector(-322, 0, 84))
 
 
 def rules():

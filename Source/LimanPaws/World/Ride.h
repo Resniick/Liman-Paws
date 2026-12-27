@@ -10,8 +10,8 @@ class UBoxComponent;
 class UStaticMeshComponent;
 
 /**
- * Something the cat rides: the boat, the tram, a car. The button gets it on and off. While it is on, it sits at the seat
- * and what it pushes is passed to Drive. What each of them does with that is up to it.
+ * Something the cat drives: the boat, a car, the hang glider. The button gets it on and off. While it is on, it sits at the
+ * seat and what it pushes is passed to Drive: a throttle and a wheel. The camera swings round with it.
  */
 UCLASS(Abstract)
 class LIMANPAWS_API ARide : public AActor, public IInteractable
@@ -51,14 +51,32 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 protected:
-	/** Moves it. Want is what the rider pushes, along the ground, and zero without a rider. */
-	virtual void Drive(float DeltaSeconds, const FVector& Want) {}
+	/** Moves it. Push is what the rider pushes, X to the right and Y forward, and zero without a rider. */
+	virtual void Drive(float DeltaSeconds, const FVector2D& Push) {}
+
+	/** Whether the rider sits in the seat, rather than going about with it. */
+	virtual bool Carries() const { return true; }
+
+	/** How fast it goes, in cm/s. While it moves, the camera comes to look the way it goes. */
+	virtual float GetPace() const { return 0.f; }
+
+	/** How steeply the camera looks down on it when left alone, in degrees. */
+	float ViewPitch = -13.f;
+
+	/** How much further away the camera stands than from a cat on foot, and how much higher, in cm. */
+	float ViewAway = 120.f;
+	float ViewUp = 20.f;
 
 	virtual void Boarded() {}
 	virtual void Left() {}
 
-private:
 	FVector GetSeatPlace() const;
+
+	/** Lets the rider go without looking for a place to put it. */
+	void Release();
+
+private:
+	void TurnView(float DeltaSeconds, float Turned) const;
 
 	TWeakObjectPtr<ACatCharacter> Rider;
 };

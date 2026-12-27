@@ -23,7 +23,7 @@ MATERIALS, TOWN = "/Game/Materials", "/Game/Town"
 F1, F2, F3, F4 = (getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{i}") for i in (1, 2, 3, 4))
 WORLD = dict(sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
 CLEAR = ("ClearGlass", "Water", "Fall", "Sea")                      # Light goes through these, which Nanite cannot draw.
-SEEN_THROUGH = ("TeaGlass", "TeaGlassPieces", "Fountain", "Sea")    # The pieces that have such parts.
+SEEN_THROUGH = ("TeaGlass", "TeaGlassPieces", "Fountain", "Sea", "Car")    # The pieces that have such parts.
 
 # How each surface is worn: how much of its own color gives way to the tint, its brightness then, bumps, and whether it gets wet by the sea.
 WORN = {"Trim": dict(Gray=0.85, Gain=1.9, Wet=1), "Rubble": dict(Gain=1.35, Wet=1), "Setts": dict(Gain=1.35), "Clay": dict(Gray=0.15, Gain=1.25), "Iron": dict(Gray=0.5, Gain=9.0), "Bark": dict(Gain=1.1),
@@ -661,7 +661,7 @@ def materials(pictures):
 
 
 # Built of large flat parts. Nanite thins a flat surface for free, and drags parts and patches out of shape with it.
-PAINTED_FLAT = ("ChessTable", "LighthouseTower", "Mountain", "Footbridge", "Beach", "Meadow", "HangGlider", "Feather", "Gull", "GullWing", "Towel", "Tram", "OpenHouse", "ClubRoom", "Car", "Highway", "CityLow", "CityMid", "CityTall")
+PAINTED_FLAT = ("ChessTable", "LighthouseTower", "Mountain", "Footbridge", "Beach", "Meadow", "HangGlider", "Feather", "Gull", "GullWing", "Towel", "Tram", "OpenHouse", "ClubRoom", "CarWheel", "CarHelm", "Outboard", "TrafficCar", "TrafficHatch", "TrafficTaxi", "TrafficVan", "TrafficTruck", "TrafficTanker", "TrafficBus", "TrafficMoped", "Highway", "CityLow", "CityMid", "CityTall")
 
 
 def piece(name):

@@ -36,6 +36,7 @@
 #include "InputKeyEventArgs.h"
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Mission/MissionDataAsset.h"
 #include "Mission/MissionObjective.h"
@@ -681,6 +682,87 @@ bool FTownScreenTest::RunTest(const FString& Parameters)
 	Picture(2.f, TEXT("Quay1.png"), false);
 	Pose(FVector(-1290.f, 4150.f, 20.f), 20.f, FVector(-1200.f, 4300.f, 60.f), FVector(-1240.f, 4150.f, 48.f), 62.f);
 	Picture(2.f, TEXT("Quay2.png"), false);
+	return true;
+}
+
+/**
+ * Pictures of any places, drawn by the game itself. The editor mends materials the game cannot use, so its pictures
+ * (LimanVisual.Look) can show what nobody playing sees. Saved/look.txt has a line for each picture, x y z x y z degrees:
+ * where the camera is, what it looks at and how wide it sees. "cat x y z yaw" moves the cat, "wait seconds" waits, "hold W"
+ * and "release W" press keys, "play" looks through the player's own camera, "turn yaw pitch" turns that, and "cmd ..." is
+ * typed into the console. All in the order they stand. The pictures are Saved/Pictures/Look01.png and on.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLookScreenTest, "LimanScreen.Look", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
+bool FLookScreenTest::RunTest(const FString& Parameters)
+{
+	TArray<FString> Lines;
+	// Not ProjectSavedDir: the game has a folder of its own when it is tested.
+	FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectDir() / TEXT("Saved/look.txt")));
+	if (Lines.IsEmpty())
+	{
+		AddWarning(TEXT("Saved/look.txt says where to look. There is none, so no pictures."));
+		return true;
+	}
+	UTEST_NOT_NULL("The game is running", PlayedWorld());
+	FAssetCompilingManager::Get().FinishAllCompilation();
+	Later(1.f, [] { Tap(EKeys::Enter); });
+	Later(0.2f, []
+	{
+		SkipStory();
+		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
+	});
+	int32 Number = 0;
+	for (const FString& Line : Lines)
+	{
+		TArray<FString> Words;
+		Line.ParseIntoArrayWS(Words);
+		if (Words.IsEmpty() || Words[0].StartsWith(TEXT("#")))
+		{
+			continue;
+		}
+		const auto At = [Words](int32 Index) { return Words.IsValidIndex(Index) ? FCString::Atof(*Words[Index]) : 0.f; };
+		if (Words[0] == TEXT("cmd"))
+		{
+			Later(0.f, [Line] { GEngine->Exec(PlayedWorld(), *Line.RightChop(4)); });
+		}
+		else if (Words[0] == TEXT("cat"))
+		{
+			Later(0.f, [At] { Player()->GetPawn()->TeleportTo(FVector(At(1), At(2), At(3)), FRotator(0.f, At(4), 0.f), false, true); });
+		}
+		else if (Words[0] == TEXT("wait"))
+		{
+			Later(At(1), [] {});
+		}
+		else if (Words[0] == TEXT("hold") || Words[0] == TEXT("release"))
+		{
+			Later(0.f, [Words] { Press(FKey(*Words[1]), Words[0] == TEXT("hold")); });
+		}
+		else if (Words[0] == TEXT("turn"))
+		{
+			Later(0.f, [At] { Player()->SetControlRotation(FRotator(At(2), At(1), 0.f)); });
+		}
+		else if (Words[0] == TEXT("play"))
+		{
+			Later(0.f, [] { Player()->SetViewTarget(Player()->GetPawn()); });
+			Picture(FMath::Max(At(1), 0.1f), FString::Printf(TEXT("Look%02d.png"), ++Number), false);
+		}
+		else if (Words.Num() >= 7)
+		{
+			Later(0.f, [At]
+			{
+				ACameraActor* Eye = Cast<ACameraActor>(Player()->GetViewTarget());
+				if (!Eye)
+				{
+					Eye = PlayedWorld()->SpawnActor<ACameraActor>();
+					Player()->SetViewTarget(Eye);
+				}
+				const FVector From(At(0), At(1), At(2)), To(At(3), At(4), At(5));
+				Eye->SetActorLocationAndRotation(From, (To - From).Rotation());
+				Eye->GetCameraComponent()->SetFieldOfView(At(6));
+			});
+			Picture(Words.IsValidIndex(7) ? At(7) : 3.f, FString::Printf(TEXT("Look%02d.png"), ++Number), false);
+		}
+	}
 	return true;
 }
 

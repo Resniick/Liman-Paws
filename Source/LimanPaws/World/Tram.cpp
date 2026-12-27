@@ -1,83 +1,162 @@
 #include "World/Tram.h"
 
-#include "Components/BoxComponent.h"
+#include "Algo/BinarySearch.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/LimanSettings.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundAttenuation.h"
 
-#define LOCTEXT_NAMESPACE "Tram"
+namespace LimanTram
+{
+	constexpr float Town = 450.f;       // cm/s
+	constexpr float Bogies = 250.f;     // cm from its middle to where it turns on its wheels, at either end
+	constexpr float Sideways = 230.f;   // cm/s2 in a bend, which standing passengers put up with
+	constexpr float Gap = 130.f;        // cm it keeps from someone on the rails
+	constexpr float Sees = 1500.f;      // cm
+	constexpr float BellPause = 2.5f;   // seconds
+	constexpr float Heard = 4500.f;     // cm
+	constexpr float Creep = 25.f;       // cm/s, the last bit up to a stop
+}
 
 ATram::ATram()
 {
-	Prompt = LOCTEXT("Get", "Ride the tram");
-	Near = 330.f;
-	Seat = FVector(-20.f, 0.f, -25.f);
-	Hull->SetBoxExtent(FVector(200.f, 80.f, 100.f));
-	Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); // It moves come what may, so it must not push anyone about.
-	Body->SetRelativeLocation(FVector(0.f, 0.f, -100.f));
+	PrimaryActorTick.bCanEverTick = true;
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetMobility(EComponentMobility::Movable);
+	Body->SetCollisionProfileName(TEXT("BlockAll")); // As solid as the ground, for paws, eyes and jumps.
+	Body->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	RootComponent = Body;
 }
 
-bool ATram::CanInteract(const AActor* By) const
+void ATram::BeginPlay()
 {
-	return IsStopped() && Super::CanInteract(By);
-}
-
-float ATram::DistanceToStop() const
-{
-	float Far = FVector::Dist(GetActorLocation(), Route[Next]);
-	for (int32 At = Next; !Stops.Contains(At) && Route.IsValidIndex(At + Way); At += Way)
+	Super::BeginPlay();
+	Hearing = NewObject<USoundAttenuation>(this);
+	Hearing->Attenuation.AttenuationShapeExtents = FVector(400.f);
+	Hearing->Attenuation.FalloffDistance = LimanTram::Heard;
+	Far.Reset();
+	Bends.Reset();
+	for (int32 Index = 0; Index < Route.Num(); ++Index)
 	{
-		Far += FVector::Dist(Route[At], Route[At + Way]);
+		Far.Add(Index ? Far[Index - 1] + FVector::Dist(Route[Index - 1], Route[Index]) : 0.f);
+		float Limit = Limits.IsValidIndex(Index) ? Limits[Index] : LimanTram::Town;
+		if (Index > 0 && Index + 1 < Route.Num())
+		{
+			const FVector In = Route[Index] - Route[Index - 1], Out = Route[Index + 1] - Route[Index];
+			const float Turn = FMath::Acos(FMath::Clamp(FVector::DotProduct(In.GetSafeNormal2D(), Out.GetSafeNormal2D()), -1.0, 1.0));
+			const float Radius = (In.Size2D() + Out.Size2D()) / 2.f / FMath::Max(Turn, 0.001f);
+			Limit = FMath::Min(Limit, FMath::Max(FMath::Sqrt(LimanTram::Sideways * Radius), 120.f));
+		}
+		Bends.Add(Limit);
 	}
-	return Far;
+	if (Stops.Num() > 0 && Route.IsValidIndex(Stops[0]))
+	{
+		At = Far[Stops[0]];
+		Place();
+	}
 }
 
-void ATram::Drive(float DeltaSeconds, const FVector& Want)
+FVector ATram::PointAt(float Distance) const
 {
+	int32 Next = Algo::UpperBound(Far, Distance);
+	Next = FMath::Clamp(Next, 1, Route.Num() - 1);
+	const float Long = FMath::Max(Far[Next] - Far[Next - 1], 1.f);
+	return Route[Next - 1] + (Route[Next] - Route[Next - 1]) * ((Distance - Far[Next - 1]) / Long); // Past the ends, straight on.
+}
+
+float ATram::Allowed() const
+{
+	const float Left = FMath::Max((Far[Stops[Target]] - At) * Way, 0.f);
+	float Most = FMath::Sqrt(2.f * Acceleration * Left);
+	int32 Index = Algo::UpperBound(Far, At) - (Way > 0 ? 0 : 1);
+	const float Sight = FMath::Square(Speed) / (2.f * Acceleration) + 400.f;
+	for (; Bends.IsValidIndex(Index); Index += Way)
+	{
+		const float Away = FMath::Max(FMath::Abs(Far[Index] - At) - Half, 0.f);
+		if (Away > Sight)
+		{
+			break;
+		}
+		Most = FMath::Min(Most, FMath::Sqrt(FMath::Square(Bends[Index]) + 2.f * Acceleration * Away));
+	}
+	return Most;
+}
+
+float ATram::Clear() const
+{
+	const float Sight = FMath::Min(FMath::Square(Speed) / (2.f * Brake) + LimanTram::Gap + 250.f, LimanTram::Sees);
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(TramAhead), false, this);
+	for (float Away = 70.f; Away < Sight; Away += 90.f)
+	{
+		TArray<FOverlapResult> Found;
+		GetWorld()->OverlapMultiByObjectType(Found, PointAt(At + Way * (Half + Away)) + FVector(0.f, 0.f, 75.f), FQuat::Identity,
+			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(85.f), Query);
+		if (!Found.IsEmpty())
+		{
+			return Away;
+		}
+	}
+	return UE_BIG_NUMBER;
+}
+
+void ATram::Ring()
+{
+	if (Bell && SinceBell > LimanTram::BellPause)
+	{
+		SinceBell = 0.f;
+		UGameplayStatics::PlaySoundAtLocation(this, Bell, GetActorLocation() + FVector(0.f, 0.f, 200.f), ULimanSettings::Get().GetEffectsGain(), 1.f, 0.f, Hearing);
+	}
+}
+
+void ATram::Place()
+{
+	const FVector Front = PointAt(At + LimanTram::Bogies), Back = PointAt(At - LimanTram::Bogies);
+	SetActorLocationAndRotation((Front + Back) / 2.f, (Front - Back).Rotation());
+}
+
+void ATram::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	SinceBell += DeltaSeconds;
+	if (Far.Num() < 2 || Stops.Num() < 2)
+	{
+		return;
+	}
 	if (Waiting > 0.f)
 	{
 		Waiting -= DeltaSeconds;
+		if (Waiting <= 0.f)
+		{
+			Way = Target == 0 ? 1 : Target == Stops.Num() - 1 ? -1 : Way;
+			Target += Way;
+			Ring();
+		}
 		return;
 	}
-	if (!Route.IsValidIndex(Next))
-	{
-		return;
-	}
-	// As fast as it may go and still be able to halt at the next stop.
-	const float Braking = FMath::Sqrt(2.f * Acceleration * DistanceToStop());
-	Speed = FMath::Max(FMath::Min3(Speed + Acceleration * DeltaSeconds, TopSpeed, Braking), 30.f);
 
-	float Step = Speed * DeltaSeconds;
-	FVector Here = GetActorLocation();
-	while (Step > 0.f)
+	float Most = Allowed();
+	const float Free = Clear();
+	if (Free < UE_BIG_NUMBER)
 	{
-		const float Left = FVector::Dist(Here, Route[Next]);
-		if (Step < Left)
-		{
-			Here += (Route[Next] - Here).GetSafeNormal() * Step;
-			break;
-		}
-		Here = Route[Next];
-		Step -= Left;
-		const bool bStop = Stops.Contains(Next);
-		if (!Route.IsValidIndex(Next + Way))
-		{
-			Way = -Way;
-		}
-		Next += Way;
-		if (bStop)
-		{
-			Waiting = Wait;
-			Speed = 0.f;
-			break;
-		}
+		Most = FMath::Min(Most, FMath::Sqrt(2.f * Brake * FMath::Max(Free - LimanTram::Gap, 0.f)));
+		Ring();
 	}
-	const FVector Moved = Here - GetActorLocation();
-	SetActorLocation(Here);
-	if (!Moved.IsNearlyZero())
+	else
 	{
-		// The same end stays in front on the way back.
-		const float Yaw = (Moved * Way).Rotation().Yaw;
-		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, Yaw, 0.f), DeltaSeconds, 4.f));
+		Most = FMath::Max(Most, LimanTram::Creep);
 	}
+	Speed = Most > Speed ? FMath::Min(Speed + Acceleration * DeltaSeconds, Most) : FMath::Max(Speed - Brake * 1.6f * DeltaSeconds, Most);
+
+	const float Stop = Far[Stops[Target]];
+	At += Way * Speed * DeltaSeconds;
+	if ((Stop - At) * Way <= 0.5f)
+	{
+		At = Stop;
+		Speed = 0.f;
+		Waiting = Wait;
+	}
+	Place();
 }
-
-#undef LOCTEXT_NAMESPACE

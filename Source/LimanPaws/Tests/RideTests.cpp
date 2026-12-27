@@ -26,9 +26,12 @@ namespace LimanRideTest
 			Run(0.5f);
 		}
 
-		void Push(const FVector& Way, float Seconds)
+		/** Holds keys down: how far to the right, and how far forward. */
+		void Push(float Right, float Forward, float Seconds)
 		{
-			Run(Seconds, [this, Way] { Cat->AddMovementInput(Way); });
+			Cat->Push(FVector2D(Right, Forward));
+			Run(Seconds);
+			Cat->Push(FVector2D::ZeroVector);
 		}
 	};
 }
@@ -41,15 +44,23 @@ bool FBoatTest::RunTest(const FString&)
 	UTEST_TRUE("It is aboard", Game.Boat->GetRider() == Game.Cat && Game.Cat->IsSettled());
 
 	const FVector Moored = Game.Boat->GetActorLocation();
-	Game.Push(FVector::ForwardVector, 4.f);
-	TestTrue(FString::Printf(TEXT("Pushing out to sea takes it out (%s)"), *Game.Boat->GetActorLocation().ToCompactString()),
-		Game.Boat->GetActorLocation().X > Moored.X + 400.f);
+	Game.Push(1.f, 0.f, 1.f);
+	TestTrue(TEXT("The rudder alone does not turn it"), FMath::Abs(Game.Boat->GetActorRotation().Yaw - 90.f) < 1.f);
+	Game.Push(-1.f, 1.f, 2.5f); // It lies along the quay, and out to sea is to the left.
+	Game.Push(0.f, 1.f, 3.f);
+	TestTrue(FString::Printf(TEXT("Throttle and rudder take it out (%s, %.0f)"), *Game.Boat->GetActorLocation().ToCompactString(), Game.Boat->GetActorRotation().Yaw),
+		Game.Boat->GetActorLocation().X > Moored.X + 400.f && Game.Boat->GetActorRotation().Yaw < 45.f);
 	TestTrue(TEXT("with the cat in it"), FVector::Dist2D(Game.Cat->GetActorLocation(), Game.Boat->GetActorLocation()) < 60.f);
 	TestEqual(TEXT("on the water"), static_cast<float>(Game.Boat->GetActorLocation().Z), Game.Surface, 1.f);
 
-	Game.Push(-FVector::ForwardVector, 12.f);
+	Game.Boat->SetActorRotation(FRotator(0.f, 180.f, 0.f));
+	Game.Push(0.f, 1.f, 12.f);
 	TestTrue(FString::Printf(TEXT("It comes back and stops at the quay (%s)"), *Game.Boat->GetActorLocation().ToCompactString()),
 		Game.Boat->GetActorLocation().X > 3000.f && Game.Boat->GetActorLocation().X < 3200.f);
+	const float Quay = Game.Boat->GetActorLocation().X;
+	Game.Push(0.f, -1.f, 1.5f);
+	TestTrue(TEXT("It can go astern"), Game.Boat->GetActorLocation().X > Quay + 20.f);
+	Game.Push(0.f, 1.f, 4.f);
 
 	Game.Run(1.f); // So that it lies still, and the button knows what is near.
 	TestTrue(TEXT("The button gets it out"), Game.Cat->GetInteraction()->Interact());
@@ -64,7 +75,8 @@ bool FOverboardTest::RunTest(const FString&)
 {
 	LimanRideTest::FBoatGame Game;
 	Game.Boat->GetOn(*Game.Cat);
-	Game.Push(FVector::ForwardVector, 5.f);
+	Game.Boat->SetActorRotation(FRotator::ZeroRotator);
+	Game.Push(0.f, 1.f, 5.f);
 	Game.Boat->GetOff();
 	Game.Run(1.5f);
 	TestTrue(TEXT("It swims"), Game.Cat->GetSwim()->IsSwimming());

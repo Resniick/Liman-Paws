@@ -13,7 +13,7 @@
 #include "Core/PosedMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
-#include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
 #include "GroomAsset.h"
 #include "GroomBindingAsset.h"
 #include "World/FurTufts.h"
@@ -290,6 +290,23 @@ void UCatPoseComponent::FollowGround(float DeltaTime)
 	SetRelativeLocationAndRotation(Feet + FVector(0.f, 0.f, LastHeight - Height - Gap), FRotator(GroundPitch, 0.f, 0.f));
 }
 
+void UCatPoseComponent::FollowFloor()
+{
+	const ACharacter* Walker = Cast<ACharacter>(GetOwner());
+	const USceneComponent* Under = Walker ? Walker->GetMovementBase() : nullptr;
+	Under = Under && Under->Mobility == EComponentMobility::Movable ? Under : nullptr;
+	if (Under && Under == Floor.Get())
+	{
+		const FTransform Now(Under->GetComponentQuat(), Under->GetComponentLocation());
+		Steps.Carry(FloorWas, Now);
+		LastHeight += Now.TransformPosition(FloorWas.InverseTransformPosition(Walker->GetActorLocation())).Z - Walker->GetActorLocation().Z;
+		FloorWas = Now;
+		return;
+	}
+	Floor = Under;
+	FloorWas = Under ? FTransform(Under->GetComponentQuat(), Under->GetComponentLocation()) : FTransform::Identity;
+}
+
 void UCatPoseComponent::FollowWall(float DeltaTime)
 {
 	constexpr float TurnSeconds = 0.2f;
@@ -421,6 +438,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Input.Speed = FMath::FInterpTo(Input.Speed, float(bClimbing ? Movement->Velocity.Size() : Movement->Velocity.Size2D()), DeltaTime, 12.f);
 	Input.VerticalSpeed = bFalling ? Movement->Velocity.Z : 0.f;
 
+	FollowFloor();
 	FollowGround(DeltaTime);
 	FollowWall(DeltaTime);
 	const FTransform& Ground = GetComponentTransform();

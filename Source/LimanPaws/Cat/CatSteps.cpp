@@ -83,6 +83,22 @@ void FCatSteps::SetFrame(const FQuat& Turn)
 	Frame = Turn;
 }
 
+void FCatSteps::Carry(const FTransform& From, const FTransform& To)
+{
+	if (!Frame.Equals(FQuat::Identity, 1.e-6f))
+	{
+		return; // Walls stand still.
+	}
+	const FTransform Moved = From.Inverse() * To;
+	for (FCatPaw& Paw : Paws)
+	{
+		Paw.Place = Moved.TransformPosition(Paw.Place);
+		Paw.Shift = Moved.TransformVector(Paw.Shift);
+		Paw.Sought = FVector(UE_BIG_NUMBER);
+	}
+	Last = Last * Moved;
+}
+
 void FCatSteps::Stand(const FTransform& World)
 {
 	const FTransform Body = Turned(World);

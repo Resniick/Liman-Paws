@@ -172,7 +172,12 @@ private:
 	float SinceMet = 0.f; // seconds since it looked for someone to greet
 	float HeadSpeed = 0.f; // degrees a second to the right, out of the way of a leg
 	TWeakObjectPtr<AActor> Near; // someone close enough to greet, and to keep tail and paws out of
+	/** Keeps the paws on a floor that moves. */
+	void FollowFloor();
+
 	FVector Feet = FVector::ZeroVector; // relative to the owner
+	TWeakObjectPtr<const USceneComponent> Floor; // what it stands on, if that can move
+	FTransform FloorWas = FTransform::Identity;
 	float LastYaw = 0.f;
 	float LastHeight = 0.f;
 	float GroundPitch = 0.f;

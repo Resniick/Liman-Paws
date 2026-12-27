@@ -1,4 +1,4 @@
-"""Synthesizes small sounds of the world: a splash, a find, a pet, and things that break.
+"""Synthesizes small sounds of the world: a splash, a find, a pet, the bell of the tram, and things that break.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/make_world_sounds.py
 """
@@ -66,4 +66,5 @@ crash("MS_GlassBreak", [(3140.0, 0.12), (4370.0, 0.10), (5830.0, 0.08), (7290.0,
 crash("MS_PotBreak", [(395.0, 0.16), (640.0, 0.10)], [(520.0, 4.5), (1900.0, 1.6)], decay=0.32)
 chime("MS_Shiny", [(1318.5, 0.22), (1975.5, 0.16), (2637.0, 0.07)], decay=0.7)
 chime("MS_Pet", [(523.3, 0.2), (659.3, 0.16), (784.0, 0.14)], decay=1.1, attack=0.03)
+chime("MS_TramBell", [(1174.7, 0.20), (1187.0, 0.12), (2806.0, 0.09), (4730.0, 0.05)], decay=1.3, attack=0.002)   # a brass bell, a little out of tune with itself
 unreal.log("make_world_sounds done")

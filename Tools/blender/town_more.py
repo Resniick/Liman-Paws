@@ -367,14 +367,14 @@ def hang_glider():
         _triangle(b, "Cloth", color, lead(y0), trail(y1), trail(y0))
     metal = paint("#9aa0a6")
     for tip in (-260.0, 260.0):
-        _tube(b, "Iron", metal, lead(0.0), lead(tip), 5.0)
-    _tube(b, "Iron", metal, (112.0, 0.0, 82.0), (-62.0, 0.0, 74.0), 5.0)
+        _tube(b, "Brass", metal, lead(0.0), lead(tip), 5.0)
+    _tube(b, "Brass", metal, (112.0, 0.0, 82.0), (-62.0, 0.0, 74.0), 5.0)
     top = (15.0, 0.0, 77.0)
     for y in (-48.0, 48.0):
-        _tube(b, "Iron", metal, top, (40.0, y, -36.0), 4.0)
-    _tube(b, "Iron", metal, (40.0, -52.0, -36.0), (40.0, 52.0, -36.0), 4.5)
+        _tube(b, "Brass", metal, top, (40.0, y, -36.0), 4.0)
+    _tube(b, "Brass", metal, (40.0, -52.0, -36.0), (40.0, 52.0, -36.0), 4.5)
     for y in (-9.0, 9.0):                                                # the straps one hangs in
-        _tube(b, "Iron", paint("#3a3a3a"), top, (-15.0, y, 8.0), 1.6)
+        _tube(b, "Rubber", paint("#3a3a3a"), top, (-15.0, y, 8.0), 1.6)
     return b
 
 
@@ -445,37 +445,6 @@ def towel():
     for i in range(7):
         color = paint("#f3efe4" if i % 2 else "#d9564a")
         b.box("Cloth", color, (210.0 / 7, 92.0, 1.6), (-90.0 + i * 30.0, 0.0, 0.0), edge=0.3)
-    return b
-
-
-def tram():
-    """A small open tram, red below and cream above. Long along X; the origin is on the ground under its middle."""
-    b = Build("SM_Tram")
-    red, cream, wood, iron = paint("#c0392e"), paint("#f1e6c8"), paint("#8a5c34"), paint("#3a3a3e")
-    for x in (-130, 130):
-        for y in (-62, 62):
-            _egg(b, "Iron", iron, (x, y, 17.0), (17.0, 5.0, 17.0))
-        b.box("Iron", iron, (14, 130, 7), (x, 0, 14), edge=1.0)
-    b.box("Wood", wood, (400, 164, 10), (0, 0, 28), edge=1.5, grain="x")
-    for y in (-80, 80):                                                   # low sides, with a way in in the middle of each
-        for x in (-128, 128):
-            b.box("Wood", red, (144, 6, 46), (x, y, 38), edge=1.5, own=True)
-            b.box("Wood", cream, (148, 9, 5), (x, y, 84), edge=1.0)
-    for x in (-199, 199):                                                 # the ends
-        b.box("Wood", red, (6, 160, 62), (x, 0, 38), edge=1.5, own=True)
-        b.box("Wood", cream, (9, 164, 5), (x, 0, 100), edge=1.0)
-        _egg(b, "Tea", paint("#ffe9a0"), (x * 1.02, 0.0, 74.0), (4.0, 9.0, 9.0))
-    for x in (-194, -58, 58, 194):
-        for y in (-77, 77):
-            b.box("Iron", iron, (6, 6, 168), (x, y, 38), edge=0.8)
-    b.box("Wood", cream, (424, 186, 12), (0, 0, 206), edge=4.0)
-    b.box("Wood", red, (300, 130, 14), (0, 0, 218), edge=6.0)
-    for x in (-130, -20, 110):                                            # benches
-        b.box("Wood", wood, (34, 130, 6), (x, 0, 62), edge=1.0)
-        b.box("Wood", wood, (6, 130, 34), (x - 17, 0, 68), edge=1.0)
-        for y in (-55, 55):
-            b.box("Iron", iron, (26, 6, 26), (x, y, 36), edge=0.6)
-    _tube(b, "Iron", iron, (-60.0, 0.0, 232.0), (10.0, 0.0, 290.0), 3.0)  # the pole to the wire
     return b
 
 
@@ -579,36 +548,6 @@ def club_room():
     return b
 
 
-def car():
-    """A small open car, turquoise and cream, looking along +X. The origin is on the road under its middle."""
-    b = Build("SM_Car")
-    body, cream, black, chrome, red = paint("#2fa6a0"), paint("#f1e6c8"), paint("#1c1b1e"), paint("#cfd3da"), paint("#b8423a")
-    for x in (-82, 82):
-        for y in (-62, 62):
-            _egg(b, "Iron", black, (x, y, 27.0), (27.0, 10.0, 27.0))
-            _egg(b, "Iron", chrome, (x, y * 1.14, 27.0), (11.0, 3.0, 11.0))
-    b.box("Wood", body, (236, 112, 20), (0, 0, 22), edge=6.0, own=False)
-    b.box("Wood", body, (74, 120, 30), (84, 0, 38), edge=12.0, own=False)            # the bonnet
-    b.box("Wood", body, (54, 120, 28), (-94, 0, 38), edge=12.0, own=False)           # the boot
-    for y in (-55, 55):
-        b.box("Wood", body, (122, 11, 26), (-7, y, 40), edge=4.0, own=False)
-        b.box("Wood", cream, (240, 8, 5), (0, y * 1.09, 44), edge=1.5, own=False)
-    for x in (-32, 24):                                                             # two rows of seats
-        b.box("Cloth", red, (32, 92, 9), (x, 0, 40), edge=3.0, own=False)
-        b.box("Cloth", red, (10, 92, 30), (x - 19, 0, 46), edge=4.0, own=False)
-    _tube(b, "Iron", chrome, (52.0, -50.0, 66.0), (38.0, -50.0, 96.0), 3.5)
-    _tube(b, "Iron", chrome, (52.0, 50.0, 66.0), (38.0, 50.0, 96.0), 3.5)
-    _tube(b, "Iron", chrome, (38.0, -52.0, 96.0), (38.0, 52.0, 96.0), 3.5)          # the frame of the windscreen
-    _tube(b, "Iron", black, (50.0, -26.0, 62.0), (40.0, -26.0, 76.0), 3.0)
-    _egg(b, "Iron", black, (39.0, -26.0, 77.0), (3.0, 13.0, 13.0))                  # the wheel one steers with
-    for y in (-42, 42):
-        _egg(b, "Tea", paint("#fff0b0"), (121.0, y, 54.0), (5.0, 10.0, 10.0))
-        _egg(b, "Tea", paint("#e0483a"), (-121.0, y, 52.0), (4.0, 7.0, 7.0))
-    for x in (-124, 124):
-        b.box("Iron", chrome, (9, 122, 9), (x, 0, 24), edge=3.0, own=False)
-    return b
-
-
 HIGHWAY = 16500.0                  # cm inland: the middle of the road, as in Tools/build_harbor.py
 
 
@@ -663,7 +602,6 @@ PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": che
           "Beach": beach, "Meadow": meadow,
           "HangGlider": hang_glider, "Feather": feather,
           "Gull": gull, "GullWing": gull_wing, "Towel": towel,
-          "Tram": tram,
           "OpenHouse": open_house,
           "ClubRoom": club_room,
-          "Car": car, "Highway": highway, "CityLow": city_low, "CityMid": city_mid, "CityTall": city_tall}
+          "Highway": highway, "CityLow": city_low, "CityMid": city_mid, "CityTall": city_tall}

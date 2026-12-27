@@ -43,6 +43,7 @@ namespace
 	constexpr float CameraNear = 68.f;     // cm, when it looks up as far as it can
 	constexpr float CameraHeight = 35.f;   // cm above the middle of the cat
 	constexpr float CameraSize = 8.f;      // cm
+	constexpr float CameraWidth = 80.f;    // degrees
 	constexpr float HighestLook = 35.f;    // degrees up
 	constexpr float LowestLook = -80.f;    // degrees
 }
@@ -81,7 +82,7 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(CameraArm);
-	Camera->SetFieldOfView(80.f);
+	Camera->SetFieldOfView(CameraWidth);
 }
 
 void ACatCharacter::Jump()
@@ -159,6 +160,10 @@ UCatMovementComponent* ACatCharacter::GetCatMovement() const
 void ACatCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	SinceLook += DeltaSeconds;
+	Away = FMath::FInterpTo(Away, FurtherAway, DeltaSeconds, 2.5f);
+	Up = FMath::FInterpTo(Up, FurtherUp, DeltaSeconds, 2.5f);
+	Wide = FMath::FInterpTo(Wide, FurtherWide, DeltaSeconds, 2.5f);
 	PlaceCamera();
 	AActor* Who = Behavior->GetTarget();
 	if (CloseTo.IsStale() || (Who && Who != CloseTo))
@@ -190,17 +195,30 @@ void ACatCharacter::Tick(float DeltaSeconds)
 	}
 }
 
+void ACatCharacter::Push(const FVector2D& Way)
+{
+	Pushed = FVector2D(FMath::Clamp(Way.X, -1.0, 1.0), FMath::Clamp(Way.Y, -1.0, 1.0));
+}
+
+void ACatCharacter::StandBack(float InAway, float InUp, float InWider)
+{
+	FurtherAway = InAway;
+	FurtherUp = InUp;
+	FurtherWide = InWider;
+}
+
 void ACatCharacter::PlaceCamera()
 {
-	const float Up = FMath::Clamp(FRotator::NormalizeAxis(GetControlRotation().Pitch) / HighestLook, 0.f, 1.f);
-	CameraArm->TargetArmLength = FMath::Lerp(CameraAway, CameraNear, Up);
+	const float LooksUp = FMath::Clamp(FRotator::NormalizeAxis(GetControlRotation().Pitch) / HighestLook, 0.f, 1.f);
+	CameraArm->TargetArmLength = FMath::Lerp(CameraAway, CameraNear, LooksUp) + Away;
+	Camera->SetFieldOfView(CameraWidth + Wide);
 
 	// It turns around a place above the cat, or lower under a bench or a table.
 	const FVector Here = GetActorLocation();
 	FHitResult Roof;
 	const bool bLow = GetWorld()->SweepSingleByChannel(Roof, Here, Here + FVector(0.f, 0.f, CameraHeight), FQuat::Identity, ECC_Camera,
 		FCollisionShape::MakeSphere(CameraSize), FCollisionQueryParams(SCENE_QUERY_STAT(CatCamera), false, this));
-	CameraArm->TargetOffset.Z = bLow ? CameraHeight * Roof.Time / 2.f : CameraHeight; // Halfway, or there is no room to look down from.
+	CameraArm->TargetOffset.Z = Up + (bLow && !bSettled ? CameraHeight * Roof.Time / 2.f : CameraHeight); // Halfway, or there is no room to look down from.
 }
 
 void ACatCharacter::AllowClose(AActor& Who)
@@ -270,6 +288,7 @@ void ACatCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
 	Input->BindAction(Controls->Move, ETriggerEvent::Triggered, this, &ACatCharacter::HandleMove);
+	Input->BindActionValueLambda(Controls->Move, ETriggerEvent::Completed, [this](const FInputActionValue&) { Push(FVector2D::ZeroVector); });
 	Input->BindAction(Controls->Look, ETriggerEvent::Triggered, this, &ACatCharacter::HandleLook);
 	Input->BindAction(Controls->LookStick, ETriggerEvent::Triggered, this, &ACatCharacter::HandleLookStick);
 	Input->BindAction(Controls->Jump, ETriggerEvent::Started, this, &ACharacter::Jump);
@@ -301,11 +320,11 @@ void ACatCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 
 void ACatCharacter::HandleMove(const FInputActionValue& Value)
 {
+	Push(Value.Get<FVector2D>());
 	if (Behavior->GetTarget())
 	{
 		return; // Busy with someone's legs.
 	}
-	const FVector2D Push = Value.Get<FVector2D>();
 	if (const APlayerController* Player = GetController<APlayerController>())
 	{
 		float X = 0.f, Y = 0.f;
@@ -317,8 +336,8 @@ void ACatCharacter::HandleMove(const FInputActionValue& Value)
 		}
 	}
 	const FRotator Facing(0.f, GetControlRotation().Yaw, 0.f);
-	AddMovementInput(Facing.Vector(), Push.Y);
-	AddMovementInput(FRotationMatrix(Facing).GetUnitAxis(EAxis::Y), Push.X);
+	AddMovementInput(Facing.Vector(), Pushed.Y);
+	AddMovementInput(FRotationMatrix(Facing).GetUnitAxis(EAxis::Y), Pushed.X);
 }
 
 void ACatCharacter::HandleLook(const FInputActionValue& Value)
@@ -333,6 +352,7 @@ void ACatCharacter::HandleLookStick(const FInputActionValue& Value)
 
 void ACatCharacter::Look(const FVector2D& Turn)
 {
+	SinceLook = Turn.IsNearlyZero(0.02) ? SinceLook : 0.f;
 	AddControllerYawInput(Turn.X);
 	AddControllerPitchInput(ULimanSettings::Get().IsLookInverted() ? -Turn.Y : Turn.Y);
 }

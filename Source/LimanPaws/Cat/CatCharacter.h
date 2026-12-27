@@ -47,6 +47,16 @@ public:
 
 	/** Sits still at a place, on a chair or a seat, until Unsettle. Nothing moves the cat meanwhile. */
 	void Settle(const FVector& At, const FRotator& Facing);
+
+	/** The keys or the stick as they are pushed: X to the right and Y forward, from -1 to 1, wherever the camera looks. */
+	void Push(const FVector2D& Way);
+	FVector2D GetPush() const { return Pushed; }
+
+	/** Seconds since the player last turned the camera. */
+	float GetSinceLook() const { return SinceLook; }
+
+	/** Looks from further away and a little higher, in cm, from something larger than a cat. 0 is as usual. */
+	void StandBack(float Away, float Up = 0.f, float Wider = 0.f);
 	void Unsettle(const FVector& DownAt);
 	bool IsSettled() const { return bSettled; }
 
@@ -119,4 +129,9 @@ private:
 	float RubDirection = 1.f; // 1 keeps them on the right, -1 on the left
 	float BlockedFor = 0.f;   // seconds of rubbing without getting anywhere
 	bool bSettled = false;
+
+	FVector2D Pushed = FVector2D::ZeroVector;
+	float SinceLook = 0.f;                                      // seconds
+	float FurtherAway = 0.f, FurtherUp = 0.f, FurtherWide = 0.f; // cm, cm and degrees the camera is heading for
+	float Away = 0.f, Up = 0.f, Wide = 0.f;                     // and where it is
 };

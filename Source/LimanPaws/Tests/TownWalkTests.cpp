@@ -65,10 +65,17 @@ bool FLaunchTest::RunTest(const FString&)
 	Walk.Put(Glider->GetActorLocation() + FVector(90.f, 0.f, -20.f));
 	Walk.Cat->SetActorRotation(FRotator(0.f, 180.f, 0.f));
 	Walk.Run(0.5f);
-	TestTrue(TEXT("The button takes it"), Walk.Cat->GetInteraction()->Interact() && Glider->GetRider() == Walk.Cat);
+	TestTrue(TEXT("The button puts it on"), Walk.Cat->GetInteraction()->Interact() && Glider->GetRider() == Walk.Cat && !Glider->IsFlying());
+	Walk.Cat->GetCatMovement()->bWantsToSprint = true;
+	const auto Ahead = [&] { Walk.Cat->AddMovementInput(FVector(-1.f, 0.f, 0.f)); };
+	Walk.Run(0.9f, Ahead);
+	Walk.Cat->Jump();
+	Walk.Run(0.6f, Ahead);
+	Walk.Cat->GetCatMovement()->bWantsToSprint = false;
+	TestTrue(FString::Printf(TEXT("A running jump takes off (%s)"), *Walk.Where()), Glider->IsFlying());
 	Walk.Run(5.f);
 	TestTrue(FString::Printf(TEXT("Five seconds later it still flies, out over the town (%s)"), *Glider->GetActorLocation().ToCompactString()),
-		Glider->GetRider() == Walk.Cat && Glider->GetActorLocation().X < 9500.f);
+		Glider->IsFlying() && Glider->GetActorLocation().X < 9500.f);
 	return true;
 }
 
@@ -79,21 +86,18 @@ bool FTramLineTest::RunTest(const FString&)
 	UTEST_NOT_NULL("The cat", Walk.Cat);
 	TActorIterator<ATram> Tram(Walk.Instance->GetWorld());
 	UTEST_TRUE("There is a tram", bool(Tram));
-	Tram->GetOn(*Walk.Cat);
-	for (const TCHAR* Stop : { TEXT("square"), TEXT("beach") })
+	const auto Aboard = [&] { return Tram->GetActorTransform().InverseTransformPosition(Walk.Cat->GetActorLocation()); };
+	Walk.Put(Tram->GetActorTransform().TransformPosition(FVector(0.f, 0.f, ATram::Floor + 18.f)));
+	for (int32 Stop = 1; Stop < Tram->Stops.Num(); ++Stop)
 	{
-		for (int32 Second = 0; Second < 60 && Tram->IsStopped(); ++Second) { Walk.Run(1.f, [] {}, 30.f); }
-		for (int32 Second = 0; Second < 60 && !Tram->IsStopped(); ++Second) { Walk.Run(1.f, [] {}, 30.f); }
-		UTEST_TRUE(FString::Printf(TEXT("It gets to the %s"), Stop), Tram->IsStopped());
-		Tram->GetOff();
-		Walk.Run(1.f, [] {}, 30.f);
-		TestTrue(FString::Printf(TEXT("The cat gets off onto the ground at the %s (%s)"), Stop, *Walk.Where()),
-			Walk.Cat->GetCatMovement()->IsMovingOnGround() && Walk.Cat->GetActorLocation().Z > 300.f);
-		Tram->GetOn(*Walk.Cat);
+		for (int32 Second = 0; Second < 30 && Tram->IsStopped(); ++Second) { Walk.Run(1.f, [] {}, 30.f); }
+		for (int32 Second = 0; Second < 150 && !Tram->IsStopped(); ++Second) { Walk.Run(1.f, [] {}, 30.f); }
+		UTEST_EQUAL("It gets to every stop", Tram->GetStop(), Stop);
+		TestTrue(FString::Printf(TEXT("with the cat standing on its floor (stop %d, %s)"), Stop, *Aboard().ToCompactString()),
+			Walk.Cat->GetMovementBase() == Tram->Body && FVector2D(Aboard()).Size() < 60.f);
 	}
-	Tram->GetOff();
-	Walk.Run(1.f, [] {}, 30.f);
-	TestTrue(FString::Printf(TEXT("From there, down the steps to the sand (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(1900.f, -7700.f), 15.f) && Walk.GoTo(FVector2D(800.f, -7700.f), 15.f) && Walk.Cat->GetActorLocation().Z < 60.f);
+	const FVector2D Off(Tram->GetActorTransform().TransformPosition(FVector(0.f, 200.f, 0.f)));
+	TestTrue(FString::Printf(TEXT("It walks off (%s)"), *Walk.Where()), Walk.GoTo(Off, 4.f) && (Walk.Run(0.6f, [] {}, 30.f), Walk.Cat->GetCatMovement()->IsMovingOnGround()) && Walk.Cat->GetMovementBase() != Tram->Body);
 	return true;
 }
 
@@ -150,8 +154,20 @@ bool FRoadTest::RunTest(const FString&)
 	UTEST_NOT_NULL("The cat", Walk.Cat);
 	TActorIterator<ACar> Car(Walk.Instance->GetWorld());
 	UTEST_TRUE("There is a car", bool(Car));
-	Car->GetOn(*Walk.Cat);
-	Walk.Run(22.f, [&Walk] { Walk.Cat->AddMovementInput(FVector::RightVector); }, 30.f);
+	const auto Beside = [&] { return Car->GetActorTransform().InverseTransformPosition(Walk.Cat->GetActorLocation()); };
+	const auto Tap = [&](const FKey& Key) { Walk.Key(Key, true); Walk.Run(0.1f, [] {}, 30.f); Walk.Key(Key, false); Walk.Run(0.3f, [] {}, 30.f); };
+	Walk.Put(Car->GetActorTransform().TransformPosition(FVector(0.f, -110.f, 0.f)));
+	Walk.Cat->SetActorRotation(FRotator(0.f, Car->GetActorRotation().Yaw + 90.f, 0.f));
+	Walk.Run(0.3f, [] {}, 30.f);
+	Tap(EKeys::T);
+	UTEST_TRUE(FString::Printf(TEXT("The button beside it gets the cat in (%s)"), *Beside().ToCompactString()), Car->GetRider() == Walk.Cat);
+	Tap(EKeys::T);
+	TestTrue(FString::Printf(TEXT("and out, beside it rather than under it (%s)"), *Beside().ToCompactString()), Car->GetRider() == nullptr && (FMath::Abs(Beside().Y) > 80.f || FMath::Abs(Beside().X) > 175.f));
+	Tap(EKeys::T);
+	UTEST_TRUE("and in again", Car->GetRider() == Walk.Cat);
+	Walk.Key(EKeys::W, true);
+	Walk.Run(18.f, [] {}, 30.f);
+	Walk.Key(EKeys::W, false);
 	TestTrue(FString::Printf(TEXT("Up the road to the city (%s)"), *Car->GetActorLocation().ToCompactString()), Car->GetActorLocation().Y > 26000.f && FMath::Abs(Car->GetActorLocation().X - 16240.f) < 300.f);
 	Car->GetOff();
 	Walk.Run(1.f, [] {}, 30.f);

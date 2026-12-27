@@ -44,6 +44,9 @@ struct LIMANPAWS_API FCatSteps
 	/** Body is the ground under the cat: where it is now, a moment after the last call. */
 	void Advance(float DeltaTime, const FTransform& Body, const FVector& Velocity, float TurnRate, FCatGroundAt GroundAt);
 
+	/** What the cat stands on has moved, from one place to another, and the paws on it with it. */
+	void Carry(const FTransform& From, const FTransform& To);
+
 	/** Passes the paws on to the pose. */
 	void Tell(FCatPoseInput& Input, const FTransform& Body) const;
 
