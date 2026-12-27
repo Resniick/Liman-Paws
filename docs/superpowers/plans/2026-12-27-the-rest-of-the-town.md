@@ -15,7 +15,7 @@ file.
 - [x] 6. Rides, the tiny boat, the island, the lighthouse to climb
 - [x] 7. The land inland: river, bridge, beach, wood, upper quarter, mountain and path
 - [x] 8. Gliding, updrafts, feathers, *Cliffside Aviator*
-- [ ] 9. Seagulls and sunbathers
+- [x] 9. Seagulls and sunbathers
 - [ ] 10. The tram
 - [ ] 11. The house with the open window
 - [ ] 12. The cats' nightclub and its music

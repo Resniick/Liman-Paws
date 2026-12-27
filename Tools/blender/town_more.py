@@ -385,9 +385,60 @@ def feather():
     return b
 
 
+def _egg(b, slot, color, middle, radii, around=14, rows=8):
+    """A rounded body."""
+    theta, phi = np.meshgrid(np.linspace(0.02, np.pi - 0.02, rows), np.linspace(0.0, 2 * np.pi, around), indexing="ij")
+    n = np.stack((np.cos(theta), np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi)), -1).reshape(-1, 3)
+    p = n * np.array(radii) + np.array(middle)
+    index = np.arange(rows * around).reshape(rows, around)
+    faces = np.stack((index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, 1:]), -1).reshape(-1, 4)
+    normals = n / np.array(radii)
+    b.add(slot, color, p, normals / np.linalg.norm(normals, axis=1, keepdims=True), p[:, :2] / 100, faces)
+
+
+def gull():
+    """A herring gull without its wings, looking along +X. It stands on its feet at the origin."""
+    b = Build("SM_Gull")
+    white, grey = paint("#f4f2ec"), paint("#9aa3ad")
+    for y in (-2.6, 2.6):
+        _tube(b, "Tea", paint("#e8a23c"), (0.0, y, 0.0), (0.0, y, 7.0), 1.1)
+        _triangle(b, "Tea", paint("#e8a23c"), (-1.0, y, 0.4), (4.0, y - 2.0, 0.4), (4.0, y + 2.0, 0.4))
+    _egg(b, "Tea", white, (-1.0, 0.0, 11.0), (11.0, 5.6, 5.6))
+    _tube(b, "Tea", white, (6.0, 0.0, 13.0), (10.0, 0.0, 18.0), 4.4)
+    b.box("Tea", white, (6.5, 5.6, 5.4), (11.5, 0.0, 16.0), edge=2.2)
+    _tube(b, "Tea", paint("#f0b23c"), (14.4, 0.0, 18.6), (20.0, 0.0, 17.4), 1.7)
+    for y in (-2.9, 2.9):
+        b.box("Tea", paint("#20201c"), (1.1, 0.5, 1.1), (12.8, y, 19.4), edge=0.2)
+    _triangle(b, "Tea", grey, (-10.0, -3.5, 13.0), (-10.0, 3.5, 13.0), (-19.0, 0.0, 14.0))
+    return b
+
+
+def gull_wing():
+    """The left wing, spread towards -Y from the shoulder, which is the origin."""
+    b = Build("SM_GullWing")
+    grey, black = paint("#9aa3ad"), paint("#2a2a2e")
+    root_front, root_back = (6.0, 0.0, 0.0), (-6.0, 0.0, 0.0)
+    elbow_front, elbow_back = (7.0, -18.0, 0.0), (-6.0, -18.0, 0.0)
+    tip_front, tip_back, point = (1.0, -34.0, 0.0), (-6.0, -32.0, 0.0), (-6.0, -44.0, 0.0)
+    for a, c, d, color in ((root_front, elbow_front, elbow_back, grey), (root_front, elbow_back, root_back, grey), (elbow_front, tip_front, tip_back, grey),
+                           (elbow_front, tip_back, elbow_back, grey), (tip_front, point, tip_back, black)):
+        _triangle(b, "Tea", color, a, c, d)
+    return b
+
+
+def towel():
+    """A striped towel on the sand, long along X."""
+    b = Build("SM_Towel")
+    for i in range(7):
+        color = paint("#f3efe4" if i % 2 else "#d9564a")
+        b.box("Cloth", color, (210.0 / 7, 92.0, 1.6), (-90.0 + i * 30.0, 0.0, 0.0), edge=0.3)
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
           "Mountain": mountain, "Footbridge": footbridge,
           "Beach": beach, "Meadow": meadow,
-          "HangGlider": hang_glider, "Feather": feather}
+          "HangGlider": hang_glider, "Feather": feather,
+          "Gull": gull, "GullWing": gull_wing, "Towel": towel}

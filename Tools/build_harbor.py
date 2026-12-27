@@ -748,6 +748,28 @@ def gliding():
         one.set_actor_scale3d(unreal.Vector(2.2, 2.2, 2.2))
 
 
+def beach_life():
+    """People lying on towels under parasols, and gulls on the sand and the quay."""
+    for name, x, y, yaw, dye in (("Elif", -150, -7500, 6, "#e05463"), ("Yusuf", -260, -8150, -12, "#56b8d8"), ("Zeynep", 120, -9100, 15, "#e0bc43"), ("Deniz", -380, -9900, -5, "#5bc875")):
+        put("Towel", x, y, QUAY + 2, yaw=yaw, folder="Beach")
+        put("Parasol", x - 130, y + 95, QUAY, dye=dye, folder="Beach")
+        lying = spawn(unreal.Sunbather, x, y, QUAY + 12, yaw, folder="Beach")
+        lying.set_actor_label(f"Sunbather{name}")
+        model = unreal.get_default_object(unreal.load_asset(f"/Game/NPC/BP_{name}").generated_class()).get_component_by_class(unreal.HumanPoseComponent)
+        person = lying.get_editor_property("person")
+        for value in ("mesh", "hair", "hair_binding", "front"):
+            person.set_editor_property(value, model.get_editor_property(value))
+        size = model.get_editor_property("relative_scale3d")
+        person.set_editor_property("relative_scale3d", size)
+    for i, (x, y, z) in enumerate(((-520, -7750, QUAY), (-640, -8600, QUAY), (-430, -9450, QUAY), (-500, -8950, QUAY), (-520, 3000, QUAY), (-540, 3200, QUAY), (-500, -3900, QUAY))):
+        bird = spawn(unreal.Seagull, x, y, z + 2, i * 67, folder="Beach")
+        bird.get_editor_property("body").set_static_mesh(piece("Gull"))
+        for wing, side in (("left_wing", -1), ("right_wing", 1)):
+            part = bird.get_editor_property(wing)
+            part.set_static_mesh(piece("GullWing"))
+            part.set_editor_property("relative_location", unreal.Vector(1, side * 5.2, 13.5))
+
+
 def at_their_post(name, shown, x, y, z, yaw, sits=False):
     """Someone with something to do, who stays where they are."""
     person = spawn(unreal.load_asset(f"/Game/NPC/BP_{name}").generated_class(), x, y, z + 92, yaw=yaw, folder="People")
@@ -927,6 +949,7 @@ island()
 ice_cream()
 chess()
 gliding()
+beach_life()
 kaptan()
 sunny_spots()
 mice()
