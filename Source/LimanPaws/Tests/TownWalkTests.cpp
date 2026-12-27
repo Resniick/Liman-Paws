@@ -96,6 +96,38 @@ bool FTramLineTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindowTest, "LimanPaws.World.Town.InAtTheWindowAndOutAgain", LimanTestFlags)
+bool FWindowTest::RunTest(const FString&)
+{
+	LimanWalk::FWalk Walk;
+	UTEST_NOT_NULL("The cat", Walk.Cat);
+	APlayerController* Player = Walk.Instance->GetFirstLocalPlayerController();
+	const FVector2D House(7800.f, 5500.f);
+	// Forward held, and a jump whenever it stands still in front of something.
+	const auto Jump = [&](float Yaw, int32 Times, TFunctionRef<bool()> There)
+	{
+		Player->SetControlRotation(FRotator(0.f, Yaw, 0.f));
+		const auto Hold = [&](float Seconds) { Walk.Key(EKeys::W, true); Walk.Run(Seconds, [] {}, 30.f); Walk.Key(EKeys::W, false); };
+		for (int32 Jumped = 0; Jumped < Times && !There(); ++Jumped)
+		{
+			Hold(0.35f);
+			Walk.Key(EKeys::SpaceBar, true);
+			Hold(0.1f);
+			Walk.Key(EKeys::SpaceBar, false);
+			Walk.Run(1.7f, [] {}, 30.f);
+		}
+		return There();
+	};
+	const auto Inside = [&] { const FVector At = Walk.Cat->GetActorLocation(); return At.Y > House.Y - 225.f && At.Y < House.Y + 225.f && FMath::Abs(At.X - House.X) < 280.f; };
+
+	Walk.Put(FVector(House.X, House.Y - 420.f, 330.f));
+	TestFalse(TEXT("It starts outside"), Inside());
+	TestTrue(FString::Printf(TEXT("Up by the crate and in at the window (%s)"), *Walk.Where()), Jump(90.f, 6, Inside));
+	Walk.Run(1.f, [] {}, 30.f);
+	TestTrue(FString::Printf(TEXT("and it can get out again (%s)"), *Walk.Where()), Jump(-90.f, 8, [&] { return Walk.Cat->GetActorLocation().Y < House.Y - 280.f; }));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLighthouseTest, "LimanPaws.World.Town.TheCatSwimsToTheLighthouseAndClimbsIt", LimanTestFlags)
 bool FLighthouseTest::RunTest(const FString&)
 {

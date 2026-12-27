@@ -750,6 +750,22 @@ def gliding():
         one.set_actor_scale3d(unreal.Vector(2.2, 2.2, 2.2))
 
 
+HOUSE = (7800, 5500)                                                  # the house at the end of the upper quarter's lane
+
+
+def open_house():
+    """The window left open, the crate under it, and light in the room."""
+    x, y = HOUSE
+    put("OpenHouse", x, y, TERRACE, folder="Upper quarter")
+    put("Crate", x, y - 305, TERRACE, folder="Upper quarter")
+    for dx, dy, z, strength, far in ((0, 0, 230, 40.0, 520.0), (-150, 150, 130, 8.0, 260.0), (0, -340, 250, 22.0, 560.0)):   # the last one over the window, outside
+        lamp = spawn(unreal.PointLight, x + dx, y + dy, TERRACE + z, folder="Light").get_component_by_class(unreal.PointLightComponent)
+        for name, value in dict(intensity_units=unreal.LightUnits.CANDELAS, attenuation_radius=far, source_radius=10.0, light_color=unreal.Color(r=255, g=206, b=148, a=255)).items():
+            lamp.set_editor_property(name, value)
+        lamp.set_mobility(unreal.ComponentMobility.MOVABLE)
+        lamp.set_intensity(strength)
+
+
 def beach_life():
     """People lying on towels under parasols, and gulls on the sand and the quay."""
     for name, x, y, yaw, dye in (("Elif", -150, -7500, 6, "#e05463"), ("Yusuf", -260, -8150, -12, "#56b8d8"), ("Zeynep", 120, -9100, 15, "#e0bc43"), ("Deniz", -380, -9900, -5, "#5bc875")):
@@ -987,6 +1003,7 @@ chess()
 gliding()
 beach_life()
 tram_line()
+open_house()
 kaptan()
 sunny_spots()
 mice()

@@ -17,7 +17,7 @@ file.
 - [x] 8. Gliding, updrafts, feathers, *Cliffside Aviator*
 - [x] 9. Seagulls and sunbathers
 - [x] 10. The tram
-- [ ] 11. The house with the open window
+- [x] 11. The house with the open window
 - [ ] 12. The cats' nightclub and its music
 - [ ] 13. The highway, the car, the city, pop on the radio
 - [ ] 14. Map, README, roadmap, version 1.0, package and check

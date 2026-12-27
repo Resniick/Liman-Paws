@@ -466,6 +466,62 @@ def tram():
     return b
 
 
+def open_house():
+    """A one-room house one can get into: a window in the front stands open. The front is towards -Y, the origin in the
+    middle of the floor. The sill is 92 cm up, a jump from the crate outside and from the bed inside."""
+    b = Build("SM_OpenHouse")
+    wall, inside, wood, tile = paint("#e8d3ae"), paint("#efe6d2"), paint("#8a5c34"), paint("#b8553a")
+    green, iron = paint("#3f7f6f"), paint("#3a3a3e")
+
+    def block(slot, color, x0, x1, y0, y1, z0, z1, solid=True, edge=0.8):
+        b.box(slot, color, (x1 - x0, y1 - y0, z1 - z0), ((x0 + x1) / 2, (y0 + y1) / 2, z0), edge=edge, solid=solid, own=False)
+
+    block("Wood", wood, -290, 290, -240, 240, 0, 2)                                    # the floor
+    block("Plaster", wall, -300, 300, 230, 250, 0, 300)                                # the back
+    for x0, x1 in ((-300, -280), (280, 300)):
+        block("Plaster", wall, x0, x1, -230, 230, 0, 300)
+    for x0, x1, z0, z1 in ((-300, -55, 0, 300), (55, 300, 0, 300), (-55, 55, 0, 86), (-55, 55, 200, 300)):
+        block("Plaster", wall, x0, x1, -250, -230, z0, z1)                             # the front, round the window
+    block("Wood", wood, -62, 62, -274, -212, 86, 92)                                   # the sill, wide enough to stand on
+    for x in (-58, 58):
+        block("Wood", green, x - 3, x + 3, -253, -227, 92, 200, solid=False)
+    block("Wood", green, -61, 61, -253, -227, 200, 207, solid=False)
+    for x0, x1 in ((-118, -62), (62, 118)):                                            # the shutters, folded back
+        block("Wood", green, x0, x1, -256, -251, 92, 200)
+        for z in range(102, 195, 13):
+            block("Wood", green, x0 + 6, x1 - 6, -259, -256, z, z + 6, solid=False, edge=0.3)
+    block("Wood", green, 150, 240, -255, -250, 0, 205)                                 # the door, shut
+    block("Iron", iron, 222, 230, -261, -255, 98, 106, solid=False)
+    block("Wood", wood, -310, 310, -260, 260, 300, 312)                                # the ceiling
+    eaves = [(-330.0, -280.0, 312.0), (330.0, -280.0, 312.0), (330.0, 280.0, 312.0), (-330.0, 280.0, 312.0)]
+    ridge = [(-120.0, 0.0, 430.0), (120.0, 0.0, 430.0)]
+    b.hull(eaves + ridge)
+    for corners in ((eaves[0], eaves[1], ridge[1], ridge[0]), (eaves[2], eaves[3], ridge[0], ridge[1])):
+        _triangle(b, "Clay", tile, corners[0], corners[1], corners[2])
+        _triangle(b, "Clay", tile, corners[0], corners[2], corners[3])
+    _triangle(b, "Clay", tile, eaves[1], eaves[2], ridge[1])
+    _triangle(b, "Clay", tile, eaves[3], eaves[0], ridge[0])
+
+    # The room: a bed under the back wall, a table with two cups, a rug and a shelf.
+    block("Wood", wood, -270, -40, 80, 225, 2, 28)
+    block("Cloth", paint("#f2efe6"), -268, -42, 82, 223, 28, 46, edge=5)
+    block("Cloth", paint("#c9584c"), -200, -40, 80, 225, 40, 50, solid=False, edge=4)
+    block("Cloth", paint("#fbf8f0"), -262, -212, 105, 200, 44, 58, edge=6)
+    for x in (105, 195):
+        for y in (80, 160):
+            block("Wood", wood, x - 4, x + 4, y - 4, y + 4, 2, 62, solid=False)
+    block("Wood", wood, 95, 205, 70, 170, 62, 68)
+    for x, y, color in ((125, 100, "#3f7fae"), (170, 135, "#d9a23c")):
+        block("Enamel", paint(color), x - 5, x + 5, y - 5, y + 5, 68, 80, solid=False, edge=2)
+    for i, color in enumerate(("#8c3b32", "#d8b36a", "#35605a", "#d8b36a", "#8c3b32")):
+        inset = i * 14
+        block("Cloth", paint(color), -140 + inset, 140 - inset, -150 + inset * 0.6, 50 - inset * 0.6, 2, 2.6 + i * 0.3, solid=False, edge=0.2)
+    block("Wood", wood, 274, 280, -60, 120, 170, 176, solid=False)
+    for i, color in enumerate(("#a8382c", "#2f6d8c", "#dcae4e", "#4c7a5a")):
+        block("Cloth", paint(color), 262, 276, -40 + i * 16, -28 + i * 16, 176, 204 + (i % 2) * 6, solid=False, edge=0.8)
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
@@ -473,4 +529,5 @@ PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": che
           "Beach": beach, "Meadow": meadow,
           "HangGlider": hang_glider, "Feather": feather,
           "Gull": gull, "GullWing": gull_wing, "Towel": towel,
-          "Tram": tram}
+          "Tram": tram,
+          "OpenHouse": open_house}
