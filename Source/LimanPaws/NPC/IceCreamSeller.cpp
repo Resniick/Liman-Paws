@@ -6,6 +6,7 @@
 #include "Core/GameEventSubsystem.h"
 #include "Core/LimanTags.h"
 #include "Engine/GameInstance.h"
+#include "Interaction/Touch.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/MoodTrustComponent.h"
 
@@ -23,6 +24,7 @@ AIceCreamSeller::AIceCreamSeller()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	LimanTouch::Add(*this, RootComponent, 60.f, FVector(0.f, 0.f, 30.f));
 	for (TObjectPtr<UStaticMeshComponent>* Part : { &Paddle, &Cone })
 	{
 		*Part = CreateDefaultSubobject<UStaticMeshComponent>(Part == &Paddle ? TEXT("Paddle") : TEXT("Cone"));

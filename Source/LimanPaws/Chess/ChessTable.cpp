@@ -12,6 +12,7 @@
 #include "Core/LimanSaveSubsystem.h"
 #include "Core/LimanTags.h"
 #include "Engine/GameInstance.h"
+#include "Interaction/Touch.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/MoodTrustComponent.h"
 
@@ -43,6 +44,7 @@ AChessTable::AChessTable()
 	Table->SetMobility(EComponentMobility::Static);
 	Table->SetCollisionProfileName(TEXT("BlockAll"));
 	RootComponent = Table;
+	LimanTouch::Add(*this, Table, 45.f, FVector(-30.f, 0.f, 20.f)); // on the cat's side
 	View = CreateDefaultSubobject<UCameraComponent>(TEXT("View"));
 	View->SetupAttachment(Table);
 	View->SetRelativeLocationAndRotation(LimanChessTable::ViewFrom, LimanChessTable::ViewTowards);

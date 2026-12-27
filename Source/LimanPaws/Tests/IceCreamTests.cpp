@@ -4,6 +4,7 @@
 
 #include "Cat/CatBehaviorComponent.h"
 #include "Core/LimanTags.h"
+#include "Interaction/InteractionComponent.h"
 #include "NPC/ConeTease.h"
 #include "NPC/HumanCharacter.h"
 #include "NPC/IceCreamSeller.h"
@@ -43,13 +44,12 @@ bool FIceCreamCatTest::RunTest(const FString&)
 {
 	FCatGame Game;
 	AHumanCharacter* Seller = Game.Spawn<AHumanCharacter>(FVector(110.f, 0.f, 90.f), FRotator(0.f, 180.f, 0.f));
-	AIceCreamSeller* Stand = Game.Spawn<AIceCreamSeller>(FVector(110.f, 40.f, 0.f));
+	AIceCreamSeller* Stand = Game.Spawn<AIceCreamSeller>(FVector(90.f, 0.f, 0.f));
 	Stand->Seller = Seller;
 	int32 Caught = 0;
 	Game.CountEvents(LimanTags::World_Event_Cone_Caught, Caught);
 	Game.Run(0.2f);
-	TestTrue(TEXT("The cat can ask"), Stand->CanInteract(Game.Cat));
-	Stand->Interact(Game.Cat);
+	TestTrue(TEXT("The cat can ask, with the button"), Game.Cat->GetInteraction()->Interact());
 	TestTrue(TEXT("and is teased"), Stand->IsTeasingCat());
 	TestFalse(TEXT("Once at a time"), Stand->CanInteract(Game.Cat));
 	for (int32 Frame = 0; Frame < 300 && Caught == 0; ++Frame)

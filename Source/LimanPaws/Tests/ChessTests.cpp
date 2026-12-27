@@ -5,6 +5,7 @@
 #include "Chess/ChessNet.h"
 #include "Chess/ChessTable.h"
 #include "Core/LimanSaveGame.h"
+#include "Interaction/InteractionComponent.h"
 
 using namespace LimanChess;
 
@@ -109,6 +110,18 @@ bool FChessTableTest::RunTest(const FString&)
 	Table->Leave();
 	TestFalse(TEXT("The cat is up again"), Game.Cat->IsSettled());
 	TestEqual(TEXT("and the game is still there"), Table->GetGame().GetPlies(), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FChessButtonTest, "LimanPaws.Chess.Table.TheButtonSeatsTheCat", LimanTestFlags)
+
+bool FChessButtonTest::RunTest(const FString&)
+{
+	FCatGame Game;
+	AChessTable* Table = Game.Spawn<AChessTable>(FVector(60.f, 0.f, 0.f));
+	Game.Run(0.3f);
+	TestTrue(TEXT("The button is there"), Game.Cat->GetInteraction()->Interact());
+	TestTrue(TEXT("and seats the cat"), Table->IsPlaying());
 	return true;
 }
 

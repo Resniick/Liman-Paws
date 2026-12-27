@@ -38,6 +38,8 @@
 #include "World/SunnySpot.h"
 #include "World/TrinketPickup.h"
 #include "Cat/CatSwimComponent.h"
+#include "Interaction/Interactable.h"
+#include "EngineUtils.h"
 #include "World/WaterReturnVolume.h"
 #include "UObject/UObjectIterator.h"
 
@@ -396,6 +398,20 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	Game.Run(0.1f);
 	Game.Key(EKeys::E, false);
 	TestEqual(TEXT("E meows"), Meows, 1);
+
+	// Everything the cat can use can also be found by its button, which looks for things that move.
+	for (TActorIterator<AActor> It(Cat->GetWorld()); It; ++It)
+	{
+		if (!It->Implements<UInteractable>())
+		{
+			continue;
+		}
+		TInlineComponentArray<UPrimitiveComponent*> Parts(*It);
+		TestTrue(FString::Printf(TEXT("%s can be found"), *It->GetName()), Parts.ContainsByPredicate([](const UPrimitiveComponent* Part)
+		{
+			return Part->IsQueryCollisionEnabled() && Part->GetCollisionObjectType() != ECC_WorldStatic;
+		}));
+	}
 
 	// The cat can swim in the real sea.
 	const TArray<AWaterReturnVolume*> Waters = All<AWaterReturnVolume>(Game);
