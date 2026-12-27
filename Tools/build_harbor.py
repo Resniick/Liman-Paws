@@ -210,11 +210,11 @@ BACK = [("Tall", 900, "#e8dabc", "#a4523f", "#2f6d8c"), ("Flat", 1100, "#ebe5d8"
 def river_bed(x0, x1, level, deep, bank):
     """A channel through the ground along x: banks that slope down to a shallow bed, with water over it."""
     low, high = RIVER
-    ground(x0, x1, low, high, level - deep, 400, "#d8c49a", SAND)
+    ground(x0, x1, low, high, level - deep, 400, "#d8c49a", SEA_FLOOR)
     tilt, slope = math.degrees(math.atan2(deep, bank)), math.hypot(bank, deep)
     for middle, roll in ((low + bank / 2, tilt), (high - bank / 2, -tilt)):
         side = put("Block", (x0 + x1) / 2, middle, level - deep / 2, roll=roll, scale=((x1 - x0) / 100, slope / 100, 0.3), folder="Ground", dye="#cbb684")
-        side.static_mesh_component.set_material(0, unreal.load_asset(SAND))
+        side.static_mesh_component.set_material(0, unreal.load_asset(SLABS))
     water = put("Block", (x0 + x1) / 2, (low + high) / 2, level - deep + 15, scale=((x1 - x0) / 100, (high - low - bank) / 100, 0.01), folder="Ground")
     water.static_mesh_component.set_material(0, unreal.load_asset(STILL))
     water.static_mesh_component.set_collision_profile_name("NoCollision")
@@ -286,11 +286,13 @@ def wood():
     for x0, x1, y0, y1, trees, grass in ((6200, 9400, -5900, 1600, 90, 700), (2100, 9000, -11000, -7000, 70, 450), (9700, 15500, -11000, -1200, 90, 400)):
         for i in range(trees):
             x, y = dice.uniform(x0, x1), dice.uniform(y0, y1)
-            if 6200 < x < 7200 and 150 < y < 1300:                    # room where one comes out of town
+            if (6200 < x < 7200 and 150 < y < 1300) or not beside_the_line(x, y):   # room where one comes out of town
                 continue
             (cypresses if i % 5 == 0 else olives).append((x, y, TERRACE - 4, dice.uniform(0.7, 1.3), None))
         for i in range(grass):
             x, y = dice.uniform(x0, x1), dice.uniform(y0, y1)
+            if not beside_the_line(x, y, 130):
+                continue
             (shrubs if i % 9 == 0 else tufts).append((x, y, TERRACE - 2, dice.uniform(0.6, 1.4), None))
     grow("Olives in the wood", "OliveTree", olives, dice)
     grow("Cypresses in the wood", "Cypress", cypresses, dice, 0.1, 0.1)
@@ -770,6 +772,40 @@ def beach_life():
             part.set_editor_property("relative_location", unreal.Vector(1, side * 5.2, 13.5))
 
 
+TRAM = [(7450, 4200), (7450, 1400), (6300, 720), (4500, 720), (4200, -800), (4200, -5200), (4200, -7200), (3300, -7700), (2250, -7700)]
+TRAM_STOPS = [0, 3, len(TRAM) - 1]                                    # the upper quarter, the square and the beach
+
+
+def tram_line():
+    """The tram, its rails, its bridge over the river and the steps from its last stop down to the sand."""
+    for (x0, y0), (x1, y1) in zip(TRAM, TRAM[1:]):
+        long, yaw = math.hypot(x1 - x0, y1 - y0), math.degrees(math.atan2(y1 - y0, x1 - x0))
+        for side in (-45, 45):
+            a = math.radians(yaw)
+            rail = put("Block", (x0 + x1) / 2 - side * math.sin(a), (y0 + y1) / 2 + side * math.cos(a), TERRACE + 2.4, yaw=yaw,
+                       scale=((long + 8) / 100, 0.05, 0.02), folder="Tram", dye="#4a4744")
+            rail.static_mesh_component.set_collision_profile_name("NoCollision")
+    deck = put("Block", 4200, sum(RIVER) / 2, TERRACE + 0.6, scale=(2.4, (RIVER[1] - RIVER[0] + 40) / 100, 0.18), folder="Tram", dye="#b9a48a")
+    deck.static_mesh_component.set_material(0, unreal.load_asset(SLABS))
+    put("Stairs", 960, -7700, QUAY, folder="Tram")
+    z = TERRACE + 100
+    tram = spawn(unreal.Tram, *TRAM[0], z, -90, folder="Tram")
+    tram.get_editor_property("body").set_static_mesh(piece("Tram"))
+    tram.set_editor_property("route", [unreal.Vector(x, y, z) for x, y in TRAM])
+    tram.set_editor_property("stops", TRAM_STOPS)
+    for x, y in ((7640, 4200), (4500, 920), (2250, -7500)):           # a lamp marks each stop
+        put("Lamp", x, y, TERRACE, folder="Tram")
+
+
+def beside_the_line(x, y, room=230):
+    """Whether a place is clear of the tram."""
+    for (x0, y0), (x1, y1) in zip(TRAM, TRAM[1:]):
+        t = max(0.0, min(1.0, ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2)))
+        if math.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)) < room:
+            return False
+    return True
+
+
 def at_their_post(name, shown, x, y, z, yaw, sits=False):
     """Someone with something to do, who stays where they are."""
     person = spawn(unreal.load_asset(f"/Game/NPC/BP_{name}").generated_class(), x, y, z + 92, yaw=yaw, folder="People")
@@ -950,6 +986,7 @@ ice_cream()
 chess()
 gliding()
 beach_life()
+tram_line()
 kaptan()
 sunny_spots()
 mice()

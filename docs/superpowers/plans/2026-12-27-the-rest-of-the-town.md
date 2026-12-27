@@ -16,7 +16,7 @@ file.
 - [x] 7. The land inland: river, bridge, beach, wood, upper quarter, mountain and path
 - [x] 8. Gliding, updrafts, feathers, *Cliffside Aviator*
 - [x] 9. Seagulls and sunbathers
-- [ ] 10. The tram
+- [x] 10. The tram
 - [ ] 11. The house with the open window
 - [ ] 12. The cats' nightclub and its music
 - [ ] 13. The highway, the car, the city, pop on the radio

@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "Interaction/InteractionComponent.h"
 #include "World/HangGlider.h"
+#include "World/Tram.h"
 
 namespace LimanWalk
 {
@@ -67,6 +68,31 @@ bool FLaunchTest::RunTest(const FString&)
 	Walk.Run(5.f);
 	TestTrue(FString::Printf(TEXT("Five seconds later it still flies, out over the town (%s)"), *Glider->GetActorLocation().ToCompactString()),
 		Glider->GetRider() == Walk.Cat && Glider->GetActorLocation().X < 9500.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTramLineTest, "LimanPaws.World.Town.TheTramTakesTheCatToEveryStop", LimanTestFlags)
+bool FTramLineTest::RunTest(const FString&)
+{
+	LimanWalk::FWalk Walk;
+	UTEST_NOT_NULL("The cat", Walk.Cat);
+	TActorIterator<ATram> Tram(Walk.Instance->GetWorld());
+	UTEST_TRUE("There is a tram", bool(Tram));
+	Tram->GetOn(*Walk.Cat);
+	for (const TCHAR* Stop : { TEXT("square"), TEXT("beach") })
+	{
+		for (int32 Second = 0; Second < 60 && Tram->IsStopped(); ++Second) { Walk.Run(1.f, [] {}, 30.f); }
+		for (int32 Second = 0; Second < 60 && !Tram->IsStopped(); ++Second) { Walk.Run(1.f, [] {}, 30.f); }
+		UTEST_TRUE(FString::Printf(TEXT("It gets to the %s"), Stop), Tram->IsStopped());
+		Tram->GetOff();
+		Walk.Run(1.f, [] {}, 30.f);
+		TestTrue(FString::Printf(TEXT("The cat gets off onto the ground at the %s (%s)"), Stop, *Walk.Where()),
+			Walk.Cat->GetCatMovement()->IsMovingOnGround() && Walk.Cat->GetActorLocation().Z > 300.f);
+		Tram->GetOn(*Walk.Cat);
+	}
+	Tram->GetOff();
+	Walk.Run(1.f, [] {}, 30.f);
+	TestTrue(FString::Printf(TEXT("From there, down the steps to the sand (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(1900.f, -7700.f), 15.f) && Walk.GoTo(FVector2D(800.f, -7700.f), 15.f) && Walk.Cat->GetActorLocation().Z < 60.f);
 	return true;
 }
 

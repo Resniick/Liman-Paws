@@ -435,10 +435,42 @@ def towel():
     return b
 
 
+def tram():
+    """A small open tram, red below and cream above. Long along X; the origin is on the ground under its middle."""
+    b = Build("SM_Tram")
+    red, cream, wood, iron = paint("#c0392e"), paint("#f1e6c8"), paint("#8a5c34"), paint("#3a3a3e")
+    for x in (-130, 130):
+        for y in (-62, 62):
+            _egg(b, "Iron", iron, (x, y, 17.0), (17.0, 5.0, 17.0))
+        b.box("Iron", iron, (14, 130, 7), (x, 0, 14), edge=1.0)
+    b.box("Wood", wood, (400, 164, 10), (0, 0, 28), edge=1.5, grain="x")
+    for y in (-80, 80):                                                   # low sides, with a way in in the middle of each
+        for x in (-128, 128):
+            b.box("Wood", red, (144, 6, 46), (x, y, 38), edge=1.5, own=True)
+            b.box("Wood", cream, (148, 9, 5), (x, y, 84), edge=1.0)
+    for x in (-199, 199):                                                 # the ends
+        b.box("Wood", red, (6, 160, 62), (x, 0, 38), edge=1.5, own=True)
+        b.box("Wood", cream, (9, 164, 5), (x, 0, 100), edge=1.0)
+        _egg(b, "Tea", paint("#ffe9a0"), (x * 1.02, 0.0, 74.0), (4.0, 9.0, 9.0))
+    for x in (-194, -58, 58, 194):
+        for y in (-77, 77):
+            b.box("Iron", iron, (6, 6, 168), (x, y, 38), edge=0.8)
+    b.box("Wood", cream, (424, 186, 12), (0, 0, 206), edge=4.0)
+    b.box("Wood", red, (300, 130, 14), (0, 0, 218), edge=6.0)
+    for x in (-130, -20, 110):                                            # benches
+        b.box("Wood", wood, (34, 130, 6), (x, 0, 62), edge=1.0)
+        b.box("Wood", wood, (6, 130, 34), (x - 17, 0, 68), edge=1.0)
+        for y in (-55, 55):
+            b.box("Iron", iron, (26, 6, 26), (x, y, 36), edge=0.6)
+    _tube(b, "Iron", iron, (-60.0, 0.0, 232.0), (10.0, 0.0, 290.0), 3.0)  # the pole to the wire
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
           "Mountain": mountain, "Footbridge": footbridge,
           "Beach": beach, "Meadow": meadow,
           "HangGlider": hang_glider, "Feather": feather,
-          "Gull": gull, "GullWing": gull_wing, "Towel": towel}
+          "Gull": gull, "GullWing": gull_wing, "Towel": towel,
+          "Tram": tram}
