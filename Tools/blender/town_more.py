@@ -522,6 +522,50 @@ def open_house():
     return b
 
 
+def club_room():
+    """A round room inside the mountain: a floor of colored squares, the decks and two towers of loudspeakers. The way in
+    is at 135 degrees. The origin is in the middle of the floor."""
+    b = Build("SM_ClubRoom")
+    dark, black, chrome = paint("#2a2033"), paint("#17151c"), paint("#c9cdd6")
+    squares = [paint(c) for c in ("#5a1f57", "#1f3f6e", "#1f5e52", "#6e4a1f")]
+    b.box("Wood", black, (1360, 1360, 8), (0, 0, -7), edge=1.0, solid=False, own=False)
+    for i in range(-5, 5):
+        for j in range(-5, 5):
+            x, y = (i + 0.5) * 100, (j + 0.5) * 100
+            if np.hypot(x, y) < 520:
+                b.box("Enamel", squares[(i * 3 + j) % 4], (94, 94, 2), (x, y, 0.2), edge=0.4, own=False)
+    for k in range(24):
+        angle = 7.5 + 15.0 * k
+        t = np.radians(angle)
+        here = (668 * np.cos(t), 668 * np.sin(t))
+        way = abs((angle - TUNNEL + 180) % 360 - 180) < 15
+        low = 330 if way else 0                                            # over the way in, only the top of the wall
+        b.box("Plaster", dark, (40, 178, 430 - low), (*here, low), yaw=angle, edge=1.0, solid=True, own=False)
+    b.box("Plaster", black, (1360, 1360, 20), (0, 0, 430), edge=1.0, solid=True, own=False)
+
+    def out(far, aside, up=0.0):
+        """Across the floor from the way in."""
+        t = np.radians(TUNNEL + 180)
+        return (far * np.cos(t) - aside * np.sin(t), far * np.sin(t) + aside * np.cos(t), up)
+
+    turn = TUNNEL + 180
+    b.box("Wood", paint("#4a2a4e"), (90, 250, 62), out(400, 0), yaw=turn, edge=2.0, solid=True, own=False)
+    b.box("Enamel", paint("#d83a8a"), (4, 240, 10), out(353, 0, 40), yaw=turn, edge=0.6, own=False)
+    for aside in (-62, 62):
+        b.box("Iron", black, (56, 76, 6), out(400, aside, 62), yaw=turn, edge=0.6, own=False)
+        _egg(b, "Iron", chrome, out(400, aside, 69), (24.0, 24.0, 1.2), 18, 5)
+    b.box("Iron", black, (40, 34, 8), out(400, 0, 62), yaw=turn, edge=0.6, own=False)
+    b.box("Wood", black, (90, 130, 54), out(465, 0), yaw=turn, edge=2.0, solid=True, own=False)   # where the disc jockey sits
+    for aside in (-250, 250):
+        for i, size in enumerate((110, 90, 70)):
+            up = sum((110, 90, 70)[:i])
+            b.box("Wood", black, (80, size, size), out(420, aside, up), yaw=turn, edge=3.0, solid=True, own=False)
+            _egg(b, "Iron", chrome, out(379, aside, up + size / 2), (2.0, size * 0.32, size * 0.32), 16, 6)
+    _egg(b, "Iron", chrome, (0.0, 0.0, 368.0), (34.0, 34.0, 34.0), 18, 12)      # the mirror ball
+    _tube(b, "Iron", black, (0.0, 0.0, 400.0), (0.0, 0.0, 430.0), 3.0)
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
@@ -530,4 +574,5 @@ PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": che
           "HangGlider": hang_glider, "Feather": feather,
           "Gull": gull, "GullWing": gull_wing, "Towel": towel,
           "Tram": tram,
-          "OpenHouse": open_house}
+          "OpenHouse": open_house,
+          "ClubRoom": club_room}

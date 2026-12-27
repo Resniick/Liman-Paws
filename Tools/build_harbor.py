@@ -766,6 +766,31 @@ def open_house():
         lamp.set_intensity(strength)
 
 
+def night_club():
+    """The room in the mountain, its light and music, and the cats in it."""
+    x, y = PEAK
+    put("ClubRoom", x, y, TERRACE, folder="Club")
+    club = spawn(unreal.Club, x, y, TERRACE, folder="Club")
+    club.set_editor_property("music", unreal.load_asset("/Game/Audio/Music/Club/SW_KittenRave"))
+    coats = [unreal.get_default_object(unreal.load_asset(path).generated_class()).get_component_by_class(unreal.CatPoseComponent)
+             for path in ("/Game/Cat/BP_Cat", "/Game/Animals/BP_Pasha")]
+
+    def cat(label, far, angle, height, yaw, coat, size, style, disc=False):
+        a = math.radians(angle)
+        one = spawn(unreal.DancingCat, x + far * math.cos(a), y + far * math.sin(a), TERRACE + height, yaw, folder="Club")
+        one.set_actor_label(label)
+        pose = one.get_editor_property("pose")
+        for value in ("mesh", "fur", "fur_binding", "looks", "tufts", "collar"):
+            pose.set_editor_property(value, coats[coat].get_editor_property(value))
+        pose.set_editor_property("relative_scale3d", unreal.Vector(1.2 * size, 1.2 * size, 1.2 * size))
+        one.set_editor_property("style", style)
+        one.set_editor_property("disc", disc)
+
+    for i, (far, angle, coat, size) in enumerate(((150, 20, 0, 1.0), (260, 80, 1, 0.9), (210, 185, 0, 0.8), (330, 250, 1, 1.05), (120, 290, 0, 0.9), (330, 350, 0, 1.1), (360, 205, 1, 0.85))):
+        cat(f"Dancer {i + 1}", far, angle, 2, (angle + 180 + i * 37) % 360, coat, size, i)
+    cat("DJ", 455, 315, 56, 135, 0, 1.3, 1, disc=True)
+
+
 def beach_life():
     """People lying on towels under parasols, and gulls on the sand and the quay."""
     for name, x, y, yaw, dye in (("Elif", -150, -7500, 6, "#e05463"), ("Yusuf", -260, -8150, -12, "#56b8d8"), ("Zeynep", 120, -9100, 15, "#e0bc43"), ("Deniz", -380, -9900, -5, "#5bc875")):
@@ -1004,6 +1029,7 @@ gliding()
 beach_life()
 tram_line()
 open_house()
+night_club()
 kaptan()
 sunny_spots()
 mice()

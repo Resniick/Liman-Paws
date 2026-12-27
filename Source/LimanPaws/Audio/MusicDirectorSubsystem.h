@@ -59,6 +59,7 @@ private:
 	void HandleAmbientFinished(UAudioComponent* Component);
 	void HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status);
 	void HandleStandoff(const FLimanGameEvent& Event);
+	void HandleClub(const FLimanGameEvent& Event);
 	UAudioComponent* MakePlayer(USoundBase* Sound) const;
 	static void FindTracks(const TCHAR* Folder, TArray<TObjectPtr<USoundBase>>& OutTracks);
 
@@ -84,4 +85,6 @@ private:
 	FDelegateHandle MissionHandle;
 	FDelegateHandle StandoffHandle;
 	bool bStandoff = false; // Sounds like a fight, whatever the mission says.
+	bool bAtTheClub = false; // It has music of its own.
+	FDelegateHandle ClubHandle;
 };

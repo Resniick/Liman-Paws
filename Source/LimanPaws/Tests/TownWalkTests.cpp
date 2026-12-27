@@ -128,6 +128,20 @@ bool FWindowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCrackTest, "LimanPaws.World.Town.ThroughTheCrackToTheClub", LimanTestFlags)
+bool FCrackTest::RunTest(const FString&)
+{
+	LimanWalk::FWalk Walk;
+	UTEST_NOT_NULL("The cat", Walk.Cat);
+	const FVector2D Peak(12500.f, 3500.f), Way(-0.7071f, 0.7071f); // towards the crack
+	const FVector2D Outside = Peak + Way * 3050.f;
+	Walk.Put(FVector(Outside.X, Outside.Y, 330.f));
+	TestTrue(FString::Printf(TEXT("In between the bushes and down the tunnel (%s)"), *Walk.Where()), Walk.GoTo(Peak + Way * 1500.f, 20.f) && Walk.GoTo(Peak + Way * 400.f, 20.f));
+	TestTrue(TEXT("onto the dance floor"), FVector2D::Distance(FVector2D(Walk.Cat->GetActorLocation()), Peak) < 450.f);
+	TestTrue(FString::Printf(TEXT("and out again (%s)"), *Walk.Where()), Walk.GoTo(Peak + Way * 1500.f, 20.f) && Walk.GoTo(Outside, 25.f));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLighthouseTest, "LimanPaws.World.Town.TheCatSwimsToTheLighthouseAndClimbsIt", LimanTestFlags)
 bool FLighthouseTest::RunTest(const FString&)
 {

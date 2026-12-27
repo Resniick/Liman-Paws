@@ -16,6 +16,16 @@ record stating that it was created by Google Generative AI.
 
 They are **not** covered by this repository's MIT license, and no license to reuse them is offered here.
 
+### Songs computed for the game
+
+| Track | File | Use |
+|---|---|---|
+| Kitten Rave | `SourceAudio/Music/Club/kitten_rave.wav` | The cats' club |
+| Window Down | `SourceAudio/Music/Radio/window_down.wav` | The car radio |
+
+In the game they are `SW_KittenRave` and `SW_WindowDown`. Their notes and sounds are our own, worked out by `Tools/make_music.py`
+with no samples, and they are covered by the MIT license.
+
 ### Combat track
 
 There isn't one yet. `SourceAudio/Music/Combat/` is a placeholder. Without a combat track the game quietens

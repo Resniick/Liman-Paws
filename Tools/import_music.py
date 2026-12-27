@@ -55,6 +55,17 @@ def build_tension_bed():
     s.save("/Game/Audio/Music")
 
 
+def goes_round(mood):
+    """A song that begins again when it ends."""
+    import_folder(mood)
+    for path in unreal.EditorAssetLibrary.list_assets(f"/Game/Audio/Music/{mood}", recursive=False):
+        track = unreal.load_asset(path)
+        track.set_editor_property("looping", True)
+        unreal.EditorAssetLibrary.save_loaded_asset(track)
+
+
+goes_round("Club")
+goes_round("Radio")
 import_folder("Ambient")
 import_folder("Combat")
 build_tension_bed()
