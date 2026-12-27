@@ -24,6 +24,11 @@ bool FLookAroundTest::RunTest(const FString&)
 
 	FTestGame Game(TEXT("Look"));
 	UTEST_TRUE("The map opens", Game.OpenMap(TEXT("/Game/Maps/L_Harbor?Play")));
+	// A still camera never gets Nanite's finer levels, so far things would show holes that nobody playing sees.
+	IConsoleVariable* Nanite = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite"));
+	const int32 Before = Nanite->GetInt();
+	Nanite->Set(0);
+	ON_SCOPE_EXIT { Nanite->Set(Before); };
 	for (const FString& Line : Lines)
 	{
 		TArray<FString> Words;

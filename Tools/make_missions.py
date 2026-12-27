@@ -15,6 +15,7 @@ FOLDER = "/Game/Missions"
 CHARM, SHINY, GRAVITY, SPOTS = "Mission.HarborCharm", "Mission.SomethingShiny", "Mission.Gravity", "Mission.GoodSpots"
 BANDIT, DISPUTE = "Mission.BazaarBandit", "Mission.TerritorialDispute"
 DEEP = "Mission.DeepTurquoise"
+AVIATOR = "Mission.CliffsideAviator"
 
 # In the order they are offered.
 MISSIONS = [
@@ -77,6 +78,16 @@ MISSIONS = [
         reminder=["Off the pier and down. They're quick, but you're quicker if you don't stop to think about the water."],
         thanks=["Three bream! Look at you, dripping all over my crate. I have not been this happy since the fish cart tipped over."],
         step=(unreal.Objective_CountEvent, "Catch sea bream", dict(event_tag="World.Event.Caught.Fish", required_count=3))),
+    dict(
+        file="DA_Mission_CliffsideAviator", tag=AVIATOR, title="Cliffside Aviator", needs=[SPOTS],
+        description="Take the hang glider on top of the mountain and catch five golden feathers in the air.",
+        purpose="Kaptan always wanted to fly. Now his knees say no.",
+        offer=["Do you know what is on top of the mountain? Some tourist left a wing there. With cloth on it.",
+               "I looked at it for a whole summer. Never dared. Five golden feathers drift over this town. Catch them for me.",
+               "Lean into the warm air when you sink. It smells of dust and it goes up. Will you?"],
+        reminder=["Up the path behind the upper quarter. Warm air over the square, the wood, the beach and the sea. Dive with the stalk button."],
+        thanks=["All five! I watched from my crate. You looked like a very small, very smug eagle."],
+        step=(unreal.Objective_EachOf, "Catch the five feathers", dict(event_tags=["World.Event.Feather." + n for n in ("Summit", "Wood", "Quay", "Beach", "Sea")]))),
     dict(
         file="DA_Mission_TerritorialDispute", tag=DISPUTE, title="Territorial Dispute", needs=[], giver="Pasha",
         description="Pasha has taken the best corner of the square, and he wants a fight. Talk to him.",

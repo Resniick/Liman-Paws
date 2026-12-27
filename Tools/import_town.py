@@ -661,7 +661,7 @@ def materials(pictures):
 
 
 # Built of large flat parts. Nanite thins a flat surface for free, and drags parts and patches out of shape with it.
-PAINTED_FLAT = ("ChessTable", "LighthouseTower", "Mountain", "Footbridge", "Beach", "Meadow")
+PAINTED_FLAT = ("ChessTable", "LighthouseTower", "Mountain", "Footbridge", "Beach", "Meadow", "HangGlider", "Feather")
 
 
 def piece(name):

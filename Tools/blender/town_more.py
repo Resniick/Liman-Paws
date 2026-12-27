@@ -317,8 +317,77 @@ def meadow():
     return b
 
 
+def _triangle(b, slot, color, a, c, d):
+    """A thin sheet with three corners, seen from both sides."""
+    p = np.array((a, c, d), float)
+    n = np.cross(p[1] - p[0], p[2] - p[0])
+    n /= np.linalg.norm(n)
+    for side in (1.0, -1.0):
+        b.add(slot, color, p + n * side * 0.15, np.tile(n * side, (3, 1)), p[:, :2] / 100, [[0, 1, 2]])
+
+
+def _tube(b, slot, color, a, c, thick):
+    """A square rod from one point to another."""
+    a, c = np.array(a, float), np.array(c, float)
+    along = (c - a) / np.linalg.norm(c - a)
+    u = np.cross(along, (0.0, 0.0, 1.0) if abs(along[2]) < 0.9 else (1.0, 0.0, 0.0))
+    u /= np.linalg.norm(u)
+    v = np.cross(along, u)
+    ring = [(u + v), (v - u), (-u - v), (u - v)]
+    for i in range(4):
+        j = (i + 1) % 4
+        p = np.array((a + ring[i] * thick / 2, a + ring[j] * thick / 2, c + ring[j] * thick / 2, c + ring[i] * thick / 2))
+        n = ring[i] + ring[j]
+        b.add(slot, color, p, np.tile(n / np.linalg.norm(n), (4, 1)), p[:, :2] / 100, [[0, 1, 2, 3]])
+
+
+def hang_glider():
+    """A bright delta wing on a frame. The origin is where the one who hangs under it is."""
+    b = Build("SM_HangGlider")
+    cloth = ("#e8504a", "#f2a33c", "#f4dc5a", "#3fa9a0")
+    lead = lambda y: np.array((110.0 - abs(y) * 0.77, y, 82.0 - abs(y) * 0.04))
+    trail = lambda y: np.array((-55.0 - abs(y) * 0.14, y, 74.0 - abs(y) * 0.02))
+    ys = np.linspace(-260.0, 260.0, 9)
+    for i, (y0, y1) in enumerate(zip(ys[:-1], ys[1:])):
+        color = paint(cloth[min(i, 7 - i)])
+        _triangle(b, "Cloth", color, lead(y0), lead(y1), trail(y1))
+        _triangle(b, "Cloth", color, lead(y0), trail(y1), trail(y0))
+    metal = paint("#9aa0a6")
+    for tip in (-260.0, 260.0):
+        _tube(b, "Iron", metal, lead(0.0), lead(tip), 5.0)
+    _tube(b, "Iron", metal, (112.0, 0.0, 82.0), (-62.0, 0.0, 74.0), 5.0)
+    top = (15.0, 0.0, 77.0)
+    for y in (-48.0, 48.0):
+        _tube(b, "Iron", metal, top, (40.0, y, -36.0), 4.0)
+    _tube(b, "Iron", metal, (40.0, -52.0, -36.0), (40.0, 52.0, -36.0), 4.5)
+    for y in (-9.0, 9.0):                                                # the straps one hangs in
+        _tube(b, "Iron", paint("#3a3a3a"), top, (-15.0, y, 8.0), 1.6)
+    return b
+
+
+def feather():
+    """A long white and gold feather, standing on its quill."""
+    b = Build("SM_Feather")
+    steps = 12
+    z = np.linspace(-34.0, 36.0, steps + 1)
+    bend = lambda h: 7.0 * ((h + 34.0) / 70.0) ** 2
+    wide = lambda h: 14.0 * max(np.sin(np.pi * np.clip((h + 22.0) / 58.0, 0.0, 1.0)), 0.0) ** 0.6
+    for i in range(steps):
+        a, c = (bend(z[i]), 0.0, z[i]), (bend(z[i + 1]), 0.0, z[i + 1])
+        color = paint("#fff6dc") if z[i] < 14.0 else paint("#f0b43c")
+        for side in (-1.0, 1.0):
+            out0 = (bend(z[i]), side * wide(z[i]), z[i] + 4.0)
+            out1 = (bend(z[i + 1]), side * wide(z[i + 1]), z[i + 1] + 4.0)
+            if wide(z[i]) > 0.1 or wide(z[i + 1]) > 0.1:
+                _triangle(b, "Tea", color, a, c, out1)
+                _triangle(b, "Tea", color, a, out1, out0)
+        _tube(b, "Tea", paint("#b98a4a"), a, c, 1.6)
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
           "Mountain": mountain, "Footbridge": footbridge,
-          "Beach": beach, "Meadow": meadow}
+          "Beach": beach, "Meadow": meadow,
+          "HangGlider": hang_glider, "Feather": feather}

@@ -28,6 +28,11 @@ namespace LimanTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Chess_Won);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Cone_Caught);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Caught_Fish);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Feather_Quay);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Feather_Beach);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Feather_Wood);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Feather_Sea);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Feather_Summit);
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Ambient);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Combat);

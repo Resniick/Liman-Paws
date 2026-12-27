@@ -6,6 +6,9 @@
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatSwimComponent.h"
 #include "Core/LimanPlayerController.h"
+#include "EngineUtils.h"
+#include "Interaction/InteractionComponent.h"
+#include "World/HangGlider.h"
 
 namespace LimanWalk
 {
@@ -47,6 +50,24 @@ namespace LimanWalk
 
 		FString Where() const { return Cat->GetActorLocation().ToCompactString(); }
 	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLaunchTest, "LimanPaws.World.Town.TheGliderGetsOffTheMountain", LimanTestFlags)
+bool FLaunchTest::RunTest(const FString&)
+{
+	LimanWalk::FWalk Walk;
+	UTEST_NOT_NULL("The cat", Walk.Cat);
+	TActorIterator<AHangGlider> Glider(Walk.Instance->GetWorld());
+	UTEST_TRUE("There is a glider", bool(Glider));
+	// Behind it, facing the way it points.
+	Walk.Put(Glider->GetActorLocation() + FVector(90.f, 0.f, -20.f));
+	Walk.Cat->SetActorRotation(FRotator(0.f, 180.f, 0.f));
+	Walk.Run(0.5f);
+	TestTrue(TEXT("The button takes it"), Walk.Cat->GetInteraction()->Interact() && Glider->GetRider() == Walk.Cat);
+	Walk.Run(5.f);
+	TestTrue(FString::Printf(TEXT("Five seconds later it still flies, out over the town (%s)"), *Glider->GetActorLocation().ToCompactString()),
+		Glider->GetRider() == Walk.Cat && Glider->GetActorLocation().X < 9500.f);
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLighthouseTest, "LimanPaws.World.Town.TheCatSwimsToTheLighthouseAndClimbsIt", LimanTestFlags)
@@ -112,7 +133,7 @@ bool FMountainTest::RunTest(const FString&)
 			return true;
 		}
 	}
-	TestTrue(FString::Printf(TEXT("On top (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(12500.f, 3500.f), 15.f) && Walk.Cat->GetActorLocation().Z > 2600.f);
+	TestTrue(FString::Printf(TEXT("On top, at the glider (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(12150.f, 3500.f), 15.f) && Walk.Cat->GetActorLocation().Z > 2600.f);
 	return true;
 }
 

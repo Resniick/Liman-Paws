@@ -25,6 +25,11 @@ namespace LimanTags
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Chess_Won, "World.Event.Chess.Won");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Cone_Caught, "World.Event.Cone.Caught");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Caught_Fish, "World.Event.Caught.Fish");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Feather_Quay, "World.Event.Feather.Quay");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Feather_Beach, "World.Event.Feather.Beach");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Feather_Wood, "World.Event.Feather.Wood");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Feather_Sea, "World.Event.Feather.Sea");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Feather_Summit, "World.Event.Feather.Summit");
 
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Ambient, "Music.Mood.Ambient");
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Combat, "Music.Mood.Combat");

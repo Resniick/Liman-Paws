@@ -14,7 +14,7 @@ file.
 - [x] 5. Swimming, breath, fish, *Deep Turquoise*
 - [x] 6. Rides, the tiny boat, the island, the lighthouse to climb
 - [x] 7. The land inland: river, bridge, beach, wood, upper quarter, mountain and path
-- [ ] 8. Gliding, updrafts, feathers, *Cliffside Aviator*
+- [x] 8. Gliding, updrafts, feathers, *Cliffside Aviator*
 - [ ] 9. Seagulls and sunbathers
 - [ ] 10. The tram
 - [ ] 11. The house with the open window

@@ -39,7 +39,7 @@ editor = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
 STORY = ["HarborCharm", "SomethingShiny", "Gravity", "GoodSpots"]  # Made by make_missions.py. These get the cat house built.
-MISSIONS = STORY + ["BazaarBandit", "DeepTurquoise", "TerritorialDispute"]
+MISSIONS = STORY + ["BazaarBandit", "DeepTurquoise", "CliffsideAviator", "TerritorialDispute"]
 
 INTRO = [
     "You came to the harbor asleep in a crate of lemons. Nobody had ordered a cat.",
@@ -722,6 +722,32 @@ def sunny_spots():
         spot.set_editor_property("display_name", shown)
 
 
+def gliding():
+    """The hang glider on top of the mountain, the warm air that holds it up, and the five feathers."""
+    top = TERRACE + 2400
+    glider = spawn(unreal.HangGlider, PEAK[0] - 300, PEAK[1], top + 40, 180, folder="Gliding")
+    glider.get_editor_property("body").set_static_mesh(piece("HangGlider"))
+    airspace = glider.get_editor_property("airspace")
+    airspace.set_editor_property("min", unreal.Vector2D(-10000, -10500))
+    airspace.set_editor_property("max", unreal.Vector2D(15000, 5300))
+    glider.set_editor_property("airspace", airspace)
+    for name, x, y, z, radius, height in (("the square", 3400, -200, TERRACE, 800, 2600), ("the beach", -600, -8800, QUAY, 800, 2200), ("the wood", 5200, -4500, TERRACE, 800, 2600),
+                                          ("the mountain", 9600, 1200, TERRACE, 700, 2900), ("the sea", -5500, -3000, SEA, 900, 2000)):
+        air = spawn(unreal.Updraft, x, y, z, folder="Gliding")
+        air.set_actor_label(f"Warm air over {name}")
+        air.set_editor_property("radius", radius)
+        air.set_editor_property("height", height)
+        for i in range(8):                                            # dust that turns in it shows where it is
+            effect("NS_Motes", x + radius * 0.5 * math.cos(i * 2.4), y + radius * 0.5 * math.sin(i * 2.4), z + 200 + i * height / 9)
+    for name, x, y, z in (("Summit", 10200, 3300, top - 150), ("Wood", 5200, -4500, TERRACE + 1500), ("Quay", -600, -600, QUAY + 700),
+                          ("Beach", -600, -8800, QUAY + 900), ("Sea", -6500, -2200, SEA + 700)):
+        one = spawn(unreal.Feather, x, y, z, folder="Gliding")
+        one.set_actor_label(f"Feather {name}")
+        one.set_editor_property("event_tag", liman_assets.tag(f"World.Event.Feather.{name}"))
+        one.get_editor_property("body").set_static_mesh(piece("Feather"))
+        one.set_actor_scale3d(unreal.Vector(2.2, 2.2, 2.2))
+
+
 def at_their_post(name, shown, x, y, z, yaw, sits=False):
     """Someone with something to do, who stays where they are."""
     person = spawn(unreal.load_asset(f"/Game/NPC/BP_{name}").generated_class(), x, y, z + 92, yaw=yaw, folder="People")
@@ -900,6 +926,7 @@ fish([(-8100, -3500), (-8600, -5300), (-10900, -4300), (-9700, -2600)])
 island()
 ice_cream()
 chess()
+gliding()
 kaptan()
 sunny_spots()
 mice()
