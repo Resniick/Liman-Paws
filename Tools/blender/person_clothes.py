@@ -581,6 +581,26 @@ def flat_cap(look):
     return made, points_of(made.data).copy()
 
 
+def fez(look):
+    """A felt cylinder, a little narrower at the top, with a black tassel over one side."""
+    top_of = shape.CHIN
+    f = Field((-14, -13, top_of + 14), (13, 13, top_of + 33), 0.3)
+    f.join(limb((-1.8, 0, top_of + 17.6), (-2.6, 0, top_of + 27.0), 8.6, 7.4), 0.0)
+    x, y, z = np.meshgrid(*(f.low[i] + f.step * np.arange(f.count[i], dtype=np.float32) for i in range(3)), indexing="ij", sparse=True)
+    flat = (z - (top_of + 27.6) + 0.08 * (x + 2))
+    below = (top_of + 16.4) - z - 0.10 * (x + 2)
+    f.value = np.maximum(f.value, np.maximum(flat, below)).astype(np.float32)
+    for a, b in zip(((-2.6, 0, top_of + 27.8), (-2.6, 4.0, top_of + 28.3), (-2.6, 7.9, top_of + 27.2), (-2.8, 9.0, top_of + 23.5)),
+                    ((-2.6, 4.0, top_of + 28.3), (-2.6, 7.9, top_of + 27.2), (-2.8, 9.0, top_of + 23.5), (-3.0, 9.3, top_of + 20.5))):
+        f.join(limb(a, b, 0.35, 0.35), 0.2)
+    f.join(limb((-3.0, 9.3, top_of + 20.8), (-3.1, 9.5, top_of + 17.8), 0.6, 1.3), 0.3)
+    made = f.to_mesh("Fez")
+    apply(made, "SMOOTH", iterations=2, factor=0.5)
+    apply(made, "DECIMATE", ratio=0.16)
+    made.data.shade_smooth()
+    return made, points_of(made.data).copy()
+
+
 def straw_hat(look):
     f = Field((-24, -24, shape.CHIN + 11), (24, 24, shape.CHIN + 29), 0.36)
     c = shape.CHIN + 17.2

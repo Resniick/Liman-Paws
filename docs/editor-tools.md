@@ -30,7 +30,7 @@ Close the editor first, then run these in order. Each can be run again at any ti
 3. `Tools/run-blender.ps1 -Script Tools/blender/make_meow.py`, then `Tools/make_cat_voice.py`: the cats' voices (see below)
 4. `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`: the cat, its fur and `BP_Cat`
 5. `Tools/run-blender.ps1` with `Tools/blender/make_people.py` and `Tools/blender/make_fabrics.py`, then
-   `Tools/import_people.py`: the six townspeople, their hair and a Blueprint for each
+   `Tools/import_people.py`: the eight townspeople, their hair and a Blueprint for each
 6. `Tools/make_trinket.py`: the trinket and `BP_Trinket`
 7. `Tools/make_world_sounds.py`: a splash, a find and a pet
 8. `Tools/run-blender.ps1` with `Tools/blender/make_textures.py`, `make_leaves.py`, `make_vivid.py` and `make_town.py`, then
@@ -94,6 +94,13 @@ mono, 48 or 44.1 kHz, 0.5 to 1.2 seconds, without echo or background noise; MP3,
 ## Icon and pictures
 
 The game's icon comes from `python Tools/make_icon.py`, which needs only Python.
+
+`Tools/train-chess.ps1` teaches the old man's chess: the engine in `Source/LimanPaws/Chess` plays itself with no Unreal at
+all, learns what the judge written by hand gets wrong, and writes `ChessWeights.inl` only when the new version beats the one
+before it over 600 games. It needs the same C++ compiler as the game. `-Check` counts moves in known positions instead.
+
+To look at any place: write lines of `x y z x y z degrees` (from, towards, how wide) to `Saved/look.txt` and run
+`Tools/run-tests.ps1 -Filter LimanVisual.Look -Render`.
 
 Two ways to look at the results. Both save pictures to `Saved/Pictures`:
 

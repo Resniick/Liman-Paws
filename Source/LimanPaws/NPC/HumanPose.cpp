@@ -26,6 +26,7 @@ namespace
 
 	constexpr float SoleDown = 0.6f; // share of a cycle a foot is on the ground
 	constexpr float CrouchPitch = 62.f;
+	const FVector SitAt(-22.f, 0.f, 54.f);
 	const FVector CrouchAt(-21.f, 0.f, 48.f); // Bent down to a cat: hips low and back, so both feet can stay where they are.
 	const FVector Backwards(-1.f, 0.f, 0.f);
 
@@ -89,7 +90,7 @@ namespace
 		const float Lean = CrouchPitch * In.Pet + 2.5f * Moving, Twist = In.Twist * In.Pet;
 		const float Breath = FMath::Sin(In.Time * 1.5f) * 0.5f;
 
-		const FVector Hips = FMath::Lerp(Standing, CrouchAt, In.Pet);
+		const FVector Hips = FMath::Lerp(FMath::Lerp(Standing, CrouchAt, In.Pet), SitAt, In.Sit);
 		Body.Place(HumanBone::root, FVector::ZeroVector, FQuat::Identity);
 		Body.Place(HumanBone::pelvis, Hips, Bent(-Lean * 0.35f, 5.f * Step * Moving + Twist * 0.15f, 2.5f * Weight * Moving - 1.4f * Shift));
 		Body.Place(HumanBone::spine1, Hips, Bent(-Lean * 0.6f, Twist * 0.4f, -1.f * Weight * Moving + 0.8f * Shift));
@@ -242,9 +243,21 @@ namespace
 		Wrist = FMath::Lerp(Wrist, WristFor(Side, FMath::Lerp(OnKnee, In.Cat, OnCat), Flat), In.Pet);
 		Elbow = FMath::Lerp(Elbow, FVector(-0.4f, Out, 0.1f), In.Pet);
 
+		// Seated, the hands rest on the thighs.
+		const FQuat Resting = HandTurned(Side, FVector(1.f, -0.2f * Out, -0.15f), FVector(0.f, 0.f, 1.f));
+		Wrist = FMath::Lerp(Wrist, WristFor(Side, Knee + FVector(-11.f, 0.f, 7.f), Resting), In.Sit);
+		Elbow = FMath::Lerp(Elbow, FVector(-1.f, 0.5f * Out, -0.2f), In.Sit);
+
+		// Holding something out in the right hand, thumb up.
+		const float Holding = Side == 1 ? In.Hold : 0.f;
+		const FQuat Grip = HandTurned(Side, FVector(1.f, -0.2f * Out, 0.f), FVector(0.f, Out, 0.2f));
+		Wrist = FMath::Lerp(Wrist, WristFor(Side, In.Held, Grip), Holding);
+		Elbow = FMath::Lerp(Elbow, FVector(-0.6f, Out, -0.7f), Holding);
+
 		Body.Reach(S.UpperArm, S.Forearm, S.Hand, Wrist, Backwards, Elbow);
 		const FQuat Loose = Body.Turned(S.Forearm);
-		const FQuat Hand = FQuat::Slerp(FQuat::Slerp(Loose, Tucked, In.Huff), Flat, In.Pet);
+		const FQuat Down = FQuat::Slerp(FQuat::Slerp(Loose, Tucked, In.Huff), Resting, In.Sit);
+		const FQuat Hand = FQuat::Slerp(FQuat::Slerp(Down, Grip, Holding), Flat, In.Pet);
 
 		// Half of a turn of the hand happens in the forearm, as it does in real arms.
 		const FVector Line = (Body.Spot(S.Hand) - Body.Spot(S.Forearm)).GetSafeNormal();
@@ -255,7 +268,7 @@ namespace
 		Body.Place(S.Hand, Body.Spot(S.Hand), Hand);
 
 		const FVector Hinge = FVector::CrossProduct(AlongHand(Side), -HumanPose::BackOfHand(Side));
-		const float Curl = FMath::Lerp(FMath::Lerp(20.f, 14.f, In.Huff), FMath::Lerp(16.f, 6.f, OnCat), In.Pet);
+		const float Curl = FMath::Lerp(FMath::Lerp(FMath::Lerp(20.f, 14.f, In.Huff), 45.f, Holding), FMath::Lerp(16.f, 6.f, OnCat), In.Pet);
 		for (int32 Finger = 0; Finger < 5; ++Finger)
 		{
 			const bool bThumb = Finger == 4;
@@ -334,7 +347,13 @@ int32 HumanPose::HandFor(const FVector& Cat, int32 InUse, float Twist)
 FHumanPose HumanPose::Compute(const FHumanPoseInput& In)
 {
 	FPerson Body;
-	const FSole Soles[2] = { SoleAt(In, 0), SoleAt(In, 1) };
+	FSole Soles[2] = { SoleAt(In, 0), SoleAt(In, 1) };
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// Seated, the shins stand in front of the chair.
+		Soles[Side].Ankle.X = FMath::Lerp(Soles[Side].Ankle.X, 20.0, In.Sit);
+		Soles[Side].Ankle.Y = FMath::Lerp(Soles[Side].Ankle.Y, 12.0 * Sides[Side].Out, In.Sit);
+	}
 
 	// The hips are highest when one leg stands straight under them, and never higher than both legs reach.
 	const float Moving = Walking(In);
@@ -350,7 +369,7 @@ FHumanPose HumanPose::Compute(const FHumanPoseInput& In)
 		const float Room = FMath::Sqrt(FMath::Max(Leg * Leg - FVector::DistSquared2D(Hip, Soles[Side].Ankle), 0.f));
 		TooHigh = FMath::Max(TooHigh, float(Hip.Z - Soles[Side].Ankle.Z) - Room);
 	}
-	if (TooHigh > 0.f && In.Pet < 1.f)
+	if (TooHigh > 0.f && In.Pet < 1.f && In.Sit <= 0.f)
 	{
 		PlaceTorso(Body, In, HipHeight - TooHigh / (1.f - In.Pet));
 	}

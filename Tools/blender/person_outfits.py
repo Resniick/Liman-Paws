@@ -76,6 +76,26 @@ def deniz(look, body, p):
     _shoes(p, "sneaker")
 
 
+def ihsan(look, body, p):
+    legs = _add(p, "legs", wear.trousers(look, [body], ease=1.2, hem_at=6.0, leg=8.0))
+    top = _add(p, "top", wear.top(look, [body, legs], hem_at=90, ease=1.5, waist=1.2, neck=6.0, grow=0.10))
+    vest = _add(p, "vest", wear.vest(look, [body, legs, top]))
+    _add(p, "collar", wear.collar(look), False)
+    _add(p, "buttons", wear.buttons(vest, (92, 99, 106, 113)), False)
+    _add(p, "cap", wear.flat_cap(look), False)
+    _shoes(p, "loafer")
+
+
+def yusuf(look, body, p):
+    legs = _add(p, "legs", wear.trousers(look, [body], ease=1.6, hem_at=6.5, leg=8.4))
+    top = _add(p, "top", wear.top(look, [body, legs], hem_at=89, ease=1.7, waist=1.4, neck=7.0, grow=0.10))
+    vest = _add(p, "vest", wear.vest(look, [body, legs, top], hem_at=94.0, vee=30.0))
+    _add(p, "collar", wear.collar(look), False)
+    _add(p, "buttons", wear.buttons(vest, (97, 104, 111), radius=0.7), False)
+    _add(p, "fez", wear.fez(look), False)
+    _shoes(p, "loafer")
+
+
 class Pieces(list):
     head = None  # the bare head, for what is laid over it
 
@@ -83,5 +103,5 @@ class Pieces(list):
 def dress(name, look, body, head):
     pieces = Pieces()
     pieces.head = head
-    {"Ayse": ayse, "Kemal": kemal, "Elif": elif_, "Osman": osman, "Zeynep": zeynep, "Deniz": deniz}[name](look, body, pieces)
+    {"Ayse": ayse, "Kemal": kemal, "Elif": elif_, "Osman": osman, "Zeynep": zeynep, "Deniz": deniz, "Ihsan": ihsan, "Yusuf": yusuf}[name](look, body, pieces)
     return pieces

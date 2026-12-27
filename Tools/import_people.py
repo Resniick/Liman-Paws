@@ -209,7 +209,16 @@ for name in ONLY or LOOKS:
 skeleton = None
 if ONLY:
     skeleton = unreal.load_asset(f"{FOLDER}/SK_Person_Skeleton")
-    materials = {n: {part: unreal.load_asset(f"{FOLDER}/MI_{n}{part}") for part in ("Skin", "Cloth", "Eye", "Hair")} for n in ONLY}
+    materials = {}
+    for n in ONLY:
+        if not unreal.EditorAssetLibrary.does_asset_exist(f"{FOLDER}/MI_{n}Skin"):   # someone new in town: their pictures and colors
+            look = LOOKS[n]
+            skins, clothes, eyes, hairs = (unreal.load_asset(f"{FOLDER}/M_Person{part}") for part in ("Skin", "Cloth", "Eye", "Hair"))
+            liman_import.variant(f"{FOLDER}/MI_{n}Skin", skins, textures={"Skin": texture(f"T_{n}Skin"), "Shape": texture(f"T_{n}SkinShape", False)})
+            liman_import.variant(f"{FOLDER}/MI_{n}Cloth", clothes, textures={"Cloth": texture(f"T_{n}Cloth"), "Shape": texture(f"T_{n}ClothShape", False)}, numbers={"Skirt": float(n in IN_SKIRTS)})
+            liman_import.variant(f"{FOLDER}/MI_{n}Eye", eyes, colors={"Iris": rgb(look.eyes)})
+            liman_import.variant(f"{FOLDER}/MI_{n}Hair", hairs, colors={"Hair": rgb(look.hair), "Grey": rgb(look.grey or look.hair)})
+        materials[n] = {part: unreal.load_asset(f"{FOLDER}/MI_{n}{part}") for part in ("Skin", "Cloth", "Eye", "Hair")}
 else:
     liman_assets.clear_for(f"{FOLDER}/SK_Person_Skeleton")
     painted = {n: (texture(f"T_{n}Skin"), texture(f"T_{n}SkinShape", False), texture(f"T_{n}Cloth"), texture(f"T_{n}ClothShape", False)) for n in LOOKS}

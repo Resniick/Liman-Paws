@@ -37,6 +37,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "People")
 	float PetSeconds = 6.f;
 
+	/** Sits on a seat where they were put. */
+	UPROPERTY(EditAnywhere, Category = "People")
+	bool bSits = false;
+
+	/** The right hand goes to this place in the world, holding something, when HoldOut is 1. */
+	float HoldOut = 0.f;
+	FVector HeldAt = FVector::ZeroVector;
+
+	/** Looked at instead of the cat, while set. */
+	TOptional<FVector> Watching;
+
 	UMoodTrustComponent* GetMoodTrust() const { return MoodTrust; }
 	bool IsPetting() const { return PetLeft > 0.f; }
 

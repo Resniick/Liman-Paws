@@ -22,6 +22,8 @@ namespace LimanTags
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Standoff_Won, "World.Event.Standoff.Won");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Standoff_Began, "World.Event.Standoff.Began");
 	UE_DEFINE_GAMEPLAY_TAG(World_Event_Standoff_Over, "World.Event.Standoff.Over");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Chess_Won, "World.Event.Chess.Won");
+	UE_DEFINE_GAMEPLAY_TAG(World_Event_Cone_Caught, "World.Event.Cone.Caught");
 
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Ambient, "Music.Mood.Ambient");
 	UE_DEFINE_GAMEPLAY_TAG(Music_Mood_Combat, "Music.Mood.Combat");

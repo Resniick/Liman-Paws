@@ -104,6 +104,11 @@ void UHumanPoseComponent::MoveFace(float DeltaTime)
 		Seen = GetComponentTransform().InverseTransformPosition(Cat->GetActorLocation() + FVector(0.f, 0.f, 6.f));
 		Look = 1.f;
 	}
+	if (Person->Watching)
+	{
+		Seen = GetComponentTransform().InverseTransformPosition(*Person->Watching);
+		Look = 1.f;
+	}
 	Input.Seen = FMath::VInterpTo(Input.Seen, Seen, DeltaTime, 6.f);
 	Input.Look = FMath::FInterpTo(Input.Look, Look, DeltaTime, 4.f);
 
@@ -196,6 +201,13 @@ void UHumanPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Input.Speed = FMath::FInterpTo(Input.Speed, float(Person->GetVelocity().Size2D()) / Size, DeltaTime, 8.f);
 	Input.Stride = FMath::Frac(Input.Stride + Input.Speed / HumanPose::CmPerCycle(Input.Speed) * DeltaTime);
 	Input.Time += DeltaTime;
+	Input.Sit = Person->bSits ? 1.f : 0.f;
+	Blend(Input.Hold, Person->HoldOut > 0.5f, 7.f);
+	if (Person->HoldOut > 0.5f)
+	{
+		const FVector To = GetComponentTransform().InverseTransformPosition(Person->HeldAt);
+		Input.Held = Input.Hold < 0.05f ? To : FMath::VInterpTo(Input.Held, To, DeltaTime, 12.f);
+	}
 	FollowCat(DeltaTime);
 	MoveFace(DeltaTime);
 	constexpr float HairsSeen = 900.f; // cm

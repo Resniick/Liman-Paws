@@ -2,7 +2,7 @@
 Output goes to Saved/Blender/People.
 
 Run with: Tools/run-blender.ps1 -Script Tools/blender/make_people.py [names] [dress] [look] [draft] [unpainted]
-Without names it makes all six. Clothes are draped once and kept; "dress" drapes them again. "look" takes pictures.
+Without names it makes all of them. Clothes are draped once and kept; "dress" drapes them again. "look" takes pictures.
 "unpainted" keeps the textures there are, which is much faster when only the meshes change.
 Several people can be made at the same time, each in a Blender of its own.
 """
@@ -41,14 +41,14 @@ began = time.time()
 
 # How many triangles a piece gets, and how finely it is painted compared with others.
 PIECES = {"head": (18000, 1.0), "hand": (4600, 0.72), "top": (9000, 0.85), "legs": (8000, 1.15), "skirt": (8000, 1.0), "scarf": (6000, 1.1), "vest": (5000, 1.0),
-          "apron": (2500, 1.0), "strap": (400, 0.8), "collar": (1500, 1.1), "roll": (1500, 0.8), "cap": (2600, 1.1), "hat": (4000, 1.1), "glasses": (1500, 0.7),
+          "apron": (2500, 1.0), "strap": (400, 0.8), "collar": (1500, 1.1), "roll": (1500, 0.8), "cap": (2600, 1.1), "fez": (1800, 1.2), "hat": (4000, 1.1), "glasses": (1500, 0.7),
           "buttons": (900, 1.0), "shoes": (3200, 1.5), "socks": (700, 0.9), "hair": (6000, 0.8)}
 WOVEN = {"legs": 0.5, "skirt": 0.5, "scarf": 0.5, "vest": 0.5, "apron": 0.5, "strap": 0.5, "collar": 0.5, "cap": 0.5, "top": 0.5, "socks": 1.0}
 KNITTED = ("Kemal", "Elif")
 # What is worn over what, from the outside in. Pressed clothes stay in this order. Whatever is not here never gives way.
 OVER = {"apron": 0, "strap": 0, "vest": 1, "scarf": 1, "top": 2, "collar": 2, "roll": 2, "buttons": 2, "legs": 3, "skirt": 3, "socks": 4, "shoes": 4}
 SEWN = ("top", "legs", "skirt", "scarf", "vest", "apron")
-NECKS = {"Ayse": 6.6, "Kemal": 6.7, "Elif": 8.0, "Osman": 6.6, "Zeynep": 6.0, "Deniz": 8.0}  # how wide the hole for the neck is
+NECKS = {"Ayse": 6.6, "Kemal": 6.7, "Elif": 8.0, "Osman": 6.6, "Zeynep": 6.0, "Deniz": 8.0, "Ihsan": 6.6, "Yusuf": 7.0}  # how wide the hole for the neck is
 
 
 def note(text):

@@ -1,4 +1,4 @@
-"""The six people of the harbor: what makes each of them look like themselves."""
+"""The eight people of the harbor: what makes each of them look like themselves."""
 from dataclasses import dataclass
 
 
@@ -54,4 +54,8 @@ LOOKS = {
                  size=0.97, skin="#e6bd9c", red="#b85a50", hair="#7a3517", eyes="#5d6a3a", freckles=1.0, made_up=0.6),
     "Deniz": Look(face_width=1.0, jaw=0.85, chin=0.15, neck=1.02, adam=True, brow=0.7, eye_open=0.95, nose_length=0.35, nose_width=1.05, nose_hump=0.2, lips=0.6, mouth_width=1.06, build=1.0, hands=1.0,
                  size=1.03, skin="#b07a57", red="#8e5046", hair="#17110d", eyes="#33200f", stubble=1.0),
+    "Ihsan": Look(face_width=0.98, jaw=0.6, chin=0.1, neck=0.92, adam=True, age=1.0, cheeks=0.2, brow=0.9, eye_open=0.78, eye_tilt=-3, nose_length=0.9, nose_width=1.1, nose_hump=0.4, lips=0.15, mouth_up=-0.05, build=0.94, belly=0.2, hands=1.04,
+                  size=0.96, skin="#bf8b68", red="#955a50", hair="#e4e0d8", eyes="#4a3620", beard=1.0, moustache=1.0, grey="#cfcabd"),
+    "Yusuf": Look(face_width=1.06, jaw=0.7, chin=0.05, neck=1.08, adam=True, age=0.3, cheeks=0.8, brow=0.8, eye_open=0.96, eye_tilt=3, nose_length=0.4, nose_width=1.15, nose_hump=0.15, lips=0.5, mouth_width=1.1, mouth_up=0.2, build=1.04, belly=0.45, hands=1.05,
+                  size=1.0, skin="#b9805c", red="#9a5248", hair="#140e0a", eyes="#2e1c0e", stubble=0.6, moustache=1.0, grey="#171009"),
 }

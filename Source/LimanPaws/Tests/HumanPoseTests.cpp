@@ -225,3 +225,39 @@ bool FHumanArmsTest::RunTest(const FString& Parameters)
 }
 
 #endif
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHumanSitTest, "LimanPaws.NPC.People.SitsWithKneesForwardAndFeetDown", LimanTestFlags)
+
+bool FHumanSitTest::RunTest(const FString&)
+{
+	FHumanPoseInput In;
+	const FHumanPose Standing = HumanPose::Compute(In);
+	In.Sit = 1.f;
+	const FHumanPose Sitting = HumanPose::Compute(In);
+	const FVector Hips = Sitting.Bones[HumanBone::pelvis].GetLocation();
+	TestTrue(TEXT("The hips come down to a seat"), Hips.Z > 45.f && Hips.Z < 62.f);
+	TestTrue(TEXT("and back"), Hips.X < -10.f);
+	TestTrue(TEXT("The knees are far in front of them"), Sitting.Bones[HumanBone::shin_l].GetLocation().X > Hips.X + 30.f);
+	TestTrue(TEXT("The feet stay on the ground"), FMath::Abs(Sitting.Bones[HumanBone::foot_r].GetLocation().Z - Standing.Bones[HumanBone::foot_r].GetLocation().Z) < 2.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHumanHoldTest, "LimanPaws.NPC.People.HoldsAHandWhereAsked", LimanTestFlags)
+
+bool FHumanHoldTest::RunTest(const FString&)
+{
+	for (const float Sit : { 0.f, 1.f })
+	{
+		FHumanPoseInput In;
+		In.Sit = Sit;
+		In.Hold = 1.f;
+		In.Held = FVector(32.f, 14.f, Sit > 0.f ? 80.f : 110.f);
+		const float Off = FVector::Dist(HumanPose::Palm(HumanPose::Compute(In), 1), In.Held);
+		TestTrue(FString::Printf(TEXT("The right palm is there (%.1f cm off)"), Off), Off < 3.f);
+	}
+	return true;
+}
+
+#endif

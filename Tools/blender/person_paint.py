@@ -172,6 +172,8 @@ COLORS = {
     "Elif": {"socks": "#e9e4da", "hair": "#24170f", "top": "#c98f2c", "legs": "#33507a", "shoes": "#e6e2d8"},
     "Osman": {"socks": "#3a3836", "top": "#ddd6c4", "collar": "#ddd6c4", "vest": "#4a4642", "legs": "#33302e", "buttons": "#2a2018", "shoes": "#241812"},
     "Zeynep": {"socks": "#e6bd9c", "hair": "#7a3517", "top": "#2f7a74", "collar": "#2f7a74", "legs": "#b9a888", "buttons": "#e8dfc8", "glasses": "#a8853c", "shoes": "#8a5a34"},
+    "Ihsan": {"socks": "#2e2c2a", "top": "#e8e2d2", "collar": "#e8e2d2", "vest": "#5a4530", "legs": "#3c3a36", "buttons": "#1c150f", "cap": "#4a4238", "shoes": "#2a1c12"},
+    "Yusuf": {"socks": "#2a2626", "top": "#f1ece0", "collar": "#f1ece0", "vest": "#a3232a", "legs": "#1f1d24", "buttons": "#c99a3c", "fez": "#8e1a20", "shoes": "#1c1411"},
     "Deniz": {"socks": "#8a8f94", "top": "#e4ddcb", "legs": "#4f7496", "apron": "#2c5f86", "strap": "#244f70", "hat": "#d6b36a", "shoes": "#3f6b86"},
 }
 
@@ -276,6 +278,10 @@ def cloth(name, kind, before, at, fold, on_arm, down_arm, strew):
         if name == "Elif":  # a ribbon where the tail begins
             tie = step(1.5, 1.35, np.abs((x + 12.6) * 0.95 - (z - CHIN - 15.2) * 0.3)) * (x < -11.2) * (z > CHIN + 11)
             c, rough = mix(c, color("#a8332a"), tie), rough + 0.3 * tie
+    if kind == "fez":
+        tassel = step(8.4, 8.9, np.abs(y)) + step(27.9, 28.1, z - CHIN)
+        c = mix(c, color("#14100e"), np.clip(tassel, 0, 1))
+        height += (noise(before, 0.12, 88) - 0.5) * 0.8
     if kind == "cap":
         petals = _line(np.sin(np.arctan2(y, x + 0.6) * 4) * np.hypot(x + 0.6, y) / 4, 0.09) * (z > CHIN + 19)
         tweed = noise(before, 0.16, 88)

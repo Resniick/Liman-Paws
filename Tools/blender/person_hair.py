@@ -13,7 +13,7 @@ MIDDLE = np.array((-1.5, 0, CHIN + 13.0))  # of the skull
 
 def hairline(name, around):
     """How high above the chin the hair begins, all around the head: 0 in front, pi at the back."""
-    back = {"Kemal": 1.2, "Osman": 1.2, "Elif": -0.9, "Zeynep": -0.9}.get(name, 0.0)   # it moves back over the years
+    back = {"Kemal": 1.2, "Osman": 1.2, "Ihsan": 1.5, "Elif": -0.9, "Zeynep": -0.9}.get(name, 0.0)   # it moves back over the years
     return curve(around, (0.0, 18.3 + back), (0.45, 17.9 + 1.6 * max(back, 0) + min(back, 0)), (0.85, 16.0 + back), (1.12, 13.4), (1.35, 9.6), (1.55, 10.2), (1.72, 13.0), (1.95, 11.5), (2.25, 5.0), (3.15, 1.4))
 
 
@@ -24,7 +24,7 @@ def scalp(name, p):
     if name in ("Elif", "Zeynep"):                       # thins out towards the forehead
         return step(-0.45, 0.75, z - line + (noise(p, 0.25, 31) - 0.5) * 0.9)
     grown = step(-0.35, 0.55, z - line + (noise(p, 0.5, 31) - 0.5) * 0.9)
-    if name == "Osman":
+    if name in ("Osman", "Ihsan"):
         grown = grown * step(15.6, 13.6, z + (noise(p, 1.2, 32) - 0.5) * 1.5) * step(1.15, 1.5, around)
     return grown
 
@@ -211,15 +211,15 @@ def strands(name, look, mesh, skull):
     def add(lines, other):
         parts.append((lines, np.full(len(lines), other, np.float32)))
     grey = 1.0 if look.grey else 0.0
-    thick = 2.0 if name in ("Kemal", "Osman") else 1.0
+    thick = 2.0 if name in ("Kemal", "Osman", "Ihsan") else 1.0
     root, n = roots(mesh, int(900 * thick), lambda p: brows(p, look), dice)
     s, a = np.sign(root[:, 1]), np.abs(root[:, 1])
     along = np.stack((0 * a, s * (0.35 + 0.35 * np.clip(a - 1, 0, 2)), 0.75 - 0.33 * a), 1)
     add(lay(root, n, along, dice.uniform(0.45, 0.8, len(root)) * (1.0 if thick == 1 else 1.35), skull, dice, stand=(0.35, 0.10 * thick), drop=0, stray=0.12 * thick, clump=0.15), grey)
     add(lashes(look, dice), 0.0)
-    if name in ("Kemal", "Osman", "Deniz"):
-        root, n = roots(mesh, {"Kemal": 7000, "Osman": 8000, "Deniz": 11000}[name], lambda p: scalp(name, p) * step(CHIN + 19.0, CHIN + 17.5, p[:, 2]), dice)
-        long = {"Kemal": 2.2, "Osman": 2.6, "Deniz": 2.4}[name] * dice.uniform(0.7, 1.15, len(root))
+    if name in ("Kemal", "Osman", "Deniz", "Ihsan", "Yusuf"):
+        root, n = roots(mesh, {"Kemal": 7000, "Osman": 8000, "Deniz": 11000, "Ihsan": 6000, "Yusuf": 10000}[name], lambda p: scalp(name, p) * step(CHIN + 19.0, CHIN + 17.5, p[:, 2]), dice)
+        long = {"Kemal": 2.2, "Osman": 2.6, "Deniz": 2.4, "Ihsan": 2.4, "Yusuf": 1.8}[name] * dice.uniform(0.7, 1.15, len(root))
         low = step(9.0, 3.0, root[:, 2] - CHIN)
         add(lay(root, n, down(n, -0.75, 0, -0.75), long * (1 - 0.45 * low), skull, dice, stand=(0.75, 0.12), clump=0.6, size=0.8), 0.0)
     if look.beard:

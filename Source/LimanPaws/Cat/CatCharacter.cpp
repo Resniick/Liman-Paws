@@ -84,6 +84,10 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 
 void ACatCharacter::Jump()
 {
+	if (bSettled)
+	{
+		return;
+	}
 	if (Fight->IsFighting())
 	{
 		Fight->Dodge();
@@ -95,6 +99,35 @@ void ACatCharacter::Jump()
 		return;
 	}
 	Leap->Request(/*bPlain*/ Climb->SeesHold(Leap->GetWay()));
+}
+
+void ACatCharacter::Settle(const FVector& At, const FRotator& Facing)
+{
+	bSettled = true;
+	Behavior->StopAction();
+	EndClose();
+	UCatMovementComponent* Movement = GetCatMovement();
+	Movement->bWantsToSprint = false;
+	Movement->bWantsToStalk = false;
+	Movement->StopMovementImmediately();
+	Movement->DisableMovement();
+	SetActorEnableCollision(false);
+	SetActorLocationAndRotation(At, Facing);
+	Pose->bSits = true;
+}
+
+void ACatCharacter::Unsettle(const FVector& DownAt)
+{
+	if (!bSettled)
+	{
+		return;
+	}
+	bSettled = false;
+	Pose->bSits = false;
+	Pose->LookAt(nullptr);
+	SetActorLocation(DownAt);
+	SetActorEnableCollision(true);
+	GetCatMovement()->SetMovementMode(MOVE_Falling);
 }
 
 void ACatCharacter::PostInitializeComponents()

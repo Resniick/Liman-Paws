@@ -223,7 +223,7 @@ bool FSolidTest::RunTest(const FString& Parameters)
 	Report(TEXT("one sees but falls through"), Piece.Missing);
 	Report(TEXT("one sees but that are inside something invisible"), Piece.Buried);
 	Report(TEXT("where one stands on nothing"), Piece.Air);
-	return TestTrue(TEXT("It was looked at"), Piece.Seen > 0 || Mesh->GetName() == TEXT("SM_Cypress") || Mesh->GetName() == TEXT("SM_Palm") || Mesh->GetName() == TEXT("SM_FlowerPot")); // Leaves from top to bottom, or a bare trunk.
+	return TestTrue(TEXT("It was looked at"), Piece.Seen > 0 || Mesh->GetName() == TEXT("SM_Cypress") || Mesh->GetName() == TEXT("SM_Palm") || Mesh->GetName() == TEXT("SM_FlowerPot") || Mesh->GetName() == TEXT("SM_BoardMark")); // Leaves from top to bottom, a bare trunk, or light on a chess board.
 }
 
 #endif

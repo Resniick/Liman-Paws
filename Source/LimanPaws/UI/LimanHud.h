@@ -6,6 +6,7 @@
 #include "LimanHud.generated.h"
 
 class SLimanBook;
+class SLimanChess;
 class SLimanHud;
 class SLimanMenu;
 class SLimanTalk;
@@ -31,11 +32,15 @@ public:
 	/** Takes the keys while the book is open. Null without a screen. */
 	TSharedPtr<SWidget> GetBookWidget() const;
 
+	/** Takes the keys while the cat plays chess. Null without a screen. */
+	TSharedPtr<SWidget> GetChessWidget() const;
+
 private:
 	void HandleMissionChanged(FGameplayTag Mission, EMissionStatus Status);
 
 	TSharedPtr<SLimanHud> Screen;
 	TSharedPtr<SLimanTalk> TalkScreen;
+	TSharedPtr<SLimanChess> ChessScreen;
 	TSharedPtr<SLimanBook> BookScreen;
 	TSharedPtr<SLimanMenu> MenuScreen;
 	FDelegateHandle MissionHandle;

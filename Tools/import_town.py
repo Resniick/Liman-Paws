@@ -660,8 +660,13 @@ def materials(pictures):
             variant(slot, "plain", numbers=dict(Rough=rough, Metal=metal, Glow={"Glow": 7.0, "Tea": 0.45}.get(slot, 0.0)))
 
 
+# Flat shapes colored in patches. Nanite thins a flat surface for free, and drags the patches out of shape with it.
+PAINTED_FLAT = ("ChessTable",)
+
+
 def piece(name):
-    solid = name[3:] not in SEEN_THROUGH
+    seen_through = name[3:] in SEEN_THROUGH
+    solid = not seen_through and name[3:] not in PAINTED_FLAT
     options = unreal.FbxImportUI()
     for key, setting in dict(import_mesh=True, import_animations=False, import_materials=False, import_textures=False, import_as_skeletal=False,
                              automated_import_should_detect_type=False, mesh_type_to_import=unreal.FBXImportType.FBXIT_STATIC_MESH).items():
@@ -681,7 +686,7 @@ def piece(name):
             raise RuntimeError(f"{name} has a part of {name_}, and there is no MI_{name_}")
         slot.set_editor_property("material_interface", material)
     mesh.set_editor_property("static_materials", worn)                # All at once: Unreal builds the whole piece again after every change.
-    if solid == any(slot in CLEAR for slot in slots):
+    if seen_through != any(slot in CLEAR for slot in slots):
         raise RuntimeError(f"Is {name} seen through? Correct SEEN_THROUGH")
     settings = mesh.get_editor_property("nanite_settings")
     if settings.get_editor_property("enabled") != solid:

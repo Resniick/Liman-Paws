@@ -16,6 +16,7 @@ import numpy as np
 import liman_view as view
 import town_houses as houses
 import town_land as land
+import town_more as more
 import town_things as things
 from town_surfaces import CUT_OUT, PICTURES, PLAIN
 
@@ -39,6 +40,7 @@ PIECES = {
     "Sea": land.sea, "SeaBed": land.sea_bed, "Headland": land.headland, "OliveTree": land.olive_tree, "Palm": land.palm, "Shrub": land.shrub, "Tuft": land.tuft, "Cascade": land.cascade, "Parasol": land.parasol,
     "PavingQuay": lambda: land.paving("SM_PavingQuay", -1488, 60, 751), "PavingLane": lambda: land.paving("SM_PavingLane", 60, 1800, 761), "PavingTerrace": lambda: land.paving("SM_PavingTerrace", 1800, 6000, 771)}
 
+PIECES.update(more.PIECES)
 
 def dress(slot):
     """The surface as Unreal will show it, more or less."""

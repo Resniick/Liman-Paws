@@ -299,14 +299,14 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	ACatCharacter* Cat = Cast<ACatCharacter>(Player->GetPawn());
 	UTEST_NOT_NULL("who is a cat", Cat);
 	UTEST_TRUE("standing on the ground", Cat->GetCatMovement()->IsMovingOnGround());
-	TestEqual(TEXT("The play screen, the talk, the book and the menu are up"), Game.Screen->GetNumWidgets(), 4);
+	TestEqual(TEXT("The play screen, the talk, the book, the chess and the menu are up"), Game.Screen->GetNumWidgets(), 5);
 
 	// Who and what is there.
 	const TArray<AHumanCharacter*> People = All<AHumanCharacter>(Game);
 	const TArray<ATrinketPickup*> Trinkets = All<ATrinketPickup>(Game);
 	int32 Grumpy = 0;
 	TSet<FName> Ids;
-	TestEqual(TEXT("People"), People.Num(), 6);
+	TestEqual(TEXT("People"), People.Num(), 8);
 	TestTrue(TEXT("Enough trinkets for everyone grumpy"), Trinkets.Num() >= 2);
 	TestEqual(TEXT("Start points"), All<APlayerStart>(Game).Num(), 1);
 	for (const AHumanCharacter* Person : People)

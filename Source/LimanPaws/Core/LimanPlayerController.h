@@ -8,6 +8,7 @@
 #include "LimanPlayerController.generated.h"
 
 class ACameraActor;
+class AChessTable;
 class UCatControls;
 
 /** Runs what is in front of the game: the menu, conversations and the book, and which of them gets the mouse and keys. */
@@ -31,6 +32,10 @@ public:
 	FConversation& GetConversation() { return Conversation; }
 
 	FLimanBook& GetBook() { return Book; }
+
+	/** The camera and the keys go to the chess board, or back to the cat with null. */
+	void PlayChess(AChessTable* Table);
+	AChessTable* GetChess() const { return Chess.Get(); }
 
 	/** The title or a pause is in front of the game. */
 	bool IsMenuOpen() const { return Menu.IsOpen(); }
@@ -82,5 +87,6 @@ private:
 	TObjectPtr<ACameraActor> TalkCamera;
 
 	TWeakObjectPtr<AActor> TalkingWith;
+	TWeakObjectPtr<AChessTable> Chess;
 	bool bWatchingFight = false;
 };

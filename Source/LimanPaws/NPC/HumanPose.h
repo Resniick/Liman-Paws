@@ -32,6 +32,9 @@ struct FHumanPoseInput
 
 	float Pet = 0.f;  // crouched, stroking the cat
 	float Huff = 0.f; // annoyed: arms crossed
+	float Sit = 0.f;  // on a seat about 46 cm high, hands on the knees
+	float Hold = 0.f; // the right hand at Held, as if holding something
+	FVector Held = FVector(30.f, 14.f, 100.f);
 	float Front = 0.f; // cm the belly and clothes stand out further than usual, for arms to go around
 
 	/** All places are relative to the ground under the person. */

@@ -10,6 +10,7 @@
 #include "Cat/CatFightComponent.h"
 #include "Cat/CatMovementComponent.h"
 #include "Cat/CatPoseComponent.h"
+#include "Chess/ChessTable.h"
 #include "Components/InputComponent.h"
 #include "Core/LimanGameMode.h"
 #include "Core/LimanSaveGame.h"
@@ -276,6 +277,26 @@ void ALimanPlayerController::EndTalk()
 	TalkingWith = nullptr;
 }
 
+void ALimanPlayerController::PlayChess(AChessTable* Table)
+{
+	if (Chess.Get() == Table)
+	{
+		return;
+	}
+	Chess = Table;
+	SetIgnoreMoveInput(Table != nullptr);
+	SetIgnoreLookInput(Table != nullptr);
+	if (Table)
+	{
+		SetViewTargetWithBlend(Table, 0.9f, VTBlend_EaseInOut, 2.f);
+	}
+	else
+	{
+		ShowCat(0.7f);
+	}
+	UpdateFocus();
+}
+
 void ALimanPlayerController::OpenPauseMenu()
 {
 	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen())
@@ -321,7 +342,7 @@ void ALimanPlayerController::Reopen(const TCHAR* Options)
 
 void ALimanPlayerController::OpenMissions()
 {
-	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen() && !IsFighting())
+	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen() && !IsFighting() && !Chess.IsValid())
 	{
 		Book.Press(EBookPage::Missions);
 	}
@@ -329,7 +350,7 @@ void ALimanPlayerController::OpenMissions()
 
 void ALimanPlayerController::OpenMap()
 {
-	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen() && !IsFighting())
+	if (!Menu.IsOpen() && !Conversation.IsOpen() && !Book.IsOpen() && !IsFighting() && !Chess.IsValid())
 	{
 		Book.Press(EBookPage::Map);
 	}
@@ -343,13 +364,14 @@ void ALimanPlayerController::HandleBookChanged()
 
 void ALimanPlayerController::UpdateFocus()
 {
-	bShowMouseCursor = Menu.IsOpen() || Conversation.IsOpen() || Book.IsOpen();
+	bShowMouseCursor = Menu.IsOpen() || Conversation.IsOpen() || Book.IsOpen() || Chess.IsValid();
 	if (bShowMouseCursor)
 	{
 		FlushPressedKeys(); // A key that is let go in the menu would otherwise stay pressed in the game.
 		FInputModeUIOnly Mode;
 		const ALimanHud* Hud = GetHUD<ALimanHud>();
-		Mode.SetWidgetToFocus(!Hud ? nullptr : Menu.IsOpen() ? Hud->GetMenuWidget() : Book.IsOpen() ? Hud->GetBookWidget() : Hud->GetTalkWidget());
+		Mode.SetWidgetToFocus(!Hud ? nullptr : Menu.IsOpen() ? Hud->GetMenuWidget() : Book.IsOpen() ? Hud->GetBookWidget()
+			: Conversation.IsOpen() ? Hud->GetTalkWidget() : Hud->GetChessWidget());
 		SetInputMode(Mode);
 	}
 	else

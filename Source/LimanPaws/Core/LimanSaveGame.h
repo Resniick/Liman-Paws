@@ -65,4 +65,8 @@ public:
 	/** The story at the start of a new game has been told. */
 	UPROPERTY()
 	bool bHeardIntro = false;
+
+	/** The chess game on the old man's table, move by move: "e2e4". */
+	UPROPERTY()
+	TArray<FString> ChessMoves;
 };

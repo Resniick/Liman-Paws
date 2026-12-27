@@ -43,7 +43,7 @@ void UMoodTrustComponent::EndPlay(const EEndPlayReason::Type Reason)
 void UMoodTrustComponent::HandleCatEvent(const FLimanGameEvent& Event)
 {
 	const bool bRub = Event.Tag == LimanTags::Cat_Action_Purr;
-	if ((bRub && Event.Target != GetOwner())
+	if (bBusy || (bRub && Event.Target != GetOwner())
 		|| UCatInterestComponent::GroundDistance(Event.Location, GetOwner()->GetActorLocation()) > NoticeRange)
 	{
 		return;

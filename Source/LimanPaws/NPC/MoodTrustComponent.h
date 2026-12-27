@@ -22,6 +22,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "People")
 	bool bGrumpy = false;
 
+	/** Has something else to do, such as a game of chess or ice cream to sell, and pays the cat no mind. */
+	UPROPERTY(EditAnywhere, Category = "People")
+	bool bBusy = false;
+
 	/** Name used in the save. Must be different for every grumpy person, and must not change after release. */
 	UPROPERTY(EditInstanceOnly, Category = "People")
 	FName PersonId;

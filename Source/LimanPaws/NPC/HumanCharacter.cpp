@@ -47,13 +47,17 @@ AHumanCharacter::AHumanCharacter()
 
 FGameplayTag AHumanCharacter::GetPossibleEvent() const
 {
-	return MoodTrust->WantsTrinket() || MoodTrust->HasJustPetted() ? FGameplayTag() : LimanTags::World_Event_Pet.GetTag();
+	return MoodTrust->bBusy || MoodTrust->WantsTrinket() || MoodTrust->HasJustPetted() ? FGameplayTag() : LimanTags::World_Event_Pet.GetTag();
 }
 
 void AHumanCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	Home = GetActorLocation();
+	if (bSits)
+	{
+		GetCharacterMovement()->DisableMovement(); // The chair holds them.
+	}
 	GetCharacterMovement()->MaxWalkSpeed = StrollSpeed;
 	MoodTrust->OnPet.AddWeakLambda(this, [this] { PetLeft = PetSeconds; });
 }
@@ -63,6 +67,11 @@ void AHumanCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const EHumanMood Mood = MoodTrust->GetMood();
 	PetLeft = Mood == EHumanMood::Annoyed ? 0.f : FMath::Max(PetLeft - DeltaSeconds, 0.f);
+
+	if (bSits || MoodTrust->bBusy)
+	{
+		return;
+	}
 
 	// Turns to a cat that comes near, but stands still once it is at the legs. Eyes and hands follow it from there.
 	const AActor* Cat = MoodTrust->GetCat();

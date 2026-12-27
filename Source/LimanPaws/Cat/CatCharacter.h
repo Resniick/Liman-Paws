@@ -43,6 +43,11 @@ public:
 	/** Gathers itself first, then leaps. On a wall or a trunk it lets go, and in a fight it hops back. */
 	virtual void Jump() override;
 
+	/** Sits still at a place, on a chair or a seat, until Unsettle. Nothing moves the cat meanwhile. */
+	void Settle(const FVector& At, const FRotator& Facing);
+	void Unsettle(const FVector& DownAt);
+	bool IsSettled() const { return bSettled; }
+
 	virtual void PostInitializeComponents() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
@@ -108,4 +113,5 @@ private:
 	TWeakObjectPtr<AActor> CloseTo;
 	float RubDirection = 1.f; // 1 keeps them on the right, -1 on the left
 	float BlockedFor = 0.f;   // seconds of rubbing without getting anywhere
+	bool bSettled = false;
 };

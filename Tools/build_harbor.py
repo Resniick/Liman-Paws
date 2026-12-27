@@ -58,7 +58,7 @@ def map_name(text, x, y):
 
 
 def game_mode():
-    sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny", "World.Event.Caught.Mouse": "MS_Shiny"}
+    sounds = {"World.Event.Pet": "MS_Pet", "World.Event.Trinket.Collected": "MS_Shiny", "World.Event.Trinket.Given": "MS_Shiny", "World.Event.Caught.Mouse": "MS_Shiny", "World.Event.Chess.Won": "MS_Shiny", "World.Event.Cone.Caught": "MS_Shiny"}
     made = liman_assets.blueprint("/Game/Core/BP_LimanGameMode", unreal.LimanGameMode, {}, {
         "default_pawn_class": unreal.load_asset("/Game/Cat/BP_Cat").generated_class(),
         "missions": [unreal.load_asset(f"/Game/Missions/DA_Mission_{name}") for name in MISSIONS],
@@ -566,7 +566,7 @@ PEOPLE = [
     ("Elif", "Elif", (-900, 2400, QUAY), [(0, -900), (0, 900)], False),
     ("Osman", "Osman", (2850, -2100, TERRACE), [(0, -200), (150, 100)], True),
     ("Zeynep", "Zeynep", (-900, -3700, QUAY), [(0, -1100), (0, 1100)], False),
-    ("Deniz", "Deniz", (2650, 2900, TERRACE), [(0, -350), (0, 450)], False),
+    ("Deniz", "Deniz", (2330, 2650, TERRACE), [], False),  # waiting for ice cream
 ]
 
 
@@ -620,6 +620,42 @@ def sunny_spots():
         cushion.set_default_custom_primitive_data_vector4(0, vector4(rgb(dye)))
         spot.set_editor_property("event_tag", liman_assets.tag(f"World.Event.Rest.{name}"))
         spot.set_editor_property("display_name", shown)
+
+
+def at_their_post(name, shown, x, y, z, yaw, sits=False):
+    """Someone with something to do, who stays where they are."""
+    person = spawn(unreal.load_asset(f"/Game/NPC/BP_{name}").generated_class(), x, y, z + 92, yaw=yaw, folder="People")
+    person.set_actor_label(name)
+    person.set_editor_property("display_name", shown)
+    person.set_editor_property("sits", sits)
+    person.get_component_by_class(unreal.MoodTrustComponent).set_editor_property("person_id", name)
+    return person
+
+
+def someone(label):
+    return next(actor for actor in editor.get_all_level_actors() if actor.get_actor_label() == label)
+
+
+def chess(x=3400, y=-3450):
+    """The old man at his table at the edge of the tea garden, and a chair across from him."""
+    old = at_their_post("Ihsan", "İhsan", x + 30, y, TERRACE, 180, sits=True)
+    table = spawn(unreal.ChessTable, x, y, TERRACE, folder="Chess")
+    table.get_editor_property("table").set_static_mesh(piece("ChessTable"))
+    table.set_editor_property("piece_meshes", [piece(f"Chess{kind}") for kind in ("Pawn", "Knight", "Bishop", "Rook", "Queen", "King")])
+    table.set_editor_property("mark_mesh", piece("BoardMark"))
+    table.set_editor_property("opponent", old)
+    for side in (52, -52):
+        put("Stool", x + side, y, TERRACE, yaw=side, folder="Chess")
+    put("Cushion", x - 52, y, TERRACE + 44, scale=(0.55, 0.55, 0.6), folder="Chess", dye="#a8382c")
+
+
+def ice_cream(x=2330, y=2790):
+    seller = at_their_post("Yusuf", "Yusuf", x, y, TERRACE, -90)
+    stand = spawn(unreal.IceCreamSeller, x, y, TERRACE, folder="Ice cream")
+    stand.get_editor_property("paddle").set_static_mesh(piece("IcePaddle"))
+    stand.get_editor_property("cone").set_static_mesh(piece("IceCone"))
+    stand.set_editor_property("seller", seller)
+    stand.set_editor_property("customer", someone("Deniz"))
 
 
 def rules():
@@ -723,6 +759,8 @@ bazaar()
 waterfront()
 square()
 people()
+ice_cream()
+chess()
 kaptan()
 sunny_spots()
 mice()
