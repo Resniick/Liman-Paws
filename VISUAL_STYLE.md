@@ -72,6 +72,15 @@ scattering. The sun counts as lower than it stands (`Lower` 0.66), or its road w
 deep and within 26 to 95 cm of anything solid (from the global distance field), both swelling and shrinking with the swash. Bands run
 outward up to 190 cm from walls, posts, hulls and rocks. Sharp crests tear open into foam everywhere, and leave some behind.
 
+**What swims** lies in the water rather than on it. The cat and the boat ride the same swell (`LimanSwell` in C++ has the same numbers as
+`Tools/liman_waves.py`, and a test compares them). Water this clear hides nothing at a hand's depth, so whatever is just under the surface
+away from any shore gets a turquoise veil, up to 0.78 at 17 cm, and a line of foam 2 cm wide where it breaks the surface.
+
+**Under water** (`M_UnderWater`, a post-process material on the cat's camera): red fades first (0.0034 per cm, against 0.00085 for green and
+0.00068 for blue) towards turquoise above and deep blue below. Rays of light hang from the surface, everything sways by 0.2 % of the picture,
+and looking up steeper than about 40° one sees the sky through a round window. Past its rim the surface is a mirror. On the sand grow
+meadows of sea grass, painted and planted by one formula.
+
 ## 2. Particles
 
 Niagara systems in `/Game/Effects`, written as a few lines of shader code each.
@@ -195,6 +204,14 @@ below, any direction, tilted up to 4° (what hangs over a rail faces away from i
 
 Bougainvillea has petals in six colors, from coral to violet, and oleander on the capes in three.
 
+**The country** outside the towns is one land of 100 tiles, 28 x 36 m to 260 m wide, with one material (`M_Land`): meadow, forest floor, sand and
+earth, by what is painted on its corners, and limestone in layers wherever it is steep. Where two of them meet, whatever stands up most comes
+through. Trees stand in groups with clearings: 305 stone pines, 719 red pines, 203 oaks, 134 cypresses and 107 olive trees. Everything smaller
+than a bush grows around the camera (`AUndergrowth`): 11 kinds, by the ground they need, the same plant in the same place every time.
+
+Dunes are 1 to 4 m high, with ripples 3 cm wide between tufts of beach grass. Paws leave prints that last two and a half minutes, or five seconds
+where waves reach.
+
 Seven palms and five more olive trees in town stand by themselves. Plants on the hills cast no shadow, and are darker to make up for it. Beyond
 30 m leaves stand still.
 
@@ -275,3 +292,14 @@ Qualities 1 to 3 draw the world smaller when the card cannot keep up, down to 42
 - Umbrellas sway, but their shadows do not
 
 Low and medium quality have no volumetric fog, as is Unreal's default, so the sun draws no rays there.
+
+On 28 December 2026, with the bay, the city, the traffic and the wood, at quality 2. The computer was slower that evening, so version 1.0 was measured
+again right before:
+
+| Place | 1.0 | With the new land |
+|---|---|---|
+| The start, quay, bazaar, square, pier | 51, 47, 49, 49, 49 | 52, 48, 50, 50, 50 |
+| The beach, wood, city, avenue | | 52, 52, 57, 60 |
+
+Trees sway, but their shadows do not. That is what took the wood from 44 to 52. To find out what something costs, `LimanScreen.Look` reads `hide`, `cmd`
+and `speed` lines from `Saved/look.txt`.

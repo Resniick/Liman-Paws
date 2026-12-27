@@ -22,6 +22,7 @@ public:
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 	virtual FReply OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply OnMouseButtonDoubleClick(const FGeometry& Geometry, const FPointerEvent& Event) override { return OnMouseButtonDown(Geometry, Event); }
 
 private:
@@ -34,6 +35,7 @@ private:
 	TSharedRef<SWidget> MakeMissionLine(int32 Index, const FBookMission& Mission);
 	TSharedRef<SWidget> MakeMissionText(const FBookMission& Mission);
 	TSharedRef<SWidget> MakeMap(const FBookView& View, const ALimanGameMode& Mode);
+	/** Who is on the part of the map that is shown. On the whole of it, only those who matter now. */
 	TSharedRef<SWidget> MakePeople(const FBookView& View);
 
 	/** Something to click on, that then calls What. */

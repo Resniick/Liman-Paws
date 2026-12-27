@@ -82,6 +82,7 @@ drop = look("Drop", "return Alpha * smoothstep(1, 0.86, Far) * lerp(0.62, 1, Far
 sheet = look("Sheet", "return Alpha * smoothstep(1, 0.45, Far + (Wave.g - 0.5) * 0.5) * saturate(Wave.r * 1.7 - 0.45 * (1 - Alpha) + 0.25 * Wave.b);",
              "return lerp(float3(0.30, 0.85, 0.90), float3(1.0, 0.98, 0.94) * 1.7, saturate(Wave.r * 1.2 + 0.25)) + float3(1, 0.85, 0.6) * 0.9 * pow(saturate(dot(-Eye, Sun)), 3);", grain=0.55, texture="T_Foam", fade=12.0)
 foam = look("Foam", "return Alpha * smoothstep(1, 0.4, Far + (Wave.g - 0.5) * 0.7) * saturate(0.12 + 1.2 * Wave.r + 0.2 * Wave.g);", "return float3(0.95, 0.98, 0.97) * 1.5;", grain=0.30, floats=True, texture="T_Foam")
+bubble = look("Bubble", "return Alpha * smoothstep(1, 0.9, Far) * saturate(0.16 + pow(Far, 4) + 1.6 * smoothstep(0.32, 0.12, length(From - float2(-0.35, -0.38))));", "return float3(0.75, 1.0, 1.0) * 1.1;")
 ring = look("Ring", """
     float wide = 0.055 + 0.05 * (1 - Alpha);
     float line_ = exp(-pow((Far - 0.82) / wide, 2)) + 0.45 * exp(-pow((Far - 0.58) / wide, 2));
@@ -147,18 +148,26 @@ system("NS_Paddle",
        kind("Rings", ring, {"Particles.Turn": "rand(6.2832)", "Particles.Lifetime": "1.7", "Particles.Position": "Engine.Owner.Position + float3(0, 0, 3)", "Particles.SpriteSize": "float2(18, 18)",
                             "Particles.Color": WHITE.format("0"), **FLAT},
             {"Particles.SpriteSize": "float2(1, 1) * (18 + 150 * pow(Particles.NormalizedAge, 0.8))",
-             "Particles.Color": "float4(Particles.Color.rgb, 0.6 * saturate(Particles.NormalizedAge * 8) * pow(1 - Particles.NormalizedAge, 1.5))"},
+             "Particles.Color": "float4(Particles.Color.rgb, 0.26 * saturate(Particles.NormalizedAge * 8) * pow(1 - Particles.NormalizedAge, 1.5))"},
             rate=3.2, seconds=0.0, flat=True, reach=unreal.Vector(250, 250, 60)),
        kind("Foam", foam, {"Particles.Turn": "rand(6.2832)", "Particles.Lifetime": "1.0 + rand(0.8)", "Particles.Position": "Engine.Owner.Position + float3(0, 0, 2.5) + " + turn("6 + rand(10.0)"),
                            "Particles.Velocity": turn("18 + rand(16.0)"), "Particles.SpriteSize": "float2(1, 1) * (12 + rand(12.0))", "Particles.Color": WHITE.format("0"), **FLAT},
             {"Particles.Velocity": "Particles.Velocity * saturate(1 - 1.6 * Engine.DeltaTime)", "Particles.Position": MOVE, "Particles.SpriteSize": "Particles.SpriteSize + float2(1, 1) * 14 * Engine.DeltaTime",
-             "Particles.Color": "float4(Particles.Color.rgb, 0.7 * saturate(Particles.NormalizedAge * 8) * (1 - Particles.NormalizedAge))"},
+             "Particles.Color": "float4(Particles.Color.rgb, 0.42 * saturate(Particles.NormalizedAge * 8) * (1 - Particles.NormalizedAge))"},
             rate=11.0, seconds=0.0, flat=True, reach=unreal.Vector(250, 250, 60)),
        # The paws throw up drops, a few with every stroke.
        kind("Drops", drop, {"Particles.Turn": "rand(6.2832)", "Particles.Lifetime": "0.35 + rand(0.3)", "Particles.Position": "Engine.Owner.Position + " + turn("6 + rand(9.0)"),
                             "Particles.Velocity": turn("20 + rand(75.0)") + " + float3(0, 0, 90 + rand(160.0))", "Particles.SpriteSize": f"float2(1, 1.1) * 0.7 * {DROPS}", "Particles.Color": WHITE.format("1")},
             {"Particles.Velocity": FALL, "Particles.Position": MOVE, "Particles.Color": "float4(Particles.Color.rgb, 0.9 * (1 - pow(Particles.NormalizedAge, 4)))"},
-            rate=75.0, seconds=0.0, reach=unreal.Vector(250, 250, 160)))
+            rate=30.0, seconds=0.0, reach=unreal.Vector(250, 250, 160)))
+# A cat that swims under water lets go of a little air. Bubbles wobble on their way up, and grow.
+system("NS_Bubbles",
+       kind("Bubbles", bubble, {"Particles.Turn": "rand(6.2832)", "Particles.Phase": "rand(6.2832)", "Particles.Lifetime": "0.7 + rand(0.8)", "Particles.Position": "Engine.Owner.Position + " + turn("1 + rand(4.0)"),
+                                "Particles.Velocity": turn("4 + rand(8.0)") + " + float3(0, 0, 30 + rand(26.0))", "Particles.SpriteSize": "float2(1, 1) * (0.7 + 2.0 * pow(rand(1.0), 2))", "Particles.Color": WHITE.format("0")},
+            {"Particles.Position": "Particles.Position + (Particles.Velocity + float3(sin(Particles.Age * 9 + Particles.Phase), cos(Particles.Age * 8 + Particles.Phase), 0) * 9) * Engine.DeltaTime",
+             "Particles.SpriteSize": "Particles.SpriteSize * (1 + 0.35 * Engine.DeltaTime)",
+             "Particles.Color": "float4(Particles.Color.rgb, 0.8 * saturate(Particles.NormalizedAge * 6) * saturate((1 - Particles.NormalizedAge) * 5))"},
+            rate="9 * step(0.35, frac(Engine.Time * 0.55))", seconds=0.0, reach=unreal.Vector(200, 200, 200)))
 
 # Where waves hit the quay, the pier and the rocks: four metres of wall along Y, that stands on the +X side. The waves themselves say when, with the
 # same formula as the water. `HIT` is how hard the sea hits right now. Only the highest crests do: each place is hit about every 25 seconds, and half the

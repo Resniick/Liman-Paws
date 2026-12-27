@@ -10,16 +10,16 @@ UGameInstance
  └─ UMusicDirectorSubsystem  picks tracks, reacts to the mission's mood
 
 ACatCharacter : ACharacter
- ├─ UCatMovementComponent    walk, brisk walk, stalk, sprint, jump;  climb, swim, glide (later)
+ ├─ UCatMovementComponent    walk, brisk walk, stalk, sprint, jump
  ├─ UCatBalanceComponent     keeps the cat on rails, beams and bollards
  ├─ UCatBehaviorComponent    meow, purr, groom, swipe;  OnMeow, OnPurr, OnHiss, OnSwipe
  ├─ UCatStaminaComponent
  ├─ UCatPoseComponent        poses the placeholder cat from its movement
  ├─ UInteractionComponent    finds the IInteractable in front of the cat
- ├─ UCatSwimComponent        (later) breath, diving, underwater pounce
- └─ UCatGliderComponent      (later) launch, lift, updrafts
+ ├─ UCatSwimComponent        floats on the waves, breath, diving where one looks, clambers out
+ └─ UCatTracksComponent      paw prints in sand
 
-IInteractable                people, trinkets;  pushables, glider mount (later)
+IInteractable                people, trinkets, ARide (ACar, ATinyBoat, AHangGlider), chess
 
 IMissionObjective
  └─ UMissionObjectiveBase    what a mission data asset holds
@@ -28,7 +28,13 @@ IMissionObjective
      └─ Standoff                 (later)
 
 AHumanCharacter + UMoodTrustComponent
-ARivalCat, AStrayDog, AMouse, AFish, AUpdraftVolume   (later)
+ARivalCat, AStrayDog, AMouse, ASeaFish, AWildAnimal, AButterflies
+
+ATram                        a floor that moves: the cat walks on and off, and is carried by UE's movement bases
+ATraffic                     every other car, truck and moped on the road, in one actor
+ATunnel                      takes who enters one end of the map out at the other
+AUndergrowth                 grass, ferns, flowers and sea grass, grown around the camera
+LimanSwell                   the waves of the sea as the shader draws them, for whatever floats
 ```
 
 ## One pet, from button to save file

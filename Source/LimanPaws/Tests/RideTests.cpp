@@ -50,7 +50,7 @@ bool FBoatTest::RunTest(const FString&)
 	Game.Push(0.f, 1.f, 3.f);
 	TestTrue(FString::Printf(TEXT("Throttle and rudder take it out (%s, %.0f)"), *Game.Boat->GetActorLocation().ToCompactString(), Game.Boat->GetActorRotation().Yaw),
 		Game.Boat->GetActorLocation().X > Moored.X + 400.f && Game.Boat->GetActorRotation().Yaw < 45.f);
-	TestTrue(TEXT("with the cat in it"), FVector::Dist2D(Game.Cat->GetActorLocation(), Game.Boat->GetActorLocation()) < 60.f);
+	TestTrue(TEXT("with the cat in it"), FVector::Dist(Game.Cat->GetActorLocation(), Game.Boat->GetSeatPlace()) < 15.f);
 	TestEqual(TEXT("on the water"), static_cast<float>(Game.Boat->GetActorLocation().Z), Game.Surface, 1.f);
 
 	Game.Boat->SetActorRotation(FRotator(0.f, 180.f, 0.f));

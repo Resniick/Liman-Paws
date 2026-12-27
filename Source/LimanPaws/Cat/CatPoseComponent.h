@@ -86,6 +86,7 @@ public:
 	bool bSits = false;
 
 	const FCatPose& GetPose() const { return Shown; }
+	const FCatPoseInput& GetInput() const { return Input; }
 
 	/** Where the paws are, or are going. */
 	const FCatSteps& GetSteps() const { return Steps; }
@@ -104,6 +105,9 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	/** The cat has been taken to another place, and nobody is to notice: the paws go along as they are. */
+	void Carry(const FTransform& Change);
 
 private:
 	UFUNCTION()
@@ -160,10 +164,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCatSwimComponent> Swim;
 
-	/** The legs paddle instead of stepping. */
-	void Paddle();
+	/** Strokes instead of steps, and how the body lies in the water. */
+	void Paddle(float DeltaTime);
 
-	float Swimming = 0.f; // 0 on land, 1 in the water
 	TWeakObjectPtr<const AActor> LookingAt;
 	FCatPose Shown;
 	FCatPoseInput Input;

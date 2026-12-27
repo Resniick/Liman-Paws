@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "World/Swell.h"
 
 AWaterReturnVolume::AWaterReturnVolume()
 {
@@ -67,14 +68,26 @@ bool AWaterReturnVolume::SurfaceAt(const UWorld& World, const FVector& Place, fl
 	for (TActorIterator<AWaterReturnVolume> It(&World); It; ++It)
 	{
 		const FBox Box = It->Water->Bounds.GetBox();
-		// A cat that floats is partly above it.
-		if (Box.IsInsideXY(Place) && Place.Z > Box.Min.Z && Place.Z < Box.Max.Z + 25.f)
+		// A cat that floats is partly above it, and a wave lifts it higher.
+		if (Box.IsInsideXY(Place) && Place.Z > Box.Min.Z && Place.Z < Box.Max.Z + (It->bWaves ? 75.f : 25.f))
 		{
 			OutSurface = Box.Max.Z;
 			return true;
 		}
 	}
 	return false;
+}
+
+float AWaterReturnVolume::WaveAt(const UWorld& World, const FVector& Place, float InSeconds)
+{
+	for (TActorIterator<AWaterReturnVolume> It(&World); It; ++It)
+	{
+		if (It->bWaves && It->Water->Bounds.GetBox().IsInsideXY(Place))
+		{
+			return LimanSwell::HeightAt(FVector2D(Place), World.GetTimeSeconds() + InSeconds);
+		}
+	}
+	return 0.f;
 }
 
 void AWaterReturnVolume::HandleEntered(UPrimitiveComponent* Component, AActor* Other, UPrimitiveComponent* OtherComponent, int32 BodyIndex, bool bFromSweep, const FHitResult& Hit)

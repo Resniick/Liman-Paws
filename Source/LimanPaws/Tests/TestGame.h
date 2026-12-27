@@ -102,9 +102,9 @@ struct FTestGame
 	/** Changes level if the game asked for it, as the engine does between frames. */
 	bool Travel() const
 	{
-		UWorld* Before = Instance->GetWorld();
+		const TWeakObjectPtr<UWorld> Before = Instance->GetWorld(); // The new level can lie where the old one was in memory.
 		GEngine->TickWorldTravel(*Instance->GetWorldContext(), 1.f);
-		return Instance->GetWorld() != Before;
+		return Instance->GetWorld() != Before.Get();
 	}
 
 	/** Runs the level. EachFrame is called before every frame. */

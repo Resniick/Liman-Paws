@@ -39,6 +39,12 @@ struct FCatPoseInput
 	float PawAir[4] = {};
 
 	float Air = 0.f;
+	float Swim = 0.f;          // held up by water: long strokes, and the tail streaming behind
+	float Dive = 0.f;          // under it: a wave through the whole body, like an otter
+	float Stroke = 0.f;        // radians through one stroke
+	float Effort = 0.f;        // 0 drifting, 1 swimming, more when it darts
+	float Tilt = 0.f;          // degrees the nose points up, in water
+	float Bank = 0.f;          // degrees the right side goes down, in water
 	float Crouch = 0.f;
 	float Loaf = 0.f;
 	float Groom = 0.f;

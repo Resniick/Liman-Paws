@@ -251,7 +251,8 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Body.Pose.Lids = LidsAt(In);
 	const FCatGait Gait = In.Climb > 0.f ? ClimbGait(In.Speed) : GaitAt(In.Speed);
 	const float Pull = In.Climb * FMath::Min(In.Speed / 60.f, 1.f); // up a wall, and not only hanging there
-	const float Ground = 1.f - In.Air;
+	const float Swim = In.Swim, Dive = In.Swim * In.Dive;
+	const float Ground = (1.f - In.Air) * (1.f - Swim);
 	const float Seated = FMath::Max(In.Groom, In.Sit);
 	const float Still = FMath::Max(In.Loaf, Seated);
 	const FVector2D Over = In.Over * Ground * (1.f - Seated * (1.f - In.Loaf)) * (1.f - In.Purr); // Against a leg, the leg decides.
@@ -261,7 +262,8 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	const float Climb = FMath::RadiansToDegrees(FMath::Atan2(In.VerticalSpeed, In.Speed + 150.f)) * In.Air; // the body follows the way it flies
 	const float Gather = In.Gather * Ground * (1.f - Still) * (1.f - 0.6f * Gallop) * (1.f - 0.6f * In.Squash) * (1.f - 0.5f * In.Crouch);
 	const float Wiggle = FMath::Square(Gather) * Wave(In.Time * 24.f); // the rump, just before a high jump
-	const float Bend = FMath::Clamp(In.TurnRate / 300.f, -1.f, 1.f) * 20.f * (1.f - Still);
+	const float Bend = FMath::Clamp(In.TurnRate / 300.f, -1.f, 1.f) * (20.f + 22.f * Swim) * (1.f - Still);
+	const float Effort = 0.35f + 0.65f * In.Effort; // Even one that drifts keeps moving a little.
 	const float Breath = Wave(In.Time * 1.9f);
 
 	// The middle of the back: height, sway and tilt.
@@ -279,6 +281,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Lift += Walk * 0.35f * Crest(S, 0.05f, 2.f) + Trot * -0.9f * Crest(S, 0.16f, 2.f) + Gallop * (2.9f * Crest(S, 0.36f) + 0.7f * Crest(S, 0.36f, 2.f));
 	float Pitch = Walk * 1.3f * Crest(S, 0.05f, 2.f) + Gallop * 8.f * Crest(S, 0.25f) + FMath::Clamp(Climb * 0.72f, -20.f, 52.f) + Gather * 8.f;
 	Pitch = FMath::Lerp(Pitch, 28.f + 8.f * (1.f - In.Groom), Seated * (1.f - In.Loaf));
+	Pitch += Dive * Effort * 6.f * Wave(In.Stroke);
 	const float Lean = In.Purr * In.RubSide;
 	const float Sway = -Walk * 0.9f * Crest(S, 0.3f) * (1.f - 0.6f * Balance) + Lean * 1.6f + float(Over.Y);
 	const float Waver = Balance * (1.6f * Wave(In.Time * 3.1f) + 1.1f * Wave(In.Time * 5.3f)); // never quite still up there
@@ -288,9 +291,11 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	float Arch = Gallop * (31.f * Crest(S, 0.86f) + 5.f) + In.Squash * 10.f + Gather * 12.f + In.Purr * 5.f * (1.f - Still) - Rise * 10.f - In.Crouch * 4.f + Bunch * 24.f + In.Climb * 3.f + Pull * 15.f * Crest(S, 0.95f);
 	Arch += FMath::Max(In.Groom * 24.f, In.Sit * 14.f) * (1.f - In.Loaf) + In.Loaf * 6.f;
 	Arch += Bristle * 74.f;
-	const float ChestYaw = Bend * 0.6f + Walk * 5.f * Crest(S, 0.25f);
-	const float ChestRoll = Walk * 3.5f * Crest(S, 0.55f);
-	const float HipYaw = -Bend * 0.6f + Walk * 7.f * Crest(S, 0.f) + Wiggle * 7.f;
+	Arch += Dive * Effort * 21.f * Wave(In.Stroke + 1.1f) + (Swim - Dive) * 3.f * Wave(In.Stroke);
+	const float Paddling = (Swim - Dive) * Wave(In.Stroke); // it rolls into every stroke
+	const float ChestYaw = Bend * 0.6f + Walk * 5.f * Crest(S, 0.25f) + Paddling * 4.f;
+	const float ChestRoll = Walk * 3.5f * Crest(S, 0.55f) + Paddling * 5.f;
+	const float HipYaw = -Bend * 0.6f + Walk * 7.f * Crest(S, 0.f) + Wiggle * 7.f - Paddling * 6.f;
 	const float HipRoll = Walk * 5.5f * Crest(S, 0.3f) + Trot * 1.5f * Crest(S, 0.16f);
 
 	const FVector& Pivot = RestBones[spine2].Joint;
@@ -310,12 +315,14 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Carry += Gather * (6.f + FMath::Min(float(In.Look.Pitch), 0.f) * 1.1f); // stretches down to look over an edge
 	Carry += -14.f * In.Groom * (1.f - In.Loaf) - 4.f * In.Loaf + 8.f * In.Purr * (1.f - Still);
 	Carry -= 8.f * In.Climb; // Along the wall, not out from it.
+	Carry = FMath::Lerp(Carry, FMath::Lerp(-10.f, -34.f - 7.f * Effort * Wave(In.Stroke - 0.5f), In.Dive), Swim); // stretched forward, and further under water
 	Carry -= In.HeadLower + 24.f * Bristle * (1.f - In.Rear); // head down, eyes up
 	const FQuat Level = Turn(0.f, In.HeadAside * 0.75f) * FQuat::Slerp(Body.Turned(chest), Turn(0.f, Bend * 0.9f), 0.65f);
 	const FRotator Glance(4.f * Wave(In.Time * 0.37f), 9.f * Wave(In.Time * 0.53f) * Wave(In.Time * 0.21f), 0.f); // looks around a little
 	FQuat Face = Turn(Rise * 8.f, Bend * 1.5f) * (In.Look + Glance * (1.f - FMath::Max(FMath::Max3(Gallop, In.Crouch, In.Groom), Gather))).Quaternion();
 	Face *= Turn(Walk * 1.6f * Crest(S, 0.1f, 2.f) - 3.f * In.Crouch, 0.f, 0.f);
 	Face *= Turn(-7.f * In.Purr, Lean * 10.f, Lean * 24.f + In.Purr * 5.f * Wave(In.Time * 1.6f));
+	Face = Turn(-In.Tilt * 0.75f * (Swim - Dive) + Dive * (4.f - 5.f * Effort * Wave(In.Stroke))) * Face; // level, whatever the body does
 	Face = Turn(0.f, In.HeadAside) * Face;
 	Face = Turn(14.f * In.Recoil, 55.f * In.Recoil, 25.f * In.Recoil) * Face; // knocked round
 	Face = FQuat::Slerp(Face, Turn(-42.f + 7.f * Wave(In.Time * 7.f), 14.f, 12.f), In.Groom * (1.f - In.Loaf));
@@ -336,7 +343,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	{
 		const float Side = FMath::Sign(RestBones[Ear].Joint.Y);
 		const float Flick = FMath::Pow(FMath::Max(Wave(In.Time * 0.9f + Side * 1.7f), 0.f), 60.f) * Wave(In.Time * 38.f);
-		Body.Hang(Ear, head, Face * Turn(26.f * Gallop + 12.f * In.Crouch + 5.f * In.Purr + 14.f * Flick + 30.f * In.Recoil, 0.f, Side * (10.f * In.Crouch + 8.f * In.Purr) + Side * 24.f * FMath::Max(In.Arch, In.Recoil)));
+		Body.Hang(Ear, head, Face * Turn(26.f * Gallop + 10.f * Swim + 18.f * Dive + 12.f * In.Crouch + 5.f * In.Purr + 14.f * Flick + 30.f * In.Recoil, 0.f, Side * (10.f * In.Crouch + 8.f * In.Purr) + Side * 24.f * FMath::Max(In.Arch, In.Recoil)));
 	}
 
 	// Legs.
@@ -382,6 +389,20 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		const FVector Leaping = FMath::Lerp(Top, Rise > 0.f ? Rising : Falling, FMath::Abs(Rise));
 		Ball = FMath::Lerp(Ball, Joint + Middle.RotateVector(Leaping), In.Air);
 
+		// In water: at the surface the front paws take turns, reaching out ahead and pulling down and back, and the hind paws kick
+		// behind. Under water they do so in pairs, with the wave that goes through the body, and lie along it in between.
+		if (Swim > 0.f)
+		{
+			const float Left = Index % 2 == 0 ? 0.f : UE_PI;
+			const float Turnwise = In.Stroke + (bFront ? 0.f : 2.1f) + Left, Together = In.Stroke + (bFront ? 0.f : 2.4f) + 0.12f * Left;
+			const float Wide = FMath::Lerp(0.55f, 1.f, FMath::Min(In.Effort, 1.f));
+			const FVector Paddle = bFront ? FVector(3.5f + 8.5f * Wide * FMath::Cos(Turnwise), 0.5f * Side, -10.5f + 4.5f * Wide * FMath::Sin(Turnwise))
+				: FVector(-9.f + 8.f * Wide * FMath::Cos(Turnwise), 0.8f * Side, -11.f + 4.f * Wide * FMath::Sin(Turnwise));
+			const FVector Kick = bFront ? FVector(-0.5f + 12.f * Wide * FMath::Cos(Together), (1.5f + 2.f * Wide * FMath::Max(-FMath::Sin(Together), 0.f)) * Side, -6.5f + 5.f * Wide * FMath::Sin(Together))
+				: FVector(-14.5f + 3.5f * Wide * FMath::Cos(Together), 0.8f * Side, -5.f + 7.f * Wide * FMath::Sin(Together));
+			Ball = FMath::Lerp(Ball, Joint + Middle.RotateVector(FMath::Lerp(Paddle, Kick, In.Dive)), Swim);
+		}
+
 		// Sitting: hind paws forward beside the belly. Loafing: everything folded away under the fur.
 		const FVector Sitting = bFront ? FVector(Joint.X + 0.5f, 2.f * Side, RestBall.Z) : FVector(-5.2f, 4.6f * Side, 1.f);
 		Ball = FMath::Lerp(Ball, Sitting, Seated * Ground);
@@ -396,7 +417,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 			Ball = FMath::Lerp(Ball, Joint + FVector(15.f, -2.f, -1.f - 11.f * In.Rear), In.Swipe * (1.f - In.Loaf)); // down at a face, when reared
 		}
 		Ball = FMath::Lerp(Ball, Folded, In.Loaf);
-		const float Floor = In.Air >= 1.f ? -200.f : FMath::Min(float(In.Paws[Index].Z), 0.f) * (1.f - Still); // lower than the cat on a step down
+		const float Floor = In.Air >= 1.f || Swim > 0.5f ? -200.f : FMath::Min(float(In.Paws[Index].Z), 0.f) * (1.f - Still); // lower than the cat on a step down
 		Ball.Z = FMath::Max(Ball.Z, Floor + 0.7);
 
 		// The foot leans with the leg: heel up behind the cat, toes up in front. It folds while it swings.
@@ -440,6 +461,7 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 	Blend(Tail, { 7.f, 1.f, 5.f, 0.f }, In.Climb);
 	Blend(Tail, { 20.f - 30.f * Rise, 2.f, 6.f, 0.f }, In.Air);
 	Blend(Tail, { 80.f, 2.f, 20.f, 0.f }, In.Purr * (1.f - Still));
+	Blend(Tail, { FMath::Lerp(2.f, 0.f, In.Dive), 0.f, 0.f, 0.f }, Swim);
 	Blend(Tail, { -32.f, 4.f, 2.f, 25.f }, Still);
 	Blend(Tail, { 74.f, -9.f, -14.f, 0.f }, Bristle); // up and over
 	const FQuat Seat = FQuat::Slerp(FQuat::Identity, Body.Turned(pelvis), 0.45f * (1.f - Still));
@@ -457,7 +479,8 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		if (Segment > 0)
 		{
 			Height += Segment < 5 ? Tail.Curl : Tail.Hook;
-			Height += Gallop * 9.f * Wave(S * UE_TWO_PI - Segment * 0.7f);
+			Height += Gallop * 9.f * Wave(S * UE_TWO_PI - Segment * 0.7f) + Dive * Effort * 10.f * Wave(In.Stroke - 1.2f - Segment * 0.62f);
+			Sideways += (Swim - Dive) * Effort * 9.f * Wave(In.Stroke * 0.5f - Segment * 0.6f) - Swim * FMath::Clamp(In.TurnRate / 300.f, -1.f, 1.f) * 7.f;
 			Sideways += Weight * 0.5f + Tail.Wrap - Swing * 0.28f + Round * Tip + Aside * 0.05f;
 		}
 		// Waves run down the tail: a slow one of its own, sometimes more and sometimes less, and one from the hips with every step.
@@ -469,13 +492,24 @@ FCatPose CatPose::Compute(const FCatPoseInput& In)
 		const float A = FMath::DegreesToRadians(Height + Bob), B = FMath::DegreesToRadians(Sideways + Lazy + Flick + Twitch + Hips);
 		FVector Along = Seat.RotateVector(FVector(-FMath::Cos(A) * FMath::Cos(B), FMath::Cos(A) * FMath::Sin(B) + FMath::Sin(A) * FMath::Sin(B) * 0.6f, FMath::Sin(A))).GetSafeNormal();
 		const FVector At = Segment == 0 ? Body.Carry(pelvis, RestBones[tail1].Joint) : Body.Carry(Bone - 1, RestBones[Bone].Joint);
-		if (In.Air < 1.f)
+		if (In.Air < 1.f && Swim < 0.5f)
 		{
 			Along = AboveFloor(Along, At.Z, 3.4f, 1.5f);
 		}
 		Twist = FQuat::FindBetweenNormals(Before, Along) * Twist;
 		Before = Along;
 		Body.Place(Bone, At, Twist);
+	}
+
+	// In water it turns as a whole, about its middle.
+	if (Swim > 0.f)
+	{
+		const FQuat Lies = Turn(In.Tilt * Swim, 0.f, In.Bank * Swim);
+		for (FTransform& Bone : Body.Pose.Bones)
+		{
+			Bone.SetLocation(Pivot + Lies.RotateVector(Bone.GetLocation() - Pivot));
+			Bone.SetRotation(Lies * Bone.GetRotation());
+		}
 	}
 
 	// A pounce or a blow moves the cat as a whole, about its hind paws.

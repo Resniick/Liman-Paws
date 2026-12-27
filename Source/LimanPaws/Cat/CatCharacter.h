@@ -16,6 +16,7 @@ class UCatMovementComponent;
 class UCatPoseComponent;
 class UCatStaminaComponent;
 class UCatSwimComponent;
+class UCatTracksComponent;
 class UCatVoiceComponent;
 class UInteractionComponent;
 class USpringArmComponent;
@@ -58,6 +59,9 @@ public:
 	/** Looks from further away and a little higher, in cm, from something larger than a cat. 0 is as usual. */
 	void StandBack(float Away, float Up = 0.f, float Wider = 0.f);
 	void Unsettle(const FVector& DownAt);
+
+	/** Takes it to another place that looks the same, in the middle of what it is doing: its speed, its view and its paws go along. */
+	void Carry(const FTransform& Change);
 	bool IsSettled() const { return bSettled; }
 
 	virtual void PostInitializeComponents() override;
@@ -74,6 +78,9 @@ private:
 
 	/** Closer the further up it looks, so that the ground never pushes it into the cat. */
 	void PlaceCamera(); // degrees
+
+	/** While the cat floats or sits in a boat, the camera does not dip into the water, however far up one looks. */
+	void KeepCameraDry();
 
 	/** Follows the outline of someone's legs with one side against them. */
 	void RubAgainst(const AActor& Who, float DeltaSeconds);
@@ -120,6 +127,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Cat")
 	TObjectPtr<UCatSwimComponent> Swim;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cat")
+	TObjectPtr<UCatTracksComponent> Tracks;
 
 	UPROPERTY()
 	TObjectPtr<UCatControls> Controls;

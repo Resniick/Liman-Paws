@@ -70,7 +70,7 @@ protected:
 	virtual void Boarded() {}
 	virtual void Left() {}
 
-	FVector GetSeatPlace() const;
+	virtual FVector GetSeatPlace() const;
 
 	/** Lets the rider go without looking for a place to put it. */
 	void Release();

@@ -231,6 +231,85 @@ def sand():
     return t, c, 0.95 + 0 * height, height, pebble, t.shade(height, 0.8)
 
 
+def _streaks(t, grain, seed, ways):
+    """Thin things that lie across each other in many directions: how high each place is, and the number of the layer that is on top. Slanting a
+    picture by a whole number keeps it seamless."""
+    top, who = np.full(t.x.shape, -1.0, np.float32), np.zeros(t.x.shape, np.float32)
+    for i, (lean, flip) in enumerate(ways):
+        field = t.noise(grain if not flip else grain[::-1], seed + i * 7)
+        curl = [(t.clouds(17, 2, seed + i * 7 + k) - 0.5) * 24 for k in (1, 2)]    # none of them is straight
+        field = t.bend(field, lean * t.y + curl[0], curl[1]) if not flip else t.bend(field, curl[0], lean * t.x + curl[1])
+        field = field + 0.35 * (t.clouds(9, 2, seed + i * 7 + 3) - 0.5)
+        who = np.where(field > top, i, who)
+        top = np.maximum(top, field)
+    return top, who
+
+
+def grass():
+    """A meadow in late summer from above: short blades in every direction, dry ones among the green, clover and a little earth."""
+    t = Tile(300)
+    blades, who = _streaks(t, (0.75, 6.5), 401, [(0, 0), (1, 0), (-1, 0), (0, 1), (1, 1), (-1, 1), (2, 0), (-2, 1)])
+    lush = t.clouds(70, 5, 402)
+    clump = t.clouds(16, 4, 403)
+    height = 3.2 * (blades - 0.5) + 2.6 * clump
+    fresh, dry = color("#6f8a34"), color("#b7a35c")
+    share = np.clip(0.36 + 0.55 * (0.5 - lush) + 0.55 * (each(who.astype(int), 5) - 0.5) + 0.7 * (t.noise(4, 404) - 0.5), 0, 1)
+    c = tint(mix(np.broadcast_to(fresh, t.x.shape + (3,)), dry, share), 0.42 + 0.95 * step(0.45, 0.95, blades) + 0.30 * (clump - 0.5), (t.clouds(30, 3, 405) - 0.5) * 0.4)
+    c = mix(c, tint(color("#6a553a"), 0.7 + 0.5 * t.noise(0.9, 406)), step(0.60, 0.50, blades) * step(0.56, 0.74, t.clouds(22, 4, 407)) * 0.85)
+    leaf, edge, _ = t.cells(3.4, 41, 0.9)                             # clover lies low between the blades
+    clover = step(0.1, 0.5, edge) * step(0.66, 0.72, t.clouds(38, 3, 408)) * step(0.74, 0.60, blades)
+    c = mix(c, tint(color("#4d7a35"), each(leaf, 2, 0.7, 1.3)), clover * 0.8)
+    return t, c, 0.86 + 0 * height, height, lush, t.shade(height, 0.7, 2.5)
+
+
+def forest():
+    """The floor of a pine wood: a carpet of needles, cones and leaves that fell last year, moss where it is damp."""
+    t = Tile(300)
+    needles, who = _streaks(t, (0.42, 9.0), 431, [(0, 0), (1, 0), (-1, 0), (0, 1), (1, 1), (-1, 1), (2, 1), (-2, 0), (3, 0)])
+    lumps = t.clouds(28, 5, 432)
+    c = tint(color("#7d5a38"), 0.45 + 0.90 * step(0.50, 0.95, needles) + 0.3 * (lumps - 0.5), (each(who.astype(int), 3) - 0.5) * 0.45 + (t.clouds(12, 3, 433) - 0.5) * 0.3)
+    height = 1.3 * (needles - 0.5) + 3.0 * lumps
+    leaf, edge, (ox, oy) = t.cells(7.5, 43, 0.95)
+    turn = each(leaf, 1, 0, 6.28)
+    u, v = ox * np.cos(turn) + oy * np.sin(turn), oy * np.cos(turn) - ox * np.sin(turn)
+    shape = step(1.0, 0.86, np.hypot(u / each(leaf, 2, 2.4, 3.6), v / each(leaf, 3, 1.1, 1.9))) * step(0.52, 0.56, each(leaf, 4))
+    rib = np.exp(-(v / 0.10) ** 2)
+    c = mix(c, tint(color("#9a6b3a"), each(leaf, 5, 0.6, 1.35) * (1 - 0.25 * rib), each(leaf, 6, -0.3, 0.35)), shape)
+    height = height + shape * (0.9 + 0.35 * np.abs(v))
+    moss = step(0.60, 0.76, t.clouds(26, 5, 434) + 0.16 * (t.clouds(4, 3, 435) - 0.5))
+    c = mix(c, tint(color("#5d7030"), 0.55 + 0.9 * t.clouds(1.6, 3, 436)), moss * (1 - 0.6 * shape))
+    height = height + moss * (1.2 + 0.8 * t.clouds(2.2, 3, 437))
+    return t, c, 0.93 - 0.08 * shape, height, moss, t.shade(height, 0.6, 2.2)
+
+
+def earth():
+    """Bare ground that many have walked on: packed earth, grit and small stones."""
+    t = Tile(300)
+    soft = t.clouds(34, 6, 451)
+    who, edge, _ = t.cells(4.6, 45, 0.95)
+    size = each(who, 1)
+    stone = step(0.0, 0.7, edge - 1.5 * (1 - size) - 0.35) * step(0.62, 0.70, size + 0.25 * (t.clouds(40, 3, 452) - 0.5))
+    grit = t.noise(0.7, 453)
+    height = 2.2 * soft + 0.25 * grit + stone * (0.6 + 0.9 * np.minimum(edge, 1.6) / 1.6) + (t.clouds(6, 4, 454) - 0.5) * 0.7
+    c = tint(color("#a08259"), 0.74 + 0.30 * soft + 0.22 * grit, (t.clouds(50, 4, 455) - 0.5) * 0.35)
+    c = mix(c, tint(color("#aaa08e"), each(who, 2, 0.6, 1.25), each(who, 3, -0.25, 0.3)), stone)
+    return t, c, 0.95 - 0.12 * stone, height, stone, t.shade(height, 0.6, 2.4)
+
+
+def asphalt():
+    """A road that has been driven on for years: small stones in tar, polished a little, with a few cracks that were filled."""
+    t = Tile(400)
+    who, edge, _ = t.cells(1.15, 47, 0.9)
+    stone = step(0.02, 0.22, edge)
+    old = t.clouds(90, 5, 471)
+    c = tint(color("#5a5a5c"), mix(0.42, each(who, 1, 0.70, 1.30), stone) * (0.86 + 0.28 * old), each(who, 2, -0.10, 0.16))
+    _, wide, _ = t.cells(170, 48, 0.95)
+    crack = step(1.1, 0.4, t.bend(wide, (t.clouds(30, 5, 472) - 0.5) * 50, (t.clouds(30, 5, 473) - 0.5) * 50)) * step(0.55, 0.62, t.clouds(120, 3, 474))
+    c = mix(c, color("#2c2c2e"), 0.8 * crack)
+    height = stone * each(who, 3, 0.05, 0.16) + 0.25 * (old - 0.5) + 0.05 * crack
+    return t, c, mix(0.80 - 0.12 * stone, 0.45, crack), height, crack, t.shade(height, 0.3)
+
+
 def scrub():
     """Hills from afar: dry grass with bushes and pines. The mask is how high things grow."""
     t = Tile(6000)
@@ -335,7 +414,7 @@ def net():
 
 
 ALL = {"Slabs": slabs, "Setts": setts, "Wear": wear, "Rubble": rubble, "Plaster": plaster, "Wood": wood, "Clay": clay, "Iron": iron, "Bark": bark, "Rock": rock, "Stone": stone,
-       "Sand": sand, "Scrub": scrub, "Waves": waves, "Foam": foam, "Cloth": cloth, "Rugs": rugs, "Net": net}
+       "Sand": sand, "Grass": grass, "Forest": forest, "Earth": earth, "Asphalt": asphalt, "Scrub": scrub, "Waves": waves, "Foam": foam, "Cloth": cloth, "Rugs": rugs, "Net": net}
 
 
 def lit(t, c, rough, height, light, pixels=700):

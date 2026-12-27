@@ -279,6 +279,34 @@ bool FBookPagesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMapScaleTest, "LimanPaws.UI.Book.TheMapShowsWhatIsAroundTheCatOrEverything", LimanTestFlags)
+bool FMapScaleTest::RunTest(const FString& Parameters)
+{
+	FLimanBook Book;
+	FBookView View;
+	FMapPlace& Cat = View.Places.AddDefaulted_GetRef();
+	Cat.Kind = FMapPlace::EKind::Cat;
+	Book.Setup({ [&] { return View; }, [](FGameplayTag) { return true; } });
+	const auto Check = [&](const TCHAR* What, const FVector2D& From, const FVector2D& To)
+	{
+		const FBox2D Shown = Book.GetMapWindow();
+		TestTrue(FString::Printf(TEXT("%s: %s"), What, *Shown.ToString()), Shown.Min.Equals(From, 0.001) && Shown.Max.Equals(To, 0.001));
+	};
+	Cat.At = FVector2D(0.4, 0.6);
+	Book.Press(EBookPage::Map);
+	Check(TEXT("Half as wide as the land, with the cat in the middle"), FVector2D(0.15, 0.35), FVector2D(0.65, 0.85));
+	Book.Handle(EMenuInput::Choose);
+	Check(TEXT("Then everything"), FVector2D(0., 0.), FVector2D(1., 1.));
+	Book.Handle(EMenuInput::Choose);
+	Check(TEXT("and back"), FVector2D(0.15, 0.35), FVector2D(0.65, 0.85));
+	Book.ShowWholeMap(true);
+	Book.Close();
+	Cat.At = FVector2D(0.1, 0.98);
+	Book.Press(EBookPage::Map);
+	Check(TEXT("It opens around the cat again, and does not leave the paper"), FVector2D(0., 0.5), FVector2D(0.5, 1.));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBookInGameTest, "LimanPaws.World.Harbor.TheBookStopsTheGameAndGivesItBack", LimanTestFlags)
 bool FBookInGameTest::RunTest(const FString& Parameters)
 {

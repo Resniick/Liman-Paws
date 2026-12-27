@@ -35,7 +35,8 @@ def sheet(folder, name, target, views, distance, size=(640, 560), lens=60, sampl
     """One picture per view. A view is (name, degrees around, degrees up, optional target, optional distance)."""
     scene = bpy.context.scene
     camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
-    camera.data.lens, camera.data.clip_end = lens, 5000
+    camera.data.clip_start = max(0.1, distance / 200)
+    camera.data.lens, camera.data.clip_end = lens, max(5000, distance * 3)
     scene.collection.objects.link(camera)
     scene.camera = camera
     scene.render.engine = "BLENDER_EEVEE"

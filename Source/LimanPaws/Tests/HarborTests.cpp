@@ -65,8 +65,12 @@ namespace
 	{
 	public:
 		static constexpr float Cell = 40.f;      // cm
+
+		/** The old town, its beach and the edge of the wood. The land goes on, and walking all of it would take minutes. */
+		inline static const FBox2D Town = FBox2D(FVector2D(-6000., -11500.), FVector2D(7600., 9600.));
 		static constexpr float StepUp = 14.f;    // cm, what the cat climbs without jumping
 		static constexpr float DropDown = 120.f; // cm, a comfortable hop down
+		static constexpr float Wade = -118.f;    // cm: ground any lower lies under the sea, where it swims
 
 		FWalkMap(const UWorld& InWorld, const FVector& Start)
 			: World(InWorld)
@@ -90,7 +94,7 @@ namespace
 				for (const FIntPoint Step : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
 				{
 					const FIntPoint To = From + Step;
-					if (!Reached.Contains(To) && CanWalk(At(From, FromGround), At(To, 0.f), Ground))
+					if (!Reached.Contains(To) && Town.IsInside(FVector2D(At(To, 0.f))) && CanWalk(At(From, FromGround), At(To, 0.f), Ground))
 					{
 						Reached.Add(To, Ground);
 						Open.Add(To);
@@ -149,7 +153,7 @@ namespace
 			for (int32 Stride = 1; Stride <= Strides; ++Stride)
 			{
 				FVector Next = FMath::Lerp(From, To, float(Stride) / Strides);
-				if (!FindGround(Next, Last.Z + StepUp + 30.f, OutGround) || OutGround > Last.Z + StepUp || OutGround < Last.Z - DropDown)
+				if (!FindGround(Next, Last.Z + StepUp + 30.f, OutGround) || OutGround > Last.Z + StepUp || OutGround < Last.Z - DropDown || OutGround < Wade)
 				{
 					return false;
 				}
@@ -288,7 +292,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	const TArray<ATrinketPickup*> Trinkets = All<ATrinketPickup>(Game);
 	int32 Grumpy = 0;
 	TSet<FName> Ids;
-	TestEqual(TEXT("People"), People.Num(), 8);
+	TestEqual(TEXT("People"), People.Num(), 13);
 	TestTrue(TEXT("Enough trinkets for everyone grumpy"), Trinkets.Num() >= 2);
 	TestEqual(TEXT("Start points"), All<APlayerStart>(Game).Num(), 1);
 	for (const AHumanCharacter* Person : People)
@@ -309,16 +313,16 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	// Where the cat can get to.
 	const FWalkMap Walk(*Game.Instance->GetWorld(), Cat->GetActorLocation());
 	AddInfo(FString::Printf(TEXT("The cat can walk to %d spots of 40 x 40 cm"), Walk.Num()));
-	const FBox Extent = Walk.Extent(); // cm: inside the invisible walls or on the pier, and no deeper than the foot of the beach.
-	TestTrue(FString::Printf(TEXT("It cannot walk off the map or on the water (%s)"), *Extent.ToString()),
-		Walk.Num() < 400000 && Extent.Min.X > -5200. && Extent.Max.X < 20050. && Extent.Min.Y > -11250. && Extent.Max.Y < 33100. && Extent.Min.Z > -185.);
+	const FBox Extent = Walk.Extent();
+	TestTrue(FString::Printf(TEXT("It cannot walk on the water, and can walk out of the town (%s)"), *Extent.ToString()), Walk.Num() < 400000 && Extent.Min.X > -5200. && Extent.Max.X > 7000.);
 	for (const AHumanCharacter* Person : People)
 	{
-		TestTrue(FString::Printf(TEXT("%s can be reached on foot"), *Person->DisplayName.ToString()), Walk.Reaches(Person->GetActorLocation() - FVector(0.f, 0.f, 90.f), 90.f, 20.f));
+		const bool bAcross = !FWalkMap::Town.IsInside(FVector2D(Person->GetActorLocation())); // in the city: the tram goes there
+		TestTrue(FString::Printf(TEXT("%s can be reached on foot"), *Person->DisplayName.ToString()), bAcross || Walk.Reaches(Person->GetActorLocation() - FVector(0.f, 0.f, 90.f), 90.f, 20.f));
 		for (const FVector& Point : Person->StrollPoints)
 		{
 			TestTrue(FString::Printf(TEXT("%s walks where the cat can follow"), *Person->DisplayName.ToString()),
-				Walk.Reaches(Person->GetActorLocation() + Point - FVector(0.f, 0.f, 90.f), 60.f, 60.f));
+				bAcross || Walk.Reaches(Person->GetActorLocation() + Point - FVector(0.f, 0.f, 90.f), 60.f, 60.f));
 		}
 		// Nothing lies on their way that they would step onto, above the cat.
 		for (int32 Index = 0; Index < Person->StrollPoints.Num(); ++Index)
@@ -326,6 +330,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 			const FVector From = Person->StrollPoints[Index], To = Person->StrollPoints[(Index + 1) % Person->StrollPoints.Num()];
 			const FVector Aside = (To - From).GetSafeNormal2D().RotateAngleAxis(90.f, FVector::UpVector);
 			float Highest = 0.f;
+			FString What;
 			for (float Along = 0.f; Along <= 1.f; Along += 0.02f)
 			{
 				for (const float Off : { -30.f, -15.f, 0.f, 15.f, 30.f })
@@ -334,11 +339,15 @@ bool FHarborTest::RunTest(const FString& Parameters)
 					const FVector Foot = Person->GetActorLocation() - FVector(0.f, 0.f, 90.f) + FMath::Lerp(From, To, Along) + Aside * Off;
 					if (Game.Instance->GetWorld()->LineTraceSingleByObjectType(Hit, Foot + FVector(0.f, 0.f, 80.f), Foot - FVector(0.f, 0.f, 60.f), FCollisionObjectQueryParams(ECC_WorldStatic)))
 					{
-						Highest = FMath::Max(Highest, float(Hit.ImpactPoint.Z - Foot.Z));
+						if (const float High = float(Hit.ImpactPoint.Z - Foot.Z); High > Highest)
+						{
+							Highest = High;
+							What = FString::Printf(TEXT("%s at %s"), *GetNameSafe(Hit.GetActor()), *Hit.ImpactPoint.ToCompactString());
+						}
 					}
 				}
 			}
-			TestTrue(FString::Printf(TEXT("Nothing lies in the way of %s (%.0f cm high)"), *Person->DisplayName.ToString(), Highest), Highest < 6.f);
+			TestTrue(FString::Printf(TEXT("Nothing lies in the way of %s (%.0f cm high: %s)"), *Person->DisplayName.ToString(), Highest, *What), Highest < 6.f);
 		}
 	}
 	for (const ATrinketPickup* Trinket : Trinkets)

@@ -23,8 +23,18 @@ namespace LimanSolid
 	/** Hangs, grows or blows about, or is too small to stand on. */
 	const TSet<FString> Soft = { TEXT("SM_Garland"), TEXT("SM_Lights"), TEXT("SM_Umbrella"), TEXT("SM_MosaicLamps"), TEXT("SM_Weeds"), TEXT("SM_FallenLeaves"), TEXT("SM_Vine"), TEXT("SM_Bougainvillea"),
 		TEXT("SM_Rug"), TEXT("SM_Rug2"), TEXT("SM_Rug3"), TEXT("SM_Rug4"), TEXT("SM_TeaGlass"), TEXT("SM_TeaGlassPieces"), TEXT("SM_FlowerPotPieces"),
-		TEXT("SM_Shrub"), TEXT("SM_Tuft"), TEXT("SM_Cascade"), TEXT("SM_PavingQuay"), TEXT("SM_PavingLane"), TEXT("SM_PavingTerrace"), // Paving is its own shape.
-		TEXT("SM_Sea"), TEXT("SM_SeaBed"), TEXT("SM_Headland"), TEXT("SM_Hill"), TEXT("SM_Lighthouse"), TEXT("SM_SeaBream"), TEXT("SM_Island"), TEXT("SM_Mountain"), TEXT("SM_Beach"), TEXT("SM_Meadow"), TEXT("SM_HangGlider"), TEXT("SM_Feather"), TEXT("SM_Gull"), TEXT("SM_GullWing"), TEXT("SM_Towel"), TEXT("SM_Car"), TEXT("SM_CarWheel"), TEXT("SM_CarHelm"), TEXT("SM_Outboard"), TEXT("SM_TrafficMoped"), TEXT("SM_Highway"), TEXT("SM_CityLow"), TEXT("SM_CityMid"), TEXT("SM_CityTall") }; // The cat never stands on any of these, or their shape is checked by walking them.
+		TEXT("SM_Shrub"), TEXT("SM_Tuft"), TEXT("SM_OakBush"), TEXT("SM_Fern"), TEXT("SM_BeachGrass"), TEXT("SM_TallGrass"), TEXT("SM_Meadow"), TEXT("SM_Poppies"), TEXT("SM_Daisies"), TEXT("SM_Lavender"), TEXT("SM_Reeds"), TEXT("SM_Mushrooms"), TEXT("SM_Shells"), TEXT("SM_PawPrint"), TEXT("SM_SeaGrass"), TEXT("SM_Cascade"), TEXT("SM_PavingQuay"), TEXT("SM_PavingLane"), TEXT("SM_PavingTerrace"), // Paving is its own shape.
+		TEXT("SM_Sea"), TEXT("SM_Hill"), TEXT("SM_Lighthouse"), TEXT("SM_SeaBream"), TEXT("SM_Island"), TEXT("SM_Mountain"), TEXT("SM_HangGlider"), TEXT("SM_Feather"), TEXT("SM_Gull"), TEXT("SM_GullWing"), TEXT("SM_Towel"), TEXT("SM_Car"), TEXT("SM_CarWheel"), TEXT("SM_CarHelm"), TEXT("SM_Outboard"), TEXT("SM_TrafficMoped") }; // The cat never stands on any of these, or their shape is checked by walking them.
+
+	/** Leaves from top to bottom, or thin all the way up as far as a cat gets. */
+	const TSet<FString> NowhereToStand = { TEXT("SM_Cypress"), TEXT("SM_Palm"), TEXT("SM_FlowerPot"), TEXT("SM_StonePine"), TEXT("SM_CityLamp"), TEXT("SM_BoardMark") };
+
+	/** The land, and what lies along the lines of Tools/liman_layout.py. What one sees of these is itself what one bumps into. */
+	bool IsLaid(const FString& Name)
+	{
+		static const TCHAR* const Laid[] = { TEXT("SM_Land"), TEXT("SM_Road0"), TEXT("SM_Road1"), TEXT("SM_Rails"), TEXT("SM_Viaduct"), TEXT("SM_TramBridge"), TEXT("SM_Tunnel"), TEXT("SM_Boardwalk"), TEXT("SM_CityGround"), TEXT("SM_CityCat") };
+		return Algo::AnyOf(Laid, [&](const TCHAR* Each) { return Name.StartsWith(Each); });
+	}
 
 	/** Neighboring cells at about the same height. */
 	struct FPatch
@@ -102,7 +112,7 @@ namespace LimanSolid
 		int32 Seen = 0;
 
 		FPiece(const UWorld& InWorld, const FBox& InBox)
-			: World(InWorld), Box(InBox), Cell(FMath::Max(InBox.GetSize().X, InBox.GetSize().Y) > 700.f ? 6.f : 3.f)
+			: World(InWorld), Box(InBox), Cell(FMath::Max(InBox.GetSize().X, InBox.GetSize().Y) > 2500.f ? 15.f : FMath::Max(InBox.GetSize().X, InBox.GetSize().Y) > 700.f ? 6.f : 3.f) // A tower has no small parts.
 		{
 			for (float X = FMath::CeilToFloat(Box.Min.X / Cell) * Cell; X <= Box.Max.X; X += Cell)
 			{
@@ -141,7 +151,7 @@ namespace LimanSolid
 		{
 			int32 Section;
 			const UMaterialInterface* Material = Hit.GetComponent()->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex, Section);
-			static const TCHAR* const Kinds[] = { TEXT("Leaf"), TEXT("Glow"), TEXT("Water"), TEXT("Fall") };
+			static const TCHAR* const Kinds[] = { TEXT("Leaf"), TEXT("Wild"), TEXT("Glow"), TEXT("Water"), TEXT("Fall") };
 			return Material && Algo::AnyOf(Kinds, [&](const TCHAR* Kind) { return Material->GetName().Contains(Kind); });
 		}
 
@@ -188,7 +198,7 @@ void FSolidTest::GetTests(TArray<FString>& OutNames, TArray<FString>& OutCommand
 	for (const FString& File : Files)
 	{
 		const FString Name = FPaths::GetBaseFilename(File);
-		if (!LimanSolid::Soft.Contains(Name))
+		if (!LimanSolid::Soft.Contains(Name) && !LimanSolid::IsLaid(Name))
 		{
 			OutNames.Add(Name.RightChop(3));
 			OutCommands.Add(FString::Printf(TEXT("/Game/Town/%s.%s"), *Name, *Name));
@@ -223,7 +233,7 @@ bool FSolidTest::RunTest(const FString& Parameters)
 	Report(TEXT("one sees but falls through"), Piece.Missing);
 	Report(TEXT("one sees but that are inside something invisible"), Piece.Buried);
 	Report(TEXT("where one stands on nothing"), Piece.Air);
-	return TestTrue(TEXT("It was looked at"), Piece.Seen > 0 || Mesh->GetName() == TEXT("SM_Cypress") || Mesh->GetName() == TEXT("SM_Palm") || Mesh->GetName() == TEXT("SM_FlowerPot") || Mesh->GetName() == TEXT("SM_BoardMark")); // Leaves from top to bottom, a bare trunk, or light on a chess board.
+	return TestTrue(TEXT("It was looked at"), Piece.Seen > 0 || LimanSolid::NowhereToStand.Contains(Mesh->GetName()));
 }
 
 #endif

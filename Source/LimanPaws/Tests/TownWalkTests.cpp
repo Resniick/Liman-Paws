@@ -10,6 +10,7 @@
 #include "Interaction/InteractionComponent.h"
 #include "World/Car.h"
 #include "World/HangGlider.h"
+#include "World/Traffic.h"
 #include "World/Tram.h"
 
 namespace LimanWalk
@@ -165,10 +166,37 @@ bool FRoadTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("and out, beside it rather than under it (%s)"), *Beside().ToCompactString()), Car->GetRider() == nullptr && (FMath::Abs(Beside().Y) > 80.f || FMath::Abs(Beside().X) > 175.f));
 	Tap(EKeys::T);
 	UTEST_TRUE("and in again", Car->GetRider() == Walk.Cat);
+
+	// Along the road with the real keys, as a player steers: a tap to the left, a tap to the right.
+	TActorIterator<ATraffic> Traffic(Walk.Instance->GetWorld());
+	UTEST_TRUE("There is a road", bool(Traffic) && Traffic->Route.Num() > 10);
+	const TArray<FVector>& Road = Traffic->Route;
+	int32 Next = 0, Steering = 0;
+	for (int32 Index = 1; Index < Road.Num(); ++Index)
+	{
+		if (FVector::Dist2D(Road[Index], Car->GetActorLocation()) < FVector::Dist2D(Road[Next], Car->GetActorLocation())) { Next = Index; }
+	}
+	float Furthest = 0.f; // cm from the middle of the road
 	Walk.Key(EKeys::W, true);
-	Walk.Run(18.f, [] {}, 30.f);
+	for (int32 Tick = 0; Tick < 60 * 30 && Car->GetActorLocation().Y < 27500.f; ++Tick)
+	{
+		const FVector Here = Car->GetActorLocation();
+		while (Next + 2 < Road.Num() && FVector::Dist2D(Road[Next], Here) < 1100.f) { ++Next; }
+		const FVector Along = (Road[Next + 1] - Road[Next]).GetSafeNormal2D(), Lane = Road[Next] + FVector(-Along.Y, Along.X, 0.f) * Traffic->Lanes.Y;
+		const float Off = FRotator::NormalizeAxis((Lane - Here).Rotation().Yaw - Car->GetActorRotation().Yaw);
+		const int32 Wanted = Off > 3.f ? 1 : Off < -3.f ? -1 : 0;
+		if (Wanted != Steering)
+		{
+			if (Steering) { Walk.Key(Steering > 0 ? EKeys::D : EKeys::A, false); }
+			if (Wanted) { Walk.Key(Wanted > 0 ? EKeys::D : EKeys::A, true); }
+			Steering = Wanted;
+		}
+		Walk.Run(1.f / 30.f, [] {}, 30.f);
+		if (Tick > 90) { Furthest = FMath::Max(Furthest, FMath::Abs(float(FVector::DotProduct(Here - Road[Next], FVector(-Along.Y, Along.X, 0.f))))); }
+	}
 	Walk.Key(EKeys::W, false);
-	TestTrue(FString::Printf(TEXT("Up the road to the city (%s)"), *Car->GetActorLocation().ToCompactString()), Car->GetActorLocation().Y > 26000.f && FMath::Abs(Car->GetActorLocation().X - 16240.f) < 300.f);
+	TestTrue(FString::Printf(TEXT("Up the road to the city (%s)"), *Car->GetActorLocation().ToCompactString()), Car->GetActorLocation().Y >= 27500.f);
+	TestTrue(FString::Printf(TEXT("without leaving it (%.0f cm from its middle)"), Furthest), Furthest < 1100.f);
 	Car->GetOff();
 	Walk.Run(1.f, [] {}, 30.f);
 	TestTrue(FString::Printf(TEXT("where the cat gets out (%s)"), *Walk.Where()), Walk.Cat->GetCatMovement()->IsMovingOnGround() && Walk.Cat->GetActorLocation().Y > 26000.f);

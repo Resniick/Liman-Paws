@@ -30,6 +30,14 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Water")
 	TObjectPtr<UNiagaraSystem> PaddleLook;
 
+	/** Bubbles from something that swims under it. */
+	UPROPERTY(EditAnywhere, Category = "Water")
+	TObjectPtr<UNiagaraSystem> BubblesLook;
+
+	/** The sea has waves, a pond has none. */
+	UPROPERTY(EditAnywhere, Category = "Water")
+	bool bWaves = false;
+
 	/** How large a splash is when something falls in at this speed in cm/s. 1 is a jump off the quay. */
 	static float SplashSize(float FallSpeed);
 
@@ -42,8 +50,11 @@ public:
 	/** The water around a place, or null. */
 	static const AWaterReturnVolume* At(const UWorld& World, const FVector& Place);
 
-	/** The height of the water around a place. False where there is none. */
+	/** The height of the still water around a place, without its waves. False where there is none. */
 	static bool SurfaceAt(const UWorld& World, const FVector& Place, float& OutSurface);
+
+	/** How far a wave has lifted that surface right now, or in a moment. Negative in a trough. */
+	static float WaveAt(const UWorld& World, const FVector& Place, float InSeconds = 0.f); // cm
 
 private:
 	UFUNCTION()

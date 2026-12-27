@@ -143,6 +143,10 @@ void UHumanPoseComponent::Apply(const FHumanPose& Pose)
 	{
 		Body = NewObject<UPosedMeshComponent>(GetOwner());
 		Body->SetSkeletalMesh(Mesh);
+		if (Clothes)
+		{
+			Body->SetMaterialByName(TEXT("Cloth"), Clothes);
+		}
 		Body->SetupAttachment(this);
 		Body->RegisterComponent();
 		Body->Grow(Hair, HairBinding);

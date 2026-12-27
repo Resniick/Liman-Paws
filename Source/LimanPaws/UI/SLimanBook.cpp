@@ -281,21 +281,38 @@ TSharedRef<SWidget> SLimanBook::MakeMap(const FBookView& View, const ALimanGameM
 	using namespace LimanBookLook;
 	MapBrush.SetResourceObject(Mode.MapPicture);
 	MapBrush.ImageSize = FVector2f(MapSize, MapSize);
+	const bool bWhole = GetBook()->IsWholeMap();
+	const FBox2D Shown = GetBook()->GetMapWindow();
+	MapBrush.SetUVRegion(FBox2f(Shown));
 	CatBrush.SetResourceObject(Mode.MapCat);
 	CatBrush.ImageSize = FVector2f(60.f, 60.f);
 
 	const TSharedRef<SConstraintCanvas> Marks = SNew(SConstraintCanvas);
-	const auto Put = [&Marks](const FVector2D& At, const TSharedRef<SWidget>& What, float Below = 0.f)
+	const auto IsShown = [&Shown](const FVector2D& At) { return Shown.ExpandBy(-0.01).IsInside(At); };
+	const auto Put = [&Marks, &Shown](const FVector2D& Where, const TSharedRef<SWidget>& What, float Below = 0.f)
 	{
+		const FVector2D At = (Where - Shown.Min) / Shown.GetSize();
 		Marks->AddSlot().AutoSize(true).Alignment(FVector2D(0.5f, Below > 0.f ? 0.f : Below < 0.f ? 1.f : 0.5f)).Offset(FMargin(float(At.X) * MapSize, float(At.Y) * MapSize + Below, 0.f, 0.f)) [ What ];
 	};
 	for (const FLimanMapName& Name : Mode.MapNames)
 	{
-		Put(Mode.GetMapArea().Place(FVector(Name.Place, 0.f)), WriteOnMap(Name.Name, 13, false, LimanStyle::FadedInk));
+		const FVector2D At = Mode.GetMapArea().Place(FVector(Name.Place, 0.f));
+		if ((bWhole ? Name.bFar : Name.bNear) && IsShown(At))
+		{
+			Put(At, WriteOnMap(Name.Name, bWhole ? 16 : 13, false, bWhole ? LimanStyle::Ink : LimanStyle::FadedInk));
+		}
 	}
 	TArray<TPair<const FMapPlace*, float>> Names; // and how far below its place each is written, or above
-	for (const FMapPlace& Place : View.Places)
+	TArray<FMapPlace> Places = View.Places;
+	for (FMapPlace& Place : Places)
 	{
+		const bool bBeyond = !IsShown(Place.At);
+		if (bBeyond && !Place.bMarked && Place.Kind != FMapPlace::EKind::Cat)
+		{
+			continue;
+		}
+		const FBox2D Inside(Shown.ExpandBy(-0.03 * Shown.GetSize().X));
+		Place.At = bBeyond ? Inside.GetClosestPointTo(Place.At) : Place.At; // What is needed shows at the edge, on the way to it.
 		float Below = 0.f;
 		switch (Place.Kind)
 		{
@@ -321,15 +338,15 @@ TSharedRef<SWidget> SLimanBook::MakeMap(const FBookView& View, const ALimanGameM
 			Below = 13.f;
 			break;
 		}
-		if (!Place.Name.IsEmpty())
+		if (!Place.Name.IsEmpty() && (!bWhole || Place.bMarked))
 		{
 			Names.Emplace(&Place, Below);
 		}
 	}
-	const FMapPlace* Me = View.Places.FindByPredicate([](const FMapPlace& Place) { return Place.Kind == FMapPlace::EKind::Cat; });
+	const FMapPlace* Me = Places.FindByPredicate([](const FMapPlace& Place) { return Place.Kind == FMapPlace::EKind::Cat; });
 	for (const TPair<const FMapPlace*, float>& Name : Names)
 	{
-		const FVector2D Off = Me ? (Me->At - Name.Key->At) * MapSize : FVector2D(MapSize, MapSize);
+		const FVector2D Off = Me ? (Me->At - Name.Key->At) / Shown.GetSize() * MapSize : FVector2D(MapSize, MapSize);
 		const bool bCovered = FMath::Abs(Off.X) < 50.f && Off.Y > -10.f && Off.Y < 60.f; // The cat sits where the name would be.
 		Put(Name.Key->At, WriteOnMap(Name.Key->Name, 13, true, LimanStyle::Ink), bCovered ? -Name.Value : Name.Value);
 	}
@@ -341,6 +358,16 @@ TSharedRef<SWidget> SLimanBook::MakeMap(const FBookView& View, const ALimanGameM
 				SNew(SOverlay)
 				+ SOverlay::Slot() [ SNew(SImage).Image(&MapBrush) ]
 				+ SOverlay::Slot() [ Marks ]
+				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(22.f)
+				[
+					MakeButton(LimanStyle::Chosen(), FMargin(16.f, 7.f), [](FLimanBook& Book) { Book.Handle(EMenuInput::Choose); },
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ Write(bWhole ? LOCTEXT("Near", "Around you") : LOCTEXT("Whole", "The whole land"), 15, true, LimanStyle::Cream) ]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(10.f, 0.f, 0.f, 0.f)
+						[
+							SNew(SBorder).BorderImage(LimanStyle::KeyCap()).Padding(FMargin(8.f, 1.f)) [ Write(LOCTEXT("Enter", "Enter"), 12, true, LimanStyle::DeepSea) ]
+						])
+				]
 			]
 		]
 		+ SHorizontalBox::Slot().FillWidth(1.f).Padding(40.f, 0.f, 0.f, 0.f) [ MakePeople(View) ];
@@ -366,6 +393,8 @@ TSharedRef<SWidget> SLimanBook::MakePeople(const FBookView& View)
 		Row(SNew(SBox).WidthOverride(38.f).HeightOverride(38.f) [ SNew(SImage).Image(&CatBrush) ], LOCTEXT("You", "You"), FText::GetEmpty());
 	}
 	bool bNeeded = false;
+	const FBox2D Shown = GetBook()->GetMapWindow();
+	const auto Matters = [&](const FMapPlace& Place) { return Place.bMarked || (!GetBook()->IsWholeMap() && Shown.IsInside(Place.At)); };
 	for (const FMapPlace& Place : View.Places)
 	{
 		if (Place.Kind == FMapPlace::EKind::Giver)
@@ -376,7 +405,7 @@ TSharedRef<SWidget> SLimanBook::MakePeople(const FBookView& View)
 	}
 	for (const FMapPlace& Place : View.Places)
 	{
-		if (Place.Kind == FMapPlace::EKind::Person)
+		if (Place.Kind == FMapPlace::EKind::Person && Matters(Place))
 		{
 			Row(Place.bMarked ? NeededDot(MoodColor(Place.Mood)) : Dot(MoodColor(Place.Mood), 20.f), Place.Name, DescribeMood(Place.Mood));
 		}
@@ -424,6 +453,17 @@ FReply SLimanBook::OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 			Book->Handle(Input);
 		}
 	}
+	return FReply::Handled();
+}
+
+FReply SLimanBook::OnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+	FLimanBook* Book = GetBook();
+	if (!Book || Book->GetPage() != EBookPage::Map)
+	{
+		return FReply::Unhandled();
+	}
+	Book->ShowWholeMap(Event.GetWheelDelta() < 0.f);
 	return FReply::Handled();
 }
 

@@ -2,12 +2,12 @@
 import numpy as np
 
 from liman_build import DYED, WHITE, Build, paint
-from liman_paint import mix, step, unit
+from liman_paint import step, unit
 from liman_tile import Tile
-from town_houses import BARE, DARK, GOLD
-from town_things import boulder, branch
+from town_houses import BARE, GOLD
+from town_things import branch
 
-SHORE, EDGE = -1500, 6000                                            # as in build_harbor.py
+EDGE = 6000                                            # as in build_harbor.py
 
 
 def grid(x, y):
@@ -61,31 +61,6 @@ def sea():
     return b
 
 
-def sea_bed():
-    """The bottom by the quay: a shelf that falls away, ripples of sand, and ledges of rock with weed between them."""
-    b = Build("SM_SeaBed")
-    x, y = np.arange(-7600, 1, 55.0), np.arange(-7600, 7601, 55.0)
-    gx, gy = np.meshgrid(x, y, indexing="ij")
-    f = Noise(9000)
-    big, rock, fine = f.tile.clouds(2400, 5, 701), f.tile.ridges(900, 6, 702), f.tile.clouds(260, 4, 703)
-    out = -gx
-    shelf = -175 - 205 * step(300, 3600, out + 900 * (f.at(big, gx, gy) - 0.5))
-    ledge = step(0.50, 0.62, f.at(rock, gx, gy) + 0.25 * (f.at(big, gx + 3100, gy) - 0.5))
-    z = shelf + 46 * (f.at(big, gx, gy) - 0.5) + 16 * (f.at(fine, gx, gy) - 0.5)
-    z = z + ledge * (34 + 42 * f.at(rock, gx + 700, gy + 300))
-    z = z + 3.0 * np.sin(gx * 0.045 + 5 * f.at(big, gx, gy)) * (1 - ledge)
-    away = step(7600, 5200, np.maximum(out, np.abs(gy)))                # it ends level with the flat bottom further out
-    z = mix(np.full_like(z, -392.0), z, away)
-    surface(b, "SeaFloor", x, y, np.maximum(z, -392.0))
-    dice = b.dice
-    for _ in range(70):
-        px, py = -dice.uniform(30, 4200) ** 1.0, dice.uniform(-6400, 6400)
-        r = dice.uniform(24, 85)
-        ground = z[np.argmin(np.abs(x - px)), np.argmin(np.abs(y - py))]
-        boulder(b, (px, py, min(ground + r * 0.12, -80 - r)), (r * dice.uniform(0.9, 1.5), r, r * dice.uniform(0.5, 0.8)), "Rock", 14)
-    return b
-
-
 # ---- The land
 
 def paving(name, x0, x1, seed):
@@ -99,56 +74,6 @@ def paving(name, x0, x1, seed):
     z = 1.8 * np.clip(0.5 + 1.0 * (f.at(slow, gx, gy) - 0.5) + 0.55 * (f.at(quick, gx, gy) - 0.5), 0, 1)
     edge = np.minimum(np.minimum(gx - x0, x1 - gx), np.minimum(gy + EDGE, EDGE - gy))
     surface(b, "Setts" if name != "SM_PavingQuay" else "Ground", x, y, 0.05 + z * step(0, 140, edge), DYED)
-    return b
-
-
-def headland():
-    """Where the town ends: a cape of limestone with ledges, steep towards the sea and the town, with dry grass on its shelves.
-    X as in the world, from the sea to inland; Y from the end of the town outward."""
-    b = Build("SM_Headland")
-    x, y = np.arange(-4600, 9001, 68.0), np.arange(-120, 6001, 68.0)
-    gx, gy = np.meshgrid(x, y, indexing="ij")
-    f = Noise(16000)
-    big, crag, fine = f.tile.clouds(3600, 6, 801, 0.55), f.tile.ridges(1300, 6, 802), f.tile.clouds(330, 4, 803)
-    wander = 900 * (f.at(big, gx, gy + 5000) - 0.5) + 260 * (f.at(crag, gx + 900, gy) - 0.4)
-    from_sea = step(-3300, -900, gx + wander)                         # 0 in the sea, 1 on land
-    from_town = step(-40, 620, gy + 0.30 * wander * step(0, 500, gy))
-    from_far = step(6000, 4200, gy + 0.4 * wander)
-    high = from_sea * from_far * (0.25 + 0.75 * from_town)
-    z = high * (520 + 760 * f.at(big, gx, gy) + 300 * step(1500, 6500, gx)) + 260 * (f.at(crag, gx, gy) - 0.4) * high
-    shelf = 118 + 40 * f.at(big, gx + 4000, gy)                       # ledges: steep, then nearly level, then steep again
-    k = z / shelf
-    z = mix(z, (np.floor(k) + step(0.52, 1.0, k - np.floor(k))) * shelf, 0.72)
-    z = z + 26 * (f.at(fine, gx, gy) - 0.5) * step(0, 60, z) - 470 * (1 - step(0.0, 0.12, high))
-    z[:, 0] = -470                                                    # towards the town it stands up like a wall
-    p = np.stack((gx, gy, z), -1)
-    # The rock also leans out and in, which a height alone cannot do.
-    lean = np.gradient(z, axis=0) / 68, np.gradient(z, axis=1) / 68
-    push = 70 * (f.at(crag, gx + z * 2, gy + z * 3) - 0.45)
-    p[..., 0] -= push * np.clip(lean[0], -1, 1)
-    p[1:-1, 2:, 1] -= (push * np.clip(lean[1], -1, 1))[1:-1, 2:]
-    n = unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
-    faces = grid(x, y)
-    level = n.reshape(-1, 3)[faces][:, :, 2].mean(1) > 0.80
-    level &= p.reshape(-1, 3)[faces][:, :, 2].mean(1) > 40
-    # The picture of rock is laid on from the side, the front or above, whichever each face looks at most.
-    flat = p.reshape(-1, 3)
-    side = np.abs(np.cross(flat[faces[:, 1]] - flat[faces[:, 0]], flat[faces[:, 3]] - flat[faces[:, 0]])).argmax(1)
-    # The sea laid it down in layers, and rust and shells gave each its color.
-    layers = np.stack([paint(c) for c in ("#e8cba4", "#f2e4ca", "#e0b48c", "#f5ecda", "#ead0a6", "#e2bda6", "#f0dfc2", "#dcb6a4", "#ecd2aa", "#dfae88")])
-    at = (p[..., 2] + 130 * (f.at(big, gx * 1.7, gy * 1.7) - 0.5) + 60 * (f.at(crag, gx, gy) - 0.4) + 500) / 78
-    low, part = np.floor(at).astype(int), step(0.62, 1.0, at - np.floor(at))[..., None]
-    tint = layers[low % 10] * (1 - part) + layers[(low + 1) % 10] * part
-    tint[..., :3] *= (0.82 + 0.36 * f.at(fine, gx, gy))[..., None]
-    for axis, across in enumerate(((1, 2), (0, 2), (0, 1))):
-        b.add("Rock", tint.reshape(-1, 4), flat, n.reshape(-1, 3), flat[:, across] / 270, faces[~level & (side == axis)])
-    b.add("Scrub", "#f0f6d4", p.reshape(-1, 3), n.reshape(-1, 3), (p[..., :2] / 100).reshape(-1, 2), faces[level])
-    dice = b.dice
-    for _ in range(46):                                               # fallen blocks at its foot
-        i = dice.integers(4, len(x) - 60); j = dice.integers(2, len(y) - 20)
-        if -160 < p[i, j, 2] < 60:
-            r = dice.uniform(60, 190)
-            boulder(b, p[i, j] + (0, 0, r * 0.1), (r * dice.uniform(0.9, 1.4), r, r * dice.uniform(0.6, 0.9)), "Rock", 16)
     return b
 
 

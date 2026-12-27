@@ -57,6 +57,7 @@ public:
 	bool IsStalking() const { return bWantsToStalk && !IsSprinting(); }
 
 	virtual float GetMaxSpeed() const override;
+	virtual float GetMaxAcceleration() const override;
 	virtual void BeginPlay() override;
 	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
 	virtual bool CanWalkOffLedges() const override;

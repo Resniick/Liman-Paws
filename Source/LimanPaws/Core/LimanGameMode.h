@@ -22,6 +22,14 @@ struct FLimanMapName
 	/** In the world, in cm. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Map")
 	FVector2D Place = FVector2D::ZeroVector;
+
+	/** Written when the map shows what is around the cat. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Map")
+	bool bNear = true;
+
+	/** Written when the map shows the whole land. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Map")
+	bool bFar = false;
 };
 
 /** Starts a level: the cat, the screen, the music and the missions. */

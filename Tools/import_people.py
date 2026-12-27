@@ -1,7 +1,7 @@
 """Brings the people that Tools/blender/make_people.py made into the game, and dresses them: skin, clothes, eyes and hair.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/import_people.py
-With LIMAN_ONLY=clothes or LIMAN_ONLY=skin in the environment, only that material is made anew. With names in it, such as
+With LIMAN_ONLY=clothes (which also dresses those who work in the city) or LIMAN_ONLY=skin in the environment, only that material is made anew. With names in it, such as
 LIMAN_ONLY="Ayse Kemal", only the meshes and hair of these people are: their textures, materials and skeleton stay.
 """
 import os
@@ -112,13 +112,17 @@ def cloth_material(cloth, shape, knit, weave):
         link(at, "", made, "Coordinates")
         return made
     wool, cotton = pattern("Knit", knit, 3.2, 600), pattern("Weave", weave, 7.0, 900)
+    suit = value(m, "Suit", unreal.LinearColor(0, 0, 0, 0), -1300, -200)
     kinds = {"Kind": (bumps, "B"), "Wool": (wool, "RGB"), "Cotton": (cotton, "RGB")}
     detail = shader(m, -900, 500, "return lerp(Cotton, Wool, saturate(Kind * 2 - 1));", F3, kinds)
     amount = shader(m, -900, 700, "return saturate(Kind * 2) * lerp(0.35, 0.6, saturate(Kind * 2 - 1));", F1, {"Kind": (bumps, "B")})
     output(shader(m, -500, 0, """
         float woven = saturate(Kind * 2), wool = saturate(Kind * 2 - 1);
         float thread = lerp(1, lerp(0.86 + 0.2 * Detail.z, 0.55 + 0.62 * Detail.z, wool), woven);
-        return saturate(Color * thread);""", F3, {"Color": (color, "RGB"), "Detail": detail, "Kind": (bumps, "B")}), "", OUT.MP_BASE_COLOR)
+        // In a suit all cloth is of one color, but for white shirts. Shoes, hats and buttons are not woven.
+        float light = dot(Color, float3(0.3, 0.59, 0.11));
+        float3 c = lerp(Color, Suit * (0.8 + 0.5 * light), Wears * step(0.04, Kind) * smoothstep(0.62, 0.5, light));
+        return saturate(c * thread);""", F3, {"Color": (color, "RGB"), "Detail": detail, "Kind": (bumps, "B"), "Suit": (suit, "RGB"), "Wears": (suit, "A")}), "", OUT.MP_BASE_COLOR)
     output((color), "A", OUT.MP_ROUGHNESS)
     output(shader(m, -500, 300, BUMPS, F3, {"Shape": (bumps, "RGB"), "Detail": detail, "Strength": amount}), "", OUT.MP_NORMAL)
     output(shader(m, -500, 450, "return Color * 0.6 + 0.02;", F3, {"Color": (color, "RGB")}), "", OUT.MP_SUBSURFACE_COLOR)  # the fuzz at the edges
@@ -184,6 +188,21 @@ def hair_material():
     return m
 
 
+# Who works in the towers across the bay: whose body they have, what they are called, and the color of their suit.
+WORKERS = {"Selin": ("Zeynep", "#26335c"), "Mert": ("Kemal", "#8a6a44"), "Derya": ("Elif", "#7a2038"), "Cem": ("Osman", "#2c2f38"), "Burak": ("Ihsan", "#2f4a6b")}
+
+
+def workers():
+    for name, (body, suit) in WORKERS.items():
+        look, color = LOOKS[body], rgb(suit)
+        cloth = liman_import.variant(f"{FOLDER}/MI_{name}Cloth", unreal.load_asset(f"{FOLDER}/M_PersonCloth"),
+                                     textures={"Cloth": unreal.load_asset(f"{FOLDER}/T_{body}Cloth"), "Shape": unreal.load_asset(f"{FOLDER}/T_{body}ClothShape")}, colors={"Suit": unreal.LinearColor(color.r, color.g, color.b, 1)})
+        size = unreal.Vector(look.size, look.size, look.size)
+        liman_assets.blueprint(f"{FOLDER}/BP_{name}", unreal.HumanCharacter, {unreal.HumanPoseComponent: {
+            "mesh": unreal.load_asset(f"{FOLDER}/SK_{body}"), "hair": unreal.load_asset(f"{FOLDER}/GR_{body}"), "hair_binding": unreal.load_asset(f"{FOLDER}/GB_{body}"), "clothes": cloth,
+            "front": 1.0 + 4.0 * look.belly + 1.5 * look.bust, "relative_scale3d": size}})
+
+
 ONLY = os.environ.get("LIMAN_ONLY", "").split()
 IN_SKIRTS = ("Ayse",)
 if ONLY == ["clothes"]:
@@ -194,6 +213,7 @@ if ONLY == ["clothes"]:
         unreal.MaterialEditingLibrary.set_material_instance_scalar_parameter_value(own, "Skirt", 1.0)
         unreal.MaterialEditingLibrary.update_material_instance(own)
         liman_assets.save(own, f"{FOLDER}/MI_{name}Cloth")
+    workers()
     unreal.log("import_people done")
     sys.exit()
 if ONLY == ["skin"]:
@@ -246,4 +266,5 @@ for name in ONLY or LOOKS:
     size = unreal.Vector(look.size, look.size, look.size)
     liman_assets.blueprint(f"{FOLDER}/BP_{name}", unreal.HumanCharacter, {unreal.HumanPoseComponent: {
         "mesh": mesh, "hair": grown, "hair_binding": binding, "front": 1.0 + 4.0 * look.belly + 1.5 * look.bust, "relative_scale3d": size}})
+workers()
 unreal.log("import_people done")

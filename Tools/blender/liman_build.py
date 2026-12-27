@@ -89,9 +89,9 @@ class Build:
         up = np.cross(side, along)
         self.hull([end + (side * np.cos(t) + up * np.sin(t)) * radius for end in (a, b) for t in np.arange(8) * np.pi / 4 + np.pi / 8])
 
-    def drum(self, profile, at=(0, 0, 0), detail=10, squash=(1, 1)):
+    def drum(self, profile, at=(0, 0, 0), detail=10, squash=(1, 1), yaw=0.0):
         """Something solid turned on a lathe: from each (radius, height) to the next."""
-        t = np.arange(detail) * 2 * np.pi / detail
+        t = np.arange(detail) * 2 * np.pi / detail + np.radians(yaw)
         ring = lambda r, z: [(at[0] + r * np.cos(k) * squash[0], at[1] + r * np.sin(k) * squash[1], at[2] + z) for k in t]
         for low, top in zip(profile, profile[1:]):
             self.hull(ring(*low) + ring(*top))

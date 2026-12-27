@@ -12,15 +12,18 @@ reason, own a hang glider.
 |---|---|
 | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
-**Status: 1.0.** A harbor town with a beach, a river, a wood, a mountain and an island; eight missions, most of them from an old cat who
+**Status: 1.0.** A harbor town with dunes, a river, a wood full of animals, a mountain and an island, and across the bay a business district
+of glass towers; eight missions, most of them from an old cat who
 wants a warm house before winter; and a lot to do besides. It appears on the Releases page once the author has played it. See the
 [roadmap](docs/roadmap.md).
 
 ## Things to find
 
-- Swim and dive, catch fish, and climb the lighthouse on the island.
-- Take the tiny boat, ride the tram, or drive the car up the road to the city, with the radio on.
-- Climb the mountain, take the hang glider, ride the warm air and collect five feathers on the way down.
+- Swim, dive down to the meadows of sea grass, catch fish, and climb the lighthouse on the island.
+- Hop on the tram, or on its roof, and ride it over the bay to the city. Or drive there, with the radio on, among cars, trucks and mopeds.
+- Creep up on deer, rabbits, squirrels, hedgehogs, tortoises and a fox in the wood. If you stalk, they let you come closer.
+- Leave your paw prints in the dunes.
+- Climb the mountain, put on the hang glider, run and jump, ride the warm air and collect five feathers on the way down.
 - Sit down to a game of chess with the old man. The opponent is our own engine, and it is not easy.
 - Try your luck with the ice cream seller.
 - Chase seagulls, get into a house, and find out what is behind the bushes at the foot of the mountain.
@@ -58,8 +61,10 @@ window can stay black for up to half a minute while the game gets its graphics r
 | Groom (hold) | R | D-pad down |
 | Swipe | Left click | RB |
 | Arch your back, or block in a fight (hold) | Right click | LT |
-| Dive, and come up (in water) | Ctrl to dive, Space to come up | B to dive, A to come up |
-| Get on or off a boat, tram, car or glider; sit down to chess | T | LB |
+| Dive, and come up (in water) | Ctrl to dive, then swim where you look; Shift is faster and takes more breath; Space to come up | B to dive, RT for faster, A to come up |
+| Get into or out of a boat or car, put on or take off the glider; sit down to chess | T | LB |
+| Drive a boat or car | W for more throttle, S to brake and reverse, A and D turn the wheel | Left stick |
+| Fly the glider | Run and jump to take off, from any ground. A and D lean into turns, W dives, S pulls up | The same, with the left stick |
 | Missions | Q | View |
 | Map | M | D-pad up |
 | Pause | Esc | Menu |

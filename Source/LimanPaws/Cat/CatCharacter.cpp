@@ -14,6 +14,7 @@
 #include "Cat/CatPoseComponent.h"
 #include "Cat/CatStaminaComponent.h"
 #include "Cat/CatSwimComponent.h"
+#include "Cat/CatTracksComponent.h"
 #include "Cat/CatVoiceComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/LocalPlayer.h"
@@ -25,6 +26,7 @@
 #include "Core/LimanSettings.h"
 #include "Interaction/InteractionComponent.h"
 #include "World/RecoveryPoint.h"
+#include "World/WaterReturnVolume.h"
 
 namespace
 {
@@ -46,6 +48,7 @@ namespace
 	constexpr float CameraWidth = 80.f;    // degrees
 	constexpr float HighestLook = 35.f;    // degrees up
 	constexpr float LowestLook = -80.f;    // degrees
+	constexpr float DryBy = 13.f;         // cm the camera stays above the waves
 }
 
 ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
@@ -66,6 +69,7 @@ ACatCharacter::ACatCharacter(const FObjectInitializer& ObjectInitializer)
 	Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("Interaction"));
 	Fight = CreateDefaultSubobject<UCatFightComponent>(TEXT("Fight"));
 	Swim = CreateDefaultSubobject<UCatSwimComponent>(TEXT("Swim"));
+	Tracks = CreateDefaultSubobject<UCatTracksComponent>(TEXT("Tracks"));
 
 	Pose = CreateDefaultSubobject<UCatPoseComponent>(TEXT("Pose"));
 	Pose->SetupAttachment(GetCapsuleComponent());
@@ -165,6 +169,7 @@ void ACatCharacter::Tick(float DeltaSeconds)
 	Up = FMath::FInterpTo(Up, FurtherUp, DeltaSeconds, 2.5f);
 	Wide = FMath::FInterpTo(Wide, FurtherWide, DeltaSeconds, 2.5f);
 	PlaceCamera();
+	KeepCameraDry();
 	AActor* Who = Behavior->GetTarget();
 	if (CloseTo.IsStale() || (Who && Who != CloseTo))
 	{
@@ -207,6 +212,23 @@ void ACatCharacter::StandBack(float InAway, float InUp, float InWider)
 	FurtherWide = InWider;
 }
 
+void ACatCharacter::Carry(const FTransform& Change)
+{
+	SetActorTransform(GetActorTransform() * Change, false, nullptr, ETeleportType::TeleportPhysics);
+	GetCatMovement()->Velocity = Change.TransformVector(GetCatMovement()->Velocity);
+	Pose->Carry(Change);
+	if (Controller)
+	{
+		FRotator View = Controller->GetControlRotation();
+		View.Yaw += Change.Rotator().Yaw;
+		Controller->SetControlRotation(View);
+	}
+	// The camera trails behind, and has to trail as far behind there.
+	CameraArm->PreviousDesiredLoc = Change.TransformPosition(CameraArm->PreviousDesiredLoc);
+	CameraArm->PreviousArmOrigin = Change.TransformPosition(CameraArm->PreviousArmOrigin);
+	CameraArm->PreviousDesiredRot.Yaw += Change.Rotator().Yaw;
+}
+
 void ACatCharacter::PlaceCamera()
 {
 	const float LooksUp = FMath::Clamp(FRotator::NormalizeAxis(GetControlRotation().Pitch) / HighestLook, 0.f, 1.f);
@@ -219,6 +241,25 @@ void ACatCharacter::PlaceCamera()
 	const bool bLow = GetWorld()->SweepSingleByChannel(Roof, Here, Here + FVector(0.f, 0.f, CameraHeight), FQuat::Identity, ECC_Camera,
 		FCollisionShape::MakeSphere(CameraSize), FCollisionQueryParams(SCENE_QUERY_STAT(CatCamera), false, this));
 	CameraArm->TargetOffset.Z = Up + (bLow && !bSettled ? CameraHeight * Roof.Time / 2.f : CameraHeight); // Halfway, or there is no room to look down from.
+}
+
+void ACatCharacter::KeepCameraDry()
+{
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	if (!Player || !Player->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector Eye = Camera->GetComponentLocation();
+	float Surface = 0.f, Highest = HighestLook;
+	if (!Swim->IsUnder() && !Swim->IsDiving() && AWaterReturnVolume::SurfaceAt(*GetWorld(), Eye, Surface))
+	{
+		const float Over = GetActorLocation().Z + CameraArm->TargetOffset.Z - Surface - AWaterReturnVolume::WaveAt(*GetWorld(), Eye) - DryBy;
+		Highest = FMath::Clamp(FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Over / CameraArm->TargetArmLength, -1.f, 1.f))), -30.f, HighestLook);
+	}
+	// It goes there gently when a dive ends with a look at the sky.
+	float& Now = Player->PlayerCameraManager->ViewPitchMax;
+	Now = Now > Highest ? FMath::Max(FMath::FInterpTo(FMath::Min(Now, FMath::Max(Highest, FRotator::NormalizeAxis(GetControlRotation().Pitch))), Highest, GetWorld()->GetDeltaSeconds(), 6.f), Highest) : Highest;
 }
 
 void ACatCharacter::AllowClose(AActor& Who)
@@ -336,7 +377,7 @@ void ACatCharacter::HandleMove(const FInputActionValue& Value)
 		}
 	}
 	const FRotator Facing(0.f, GetControlRotation().Yaw, 0.f);
-	AddMovementInput(Facing.Vector(), Pushed.Y);
+	AddMovementInput(Swim->IsDiving() ? UCatSwimComponent::WayFrom(GetControlRotation()) : Facing.Vector(), Pushed.Y);
 	AddMovementInput(FRotationMatrix(Facing).GetUnitAxis(EAxis::Y), Pushed.X);
 }
 

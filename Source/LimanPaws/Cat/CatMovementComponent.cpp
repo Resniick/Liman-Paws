@@ -51,7 +51,7 @@ float UCatMovementComponent::GetMaxSpeed() const
 {
 	if (Swim && Swim->IsSwimming())
 	{
-		return UCatSwimComponent::SwimSpeed;
+		return Swim->GetMaxSpeed();
 	}
 	if (Behavior && Behavior->GetCurrentAction() == ECatAction::Purr)
 	{
@@ -59,6 +59,12 @@ float UCatMovementComponent::GetMaxSpeed() const
 	}
 	const float Speed = IsSprinting() ? SprintSpeed : bWantsToSprint ? TrotSpeed : bWantsToStalk ? StalkSpeed : bWantsToHurry ? BriskSpeed : WalkSpeed;
 	return Balance && Balance->IsBalancing() ? FMath::Min(Speed, bWantsToSprint || bWantsToHurry ? Balance->HurriedPace : Balance->Pace) : Speed;
+}
+
+float UCatMovementComponent::GetMaxAcceleration() const
+{
+	constexpr float InWater = 620.f; // cm/s2: it gathers way slowly, and turns in curves
+	return Swim && Swim->IsSwimming() ? InWater : Super::GetMaxAcceleration();
 }
 
 void UCatMovementComponent::BeginPlay()

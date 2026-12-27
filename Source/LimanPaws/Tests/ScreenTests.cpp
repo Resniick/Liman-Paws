@@ -524,8 +524,25 @@ bool FPeopleScreenTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-/** How fast the game is in five places, for every graphics quality. Run it as large as a real screen: run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo */
-/** Walks through five places and measures how fast each is drawn. */
+/** Measures for a while how fast the game is, and adds that to a line. */
+static void Measure(const FString& What, const TSharedRef<FString>& Line)
+{
+	typedef TPair<double, uint64> FStart;
+	const TSharedRef<FStart> Timer = MakeShared<FStart>(0.0, 0);
+	const TSharedRef<FStart> Gpu = MakeShared<FStart>(0.0, 0);
+	Later(0.f, [Timer] { *Timer = { FPlatformTime::Seconds(), GFrameCounter }; });
+	Until(1.5f, [Gpu] { Gpu->Key += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); ++Gpu->Value; return false; });
+	Later(0.f, [What, Timer, Gpu, Line]
+	{
+		FDynamicResolutionStateInfos Inner;
+		GEngine->GetDynamicResolutionCurrentStateInfos(Inner);
+		*Line += FString::Printf(TEXT(", %s %.0f fps (%.1f ms, drawn at %.0f %%)"), *What, (GFrameCounter - Timer->Value) / (FPlatformTime::Seconds() - Timer->Key), Gpu->Key / Gpu->Value,
+			100.f * FMath::Max(Inner.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction], 0.f));
+	});
+}
+
+/** How fast the game is in nine places, for every graphics quality. Run it as large as a real screen: run-tests.ps1 -Filter LimanScreen.Speed -Game -Size 2560x1440 -ShowInfo */
+/** Walks through nine places and measures how fast each is drawn. */
 static void MeasureSpeed(FAutomationTestBase& Test, bool bEveryQuality)
 {
 	FAssetCompilingManager::Get().FinishAllCompilation();
@@ -539,9 +556,9 @@ static void MeasureSpeed(FAutomationTestBase& Test, bool bEveryQuality)
 	struct FPlace { const TCHAR* Name; FVector Feet; float Yaw; };
 	static const FPlace Places[] = {
 		{ TEXT("the start"), FVector(-850.f, -650.f, 60.f), 20.f }, { TEXT("the quay"), FVector(-1000.f, 4300.f, 60.f), -95.f }, { TEXT("the bazaar"), FVector(900.f, -3300.f, 60.f), 80.f },
-		{ TEXT("the square"), FVector(2150.f, 1900.f, 360.f), -40.f }, { TEXT("the pier"), FVector(-4500.f, -1100.f, 60.f), 0.f }
+		{ TEXT("the square"), FVector(2150.f, 1900.f, 360.f), -40.f }, { TEXT("the pier"), FVector(-4500.f, -1100.f, 60.f), 0.f },
+		{ TEXT("the beach"), FVector(-300.f, -9000.f, 160.f), 30.f }, { TEXT("the wood"), FVector(9200.f, -5200.f, 700.f), -20.f }, { TEXT("the city"), FVector(4000.f, 32900.f, 210.f), 10.f }, { TEXT("the avenue"), FVector(10400.f, 30000.f, 210.f), 60.f }
 	};
-	typedef TPair<double, uint64> FStart;
 	for (int32 Quality = 0; Quality < 4; ++Quality)
 	{
 		if (!bEveryQuality && Quality != Picked) { continue; }
@@ -550,22 +567,13 @@ static void MeasureSpeed(FAutomationTestBase& Test, bool bEveryQuality)
 		const TSharedRef<FString> Line = MakeShared<FString>();
 		for (const FPlace& Place : Places)
 		{
-			const TSharedRef<FStart> Timer = MakeShared<FStart>(0.0, 0);
-			const TSharedRef<FStart> Gpu = MakeShared<FStart>(0.0, 0);
 			Later(0.f, [&Place]
 			{
 				Player()->GetPawn()->SetActorLocation(Place.Feet, false, nullptr, ETeleportType::ResetPhysics);
 				Player()->SetControlRotation(FRotator(-6.f, Place.Yaw, 0.f));
 			});
-			Later(2.5f, [Timer] { *Timer = { FPlatformTime::Seconds(), GFrameCounter }; });
-			Until(1.5f, [Gpu] { Gpu->Key += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); ++Gpu->Value; return false; });
-			Later(0.f, [&Place, Timer, Gpu, Line]
-			{
-				FDynamicResolutionStateInfos Inner;
-				GEngine->GetDynamicResolutionCurrentStateInfos(Inner);
-				*Line += FString::Printf(TEXT(", %s %.0f fps (%.1f ms, drawn at %.0f %%)"), Place.Name, (GFrameCounter - Timer->Value) / (FPlatformTime::Seconds() - Timer->Key), Gpu->Key / Gpu->Value,
-					100.f * FMath::Max(Inner.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction], 0.f));
-			});
+			Later(2.5f, [] {});
+			Measure(Place.Name, Line);
 			Picture(0.f, FString::Printf(TEXT("Speed%d-%s.png"), Quality, *FString(Place.Name).RightChop(4)), false);
 		}
 		Later(0.f, [&Test, Quality, Line] { Test.AddInfo(FString::Printf(TEXT("Quality %d%s"), Quality, **Line)); });
@@ -690,7 +698,8 @@ bool FTownScreenTest::RunTest(const FString& Parameters)
  * (LimanVisual.Look) can show what nobody playing sees. Saved/look.txt has a line for each picture, x y z x y z degrees:
  * where the camera is, what it looks at and how wide it sees. "cat x y z yaw" moves the cat, "wait seconds" waits, "hold W"
  * and "release W" press keys, "play" looks through the player's own camera, "turn yaw pitch" turns that, and "cmd ..." is
- * typed into the console. All in the order they stand. The pictures are Saved/Pictures/Look01.png and on.
+ * typed into the console. "hide Traffic" and "show Traffic" are for everything whose class or mesh is called something like
+ * that, and "speed words" measures how fast it is now. All in the order they stand. The pictures are Saved/Pictures/Look01.png and on.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLookScreenTest, "LimanScreen.Look", EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter | EAutomationTestFlags::NonNullRHI)
 bool FLookScreenTest::RunTest(const FString& Parameters)
@@ -712,6 +721,7 @@ bool FLookScreenTest::RunTest(const FString& Parameters)
 		Player()->SetViewTarget(PlayedWorld()->SpawnActor<ACameraActor>());
 	});
 	int32 Number = 0;
+	const TSharedRef<FString> Speeds = MakeShared<FString>();
 	for (const FString& Line : Lines)
 	{
 		TArray<FString> Words;
@@ -728,6 +738,24 @@ bool FLookScreenTest::RunTest(const FString& Parameters)
 		else if (Words[0] == TEXT("cat"))
 		{
 			Later(0.f, [At] { Player()->GetPawn()->TeleportTo(FVector(At(1), At(2), At(3)), FRotator(0.f, At(4), 0.f), false, true); });
+		}
+		else if ((Words[0] == TEXT("hide") || Words[0] == TEXT("show")) && Words.Num() > 1)
+		{
+			Later(0.f, [Words]
+			{
+				for (TActorIterator<AActor> It(PlayedWorld()); It; ++It)
+				{
+					const UStaticMeshComponent* Shape = It->FindComponentByClass<UStaticMeshComponent>();
+					if (It->GetClass()->GetName().Contains(Words[1]) || (Shape && Shape->GetStaticMesh() && Shape->GetStaticMesh()->GetName().Contains(Words[1])))
+					{
+						It->SetActorHiddenInGame(Words[0] == TEXT("hide"));
+					}
+				}
+			});
+		}
+		else if (Words[0] == TEXT("speed"))
+		{
+			Measure(Line.RightChop(6), Speeds);
 		}
 		else if (Words[0] == TEXT("wait"))
 		{
@@ -763,6 +791,7 @@ bool FLookScreenTest::RunTest(const FString& Parameters)
 			Picture(Words.IsValidIndex(7) ? At(7) : 3.f, FString::Printf(TEXT("Look%02d.png"), ++Number), false);
 		}
 	}
+	Later(0.f, [this, Speeds] { if (!Speeds->IsEmpty()) { AddInfo(*Speeds); } });
 	return true;
 }
 
@@ -1122,6 +1151,8 @@ bool FBookScreenTest::RunTest(const FString& Parameters)
 	Later(0.2f, [this, Missions] { TestTrue(TEXT("Enter shows it while playing"), Missions()->GetFocusedMission() == Missions()->GetMissions()[1]->MissionTag); Tap(EKeys::M); });
 	Later(0.2f, [this, Book] { TestTrue(TEXT("M turns to the map"), Book().GetPage() == EBookPage::Map); });
 	Picture(0.5f, TEXT("Book5-Map.png"));
+	Later(0.2f, [] { Tap(EKeys::Enter); });
+	Picture(0.5f, TEXT("Book5-WholeMap.png"));
 	Later(0.2f, [] { Tap(EKeys::Escape); });
 	Later(0.3f, [this, Book, Missions, Tell]
 	{

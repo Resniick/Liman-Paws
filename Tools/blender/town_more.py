@@ -1,7 +1,8 @@
 """Pieces for the chess table and the ice cream seller."""
 import numpy as np
 
-from liman_build import WHITE, Build, dyed, paint
+from liman_build import Build, dyed, paint
+from town_land import Noise
 
 SQUARE = 6.0          # cm, of the chess board. AChessTable counts with the same numbers.
 BOARD_TOP = 73.2      # cm above the ground
@@ -234,8 +235,8 @@ def mountain_height(x, y):
 
 def mountain():
     b = Build("SM_Mountain")
-    step = 50.0
-    at = np.arange(-3900.0, 3901.0, step)
+    step = 40.0
+    at = np.arange(-3920.0, 3921.0, step)
     gx, gy = np.meshgrid(at, at, indexing="ij")
     z = np.vectorize(mountain_height)(gx, gy)
     # Rock that is broken up everywhere but on the path and on top, which stay level.
@@ -247,7 +248,15 @@ def mountain():
     rough = np.clip((off - 40.0) / 160.0, 0.0, 1.0) * np.clip(z / 150.0, 0.0, 1.0) * np.clip((TOP - z) / 150.0, 0.0, 1.0)
     crags = (np.sin(gx * 0.011 + 2.0 * np.sin(gy * 0.007)) * np.sin(gy * 0.013 + 2.0 * np.sin(gx * 0.005))
              + 0.5 * np.sin(gx * 0.029 + gy * 0.021) * np.sin(gy * 0.034 - gx * 0.017))
-    z += 95.0 * rough * crags
+    # Water has cut into it: what is not path lies further in or out than it would, and lower or higher.
+    t = np.radians(TUNNEL)
+    mouth = np.where(gx * np.cos(t) + gy * np.sin(t) > 400, np.abs(gy * np.cos(t) - gx * np.sin(t)), np.inf)
+    rough *= np.clip((mouth - 260.0) / 300.0, 0.0, 1.0)           # the way in stays as it is
+    big, fine = Noise(9000, 512), Noise(2600, 512)
+    wave = lambda noise, grain, seed: (noise.at(noise.tile.clouds(grain, 4, seed), gx, gy) - 0.5) * 2
+    out = 1 + rough * (0.13 * wave(big, 1500, 5) + 0.035 * wave(fine, 650, 6))
+    z = np.where(rough > 0, np.vectorize(mountain_height)(gx * out, gy * out), z)
+    z += rough * (70.0 * crags + 75.0 * wave(fine, 430, 7))
     p = np.stack((gx, gy, z), -1)
     n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
     n /= np.linalg.norm(n, axis=2, keepdims=True)
@@ -262,11 +271,11 @@ def mountain():
     across = np.abs(-middle[:, 0] * np.sin(t) + middle[:, 1] * np.cos(t))
     keep &= ~((along > 600) & (across < 160) & (flat[:, :, 2].min(1) < 325))
     faces = faces[keep]
-    steep = n.reshape(-1, 3)[:, 2] < 0.75
-    color = np.where(steep[:, None], paint("#8b877e"), paint("#b8ac94"))
-    color = np.where((p.reshape(-1, 3)[:, 2] > TOP - 20)[:, None], paint("#8a9a54"), color)
-    uv = np.stack((p[..., 0] + p[..., 2], p[..., 1] + p[..., 2]), -1).reshape(-1, 2) / 100
-    b.add("Rubble", color, p.reshape(-1, 3), n.reshape(-1, 3), uv, faces)
+    # The same ground as the land around it: how much grass, forest floor and sand there is. What is left is trodden earth, and rock shows wherever it is steep.
+    trodden = np.clip(1.15 - np.abs(off + LEDGE) / 105.0, 0.0, 1.0) * (z < TOP - 40)
+    grass = 1 - np.maximum(trodden, 0.55 * np.clip(crags * 2 - 0.4, 0, 1))
+    color = np.stack((grass, 0 * grass, 0 * grass, np.ones_like(grass)), -1).reshape(-1, 4)
+    b.add("Land", color, p.reshape(-1, 3), n.reshape(-1, 3), p[..., :2].reshape(-1, 2) / 100, faces)
     # The tunnel from the hole to the middle.
     stone = paint("#6f6254")
     for side, size, up in ((-135, (2000, 50, 300), 0), (135, (2000, 50, 300), 0), (0, (2000, 320, 40), 300)):
@@ -295,39 +304,7 @@ def footbridge():
 
 
 # The same numbers as in Tools/build_harbor.py: where the old town ends, to the south and inland, and where the river runs.
-EDGE, SOUTH, FAR, RIVER = 6000.0, 11200.0, 15900.0, (-6750.0, -6250.0)
 
-
-def _cover(b, slot, color, x0, x1, y0, y1, height, lift):
-    """A sheet over a piece of ground, with a texture that is as large everywhere."""
-    x = np.linspace(x0, x1, int((x1 - x0) / 100) + 2)
-    y = np.linspace(y0, y1, int((y1 - y0) / 100) + 2)
-    gx, gy = np.meshgrid(x, y, indexing="ij")
-    p = np.stack((gx, gy, height(gx, gy) + lift), -1)
-    n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
-    n /= np.linalg.norm(n, axis=2, keepdims=True)
-    index = np.arange(gx.size).reshape(gx.shape)
-    faces = np.stack((index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, 1:]), -1).reshape(-1, 4)
-    shade = 1.0 + 0.16 * np.sin(gx * 0.0047 + np.sin(gy * 0.0031) * 2) * np.sin(gy * 0.0053 + np.sin(gx * 0.0029) * 2)
-    colors = paint(color) * np.stack((shade, shade, shade, np.ones_like(shade)), -1)
-    b.add(slot, colors.reshape(-1, 4), p.reshape(-1, 3), n.reshape(-1, 3), (p[..., :2] / 100).reshape(-1, 2), faces)
-
-
-def beach():
-    """Sand from behind the beach down into the sea. In world places."""
-    b = Build("SM_Beach")
-    _cover(b, "Sand", "#d8c9a4", -2100.0, -800.0, -SOUTH, RIVER[0], lambda x, y: (x + 800.0) * 170.0 / 1300.0, 1.5)
-    _cover(b, "Sand", "#d8c9a4", -800.0, 1800.0, -SOUTH, RIVER[0], lambda x, y: x * 0.0, 1.5)
-    return b
-
-
-def meadow():
-    """Dry grass over the land behind the town, at the height of the terrace. In world places, with z from the terrace."""
-    b = Build("SM_Meadow")
-    low, high = RIVER
-    for x0, x1, y0, y1 in ((1800.0, FAR, -SOUTH, low), (EDGE, FAR, high, EDGE), (9500.0, FAR, EDGE, 7300.0), (9500.0, FAR, low, high), (FAR, HIGHWAY + 800, -SOUTH, 24000.0)):
-        _cover(b, "Scrub", "#c7c585", x0, x1, y0, y1, lambda x, y: x * 0.0, 1.5)
-    return b
 
 
 def _triangle(b, slot, color, a, c, d):
@@ -548,60 +525,9 @@ def club_room():
     return b
 
 
-HIGHWAY = 16500.0                  # cm inland: the middle of the road, as in Tools/build_harbor.py
-
-
-def highway():
-    """The road to the city, in world places with z from the terrace."""
-    b = Build("SM_Highway")
-    _cover(b, "Rock", "#55545a", HIGHWAY - 520, HIGHWAY + 520, -SOUTH, 33000.0, lambda x, y: x * 0.0, 1.8)
-    white, yellow = paint("#f0eee4"), paint("#e8c04a")
-    for x in (-495.0, 495.0):
-        b.box("Paint", white, (14, 33000 + SOUTH, 0.6), (HIGHWAY + x, (33000 - SOUTH) / 2, 1.8), edge=0.1, own=False)
-    for y in np.arange(-SOUTH + 200, 32800, 700):
-        b.box("Paint", yellow, (16, 300, 0.6), (HIGHWAY, y, 1.8), edge=0.1, own=False)
-    return b
-
-
-def _block(name, wide, deep, floors, wall, glass, roof):
-    """A house of many floors, seen from the road: bands of windows round a box. The origin is in the middle of its foot."""
-    b = Build(name)
-    tall = floors * 300.0
-    b.box("Plaster", paint(wall), (wide, deep, tall), (0, 0, 0), edge=3.0, solid=True, own=False)
-    for floor in range(floors):
-        z = floor * 300.0 + 100.0
-        for i in range(int(wide // 260)):
-            x = -wide / 2 + (i + 0.5) * wide / int(wide // 260)
-            for y in (-deep / 2 - 1, deep / 2 + 1):
-                b.box("Enamel", paint(glass), (130, 4, 150), (x, y, z), edge=0.3, own=False)
-        for i in range(int(deep // 260)):
-            y = -deep / 2 + (i + 0.5) * deep / int(deep // 260)
-            for x in (-wide / 2 - 1, wide / 2 + 1):
-                b.box("Enamel", paint(glass), (4, 130, 150), (x, y, z), edge=0.3, own=False)
-    b.box("Plaster", paint(roof), (wide + 60, deep + 60, 40), (0, 0, tall), edge=4.0, solid=True, own=False)
-    b.box("Plaster", paint(wall), (wide * 0.3, deep * 0.3, 160), (wide * 0.15, 0, tall + 40), edge=4.0, solid=True, own=False)
-    return b
-
-
-def city_low():
-    return _block("SM_CityLow", 900, 800, 4, "#e7c9a0", "#3d6f8f", "#b8553a")
-
-
-def city_mid():
-    return _block("SM_CityMid", 800, 800, 7, "#d9dde2", "#2f5f86", "#8a8f98")
-
-
-def city_tall():
-    return _block("SM_CityTall", 700, 700, 12, "#f0e8da", "#2b7d92", "#c9a24a")
-
-
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
-          "Mountain": mountain, "Footbridge": footbridge,
-          "Beach": beach, "Meadow": meadow,
-          "HangGlider": hang_glider, "Feather": feather,
+          "Mountain": mountain, "Footbridge": footbridge, "HangGlider": hang_glider, "Feather": feather,
           "Gull": gull, "GullWing": gull_wing, "Towel": towel,
-          "OpenHouse": open_house,
-          "ClubRoom": club_room,
-          "Highway": highway, "CityLow": city_low, "CityMid": city_mid, "CityTall": city_tall}
+          "OpenHouse": open_house, "ClubRoom": club_room}

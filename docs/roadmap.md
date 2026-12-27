@@ -106,3 +106,17 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
 - Release 1.0
 
 All of the above is built and is version 1.0. Its release is published once the author has played it.
+
+After playing it, the author asked on 2026-12-27 for ten things to be better. See the [design](superpowers/specs/2026-12-27-a-land-without-edges-design.md).
+All ten are built:
+
+1. A beach with dunes, beach grass and paw prints
+2. Swimming under water, and a more graceful cat on top of it
+3. A tram to hop on and off
+4. A wood with trees, undergrowth and animals
+5. The other city as a business district
+6. Land that goes on to the horizon instead of a board with edges
+7. Tram stops, and a tram line over the bay into the city
+8. A throttle and a wheel for the car and the boat
+9. A long road with traffic, which leaves the map through tunnels
+10. A hang glider that takes off with a run and a jump, and lands softly

@@ -1,7 +1,7 @@
 """Builds every piece of the town and saves it to Saved/Blender/Town/SM_<Name>.fbx.
 
 Run with: Tools/run-blender.ps1 -Script Tools/blender/make_town.py [names] [look]
-With names only those are built. "look" also takes pictures: Saved/Blender/Town/look/<Name>.png
+With names only those are built; "Ways" is all roads and rails. "look" also takes pictures: Saved/Blender/Town/look/<Name>.png
 The surfaces come from make_textures.py and make_leaves.py; Tools/import_town.py brings everything into Unreal.
 """
 import math
@@ -19,6 +19,9 @@ import town_land as land
 import town_more as more
 import town_rides as rides
 import town_things as things
+import town_ways as ways
+import town_city as city
+import town_wild as wild
 from town_surfaces import CUT_OUT, PICTURES, PLAIN
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Saved", "Blender", "Town"))
@@ -38,11 +41,14 @@ PIECES = {
     "Fountain": things.fountain, "IceCreamCart": things.ice_cream_cart, "PlaneTree": things.plane_tree, "Cypress": things.cypress,
     "Bougainvillea": lambda: things.climber("SM_Bougainvillea", (8, 9), 0.72), "Vine": lambda: things.climber("SM_Vine", (3, 3), 0.0), "Weeds": things.weeds, "FallenLeaves": things.fallen,
     "Lighthouse": things.lighthouse, "Hill": things.hill,
-    "Sea": land.sea, "SeaBed": land.sea_bed, "Headland": land.headland, "OliveTree": land.olive_tree, "Palm": land.palm, "Shrub": land.shrub, "Tuft": land.tuft, "Cascade": land.cascade, "Parasol": land.parasol,
+    "Sea": land.sea, "OliveTree": land.olive_tree, "Palm": land.palm, "Shrub": land.shrub, "Tuft": land.tuft, "Cascade": land.cascade, "Parasol": land.parasol,
     "PavingQuay": lambda: land.paving("SM_PavingQuay", -1488, 60, 751), "PavingLane": lambda: land.paving("SM_PavingLane", 60, 1800, 761), "PavingTerrace": lambda: land.paving("SM_PavingTerrace", 1800, 6000, 771)}
 
 PIECES.update(more.PIECES)
 PIECES.update(rides.PIECES)
+PIECES.update(ways.PIECES)
+PIECES.update(city.PIECES)
+PIECES.update(wild.PIECES)
 
 def dress(slot):
     """The surface as Unreal will show it, more or less."""
@@ -73,12 +79,12 @@ def dress(slot):
             link(color.outputs[0], mix.inputs[6])
         link(mix.outputs[2], out.inputs["Base Color"])
         if slot in CUT_OUT:
-            link((color if slot == "Leaf" else shape).outputs[1 if slot == "Leaf" else 0], out.inputs["Alpha"])
+            link((color if slot != "Net" else shape).outputs[1 if slot != "Net" else 0], out.inputs["Alpha"])
             if slot == "Net":
                 part = n.new("ShaderNodeSeparateColor"); link(shape.outputs[0], part.inputs[0]); link(part.outputs[2], out.inputs["Alpha"])
         out.inputs["Roughness"].default_value = 0.85
     else:
-        rough, metal = PLAIN[slot]
+        rough, metal = PLAIN.get(slot, (0.2, 0.4))
         link(tint.outputs[0], out.inputs["Base Color"])
         out.inputs["Roughness"].default_value, out.inputs["Metallic"].default_value = rough, metal
         if slot == "Glow":
@@ -90,14 +96,21 @@ def dress(slot):
     m.use_backface_culling = slot not in CUT_OUT                     # Unreal draws one side only, so holes must show here too.
 
 
+def size_of(low, high):
+    return float(np.linalg.norm(high - low))
+
+
 def photograph(name, thing, low, high):
     middle = (low + high) / 2 * (1, -1, 1)
-    size = float(np.linalg.norm(high - low))
+    size = size_of(low, high)
     files = view.sheet(os.path.join(OUT, "look"), name, middle, [("front", 200, 14), ("back", 25, 20)], size * 1.65, size=(960, 800), lens=60, samples=16)
     view.montage(files, os.path.join(OUT, "look", f"{name}.png"), 2)
 
 
 words = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ways.write_places(OUT)
+if "Ways" in words:                                                   # everything that follows the lines in liman_layout.py
+    words += list(ways.PIECES)
 for name in [w for w in words if w in PIECES] or PIECES:
     view.clear()
     made = PIECES[name]()
@@ -109,8 +122,8 @@ for name in [w for w in words if w in PIECES] or PIECES:
             view.light(1.0, 3.6)
             bpy.context.object.scale = (100, 100, 1)
             bpy.context.object.location.z = -0.5
-            bpy.context.object.hide_render = name in ("Hill", "QuayEdge", "PierPiece", "Rocks", "Lighthouse", "Sea", "SeaBed", "Headland") or name.startswith("Paving")
             low, high = build.bounds()
+            bpy.context.object.hide_render = name in ("Hill", "QuayEdge", "PierPiece", "Rocks", "Lighthouse", "Sea") or name.startswith("Paving") or name in ways.PIECES and not name.startswith("TramStop") and size_of(low, high) > 1500
             for camera in [o for o in bpy.data.objects if o.type == "CAMERA"]:
                 bpy.data.objects.remove(camera)
             photograph(build.name[3:], thing, low, high)

@@ -9,6 +9,7 @@ class AHumanCharacter;
 class UGroomAsset;
 class UGroomBindingAsset;
 class UPosedMeshComponent;
+class UMaterialInterface;
 class USkeletalMesh;
 
 /** Shows a person, and moves body and face from their mood and walking. Its scale makes some taller than others. */
@@ -29,6 +30,10 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "People")
 	TObjectPtr<UGroomBindingAsset> HairBinding;
+
+	/** Worn instead of what the mesh wears, if set. */
+	UPROPERTY(EditAnywhere, Category = "People")
+	TObjectPtr<UMaterialInterface> Clothes;
 
 	/** How far belly and clothes stand out, in cm. Crossed arms go around them. */
 	UPROPERTY(EditAnywhere, Category = "People")

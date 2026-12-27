@@ -290,6 +290,16 @@ void UCatPoseComponent::FollowGround(float DeltaTime)
 	SetRelativeLocationAndRotation(Feet + FVector(0.f, 0.f, LastHeight - Height - Gap), FRotator(GroundPitch, 0.f, 0.f));
 }
 
+void UCatPoseComponent::Carry(const FTransform& Change)
+{
+	LastYaw = FRotator::NormalizeAxis(LastYaw + Change.Rotator().Yaw);
+	if (!Floor.IsValid()) // Or else the floor takes the paws along.
+	{
+		Steps.Carry(FTransform::Identity, Change);
+		LastHeight = GetOwner()->GetActorLocation().Z;
+	}
+}
+
 void UCatPoseComponent::FollowFloor()
 {
 	const ACharacter* Walker = Cast<ACharacter>(GetOwner());
@@ -409,7 +419,7 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	}
 	Blend(Input.Air, bFalling, bFalling ? 12.f : 22.f);
 	const bool bSwimming = Swim && Swim->IsSwimming();
-	Blend(Swimming, bSwimming, 8.f);
+	Blend(Input.Swim, bSwimming, 6.f);
 	float Gather = 0.f;
 	if (Leap && Leap->IsGathering())
 	{
@@ -467,27 +477,28 @@ void UCatPoseComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	Steps.Tell(Input, Ground);
 	Input.Bunch = FMath::FInterpTo(Bunch, Input.Bunch, DeltaTime, 7.f);
 	Input.Over = FMath::Vector2DInterpTo(Over, Input.Over, DeltaTime, 7.f);
-	Paddle();
+	Paddle(DeltaTime);
 	Apply(CatPose::Compute(Input));
 }
 
-void UCatPoseComponent::Paddle()
+void UCatPoseComponent::Paddle(float DeltaTime)
 {
-	if (Swimming <= 0.01f)
+	const bool bDives = Swim && Swim->IsUnder();
+	Input.Dive = FMath::FInterpTo(Input.Dive, bDives ? 1.f : 0.f, DeltaTime, 4.f);
+	if (Input.Swim <= 0.01f)
 	{
 		return;
 	}
-	// Each paw goes round, the diagonal pairs together, forward in the air and back through the water.
-	const float Beat = Input.Time * (Input.Speed > 30.f ? 13.f : 7.f);
-	for (int32 Paw = 0; Paw < 4; ++Paw)
-	{
-		const float Phase = Beat + (Paw == 0 || Paw == 3 ? 0.f : UE_PI);
-		const FVector Stroke = CatPose::StandingPaw(Paw) + FVector(5.f * FMath::Cos(Phase), 0.f, 3.5f + 3.f * FMath::Sin(Phase));
-		Input.Paws[Paw] = FMath::Lerp(Input.Paws[Paw], Stroke, Swimming);
-		Input.PawAir[Paw] = FMath::Lerp(Input.PawAir[Paw], 0.5f + 0.45f * FMath::Sin(Phase), Swimming);
-	}
-	Input.Look.Pitch = FMath::Lerp(Input.Look.Pitch, 18.f, Swimming); // The nose stays dry.
-	Input.TailRaise = FMath::Lerp(Input.TailRaise, -0.1f, Swimming);
+	const FVector Going = Movement->Velocity;
+	const float Speed = bDives ? Going.Size() : Going.Size2D();
+	Input.Effort = FMath::FInterpTo(Input.Effort, FMath::Min(Speed / (bDives ? UCatSwimComponent::DiveSpeed : UCatSwimComponent::SwimSpeed), 1.5f), DeltaTime, 5.f);
+	Input.Stroke = FMath::Fmod(Input.Stroke + DeltaTime * FMath::Lerp(FMath::Lerp(3.2f, 7.2f, Input.Effort), FMath::Lerp(2.f, 6.4f, Input.Effort), Input.Dive), 2.f * UE_TWO_PI);
+
+	const FVector2D Lean = bDives || !Swim ? FVector2D::ZeroVector : Swim->GetLean();
+	// At the surface its shoulders are out and its rump is not. Under water its nose points where it swims, and it leans into turns.
+	const float Steep = Speed > 40.f ? FMath::RadiansToDegrees(FMath::Atan2(Going.Z, Going.Size2D())) : 0.f;
+	Input.Tilt = FMath::FInterpTo(Input.Tilt, bDives ? FMath::Clamp(Steep, -75.f, 75.f) : 13.f + Lean.X, DeltaTime, 4.5f);
+	Input.Bank = FMath::FInterpTo(Input.Bank, FMath::Clamp(Input.TurnRate / 170.f, -1.f, 1.f) * (bDives ? 38.f : 13.f) + Lean.Y, DeltaTime, 5.f);
 }
 
 void UCatPoseComponent::Act(float Arch, float Flat, float Paw, bool bLie, float Rear)

@@ -1,7 +1,8 @@
 """Brings in what Tools/blender made for the town: surfaces, leaves and every piece, and makes the materials they wear.
 
 Run with: Tools/run-editor-script.ps1 -Script Tools/import_town.py
-Words in the environment variable LIMAN_ONLY limit it: "materials", "textures", "pieces", or names such as "Boat Stall T_Leaves".
+Words in the environment variable LIMAN_ONLY limit it: "materials", "textures", "pieces", or names such as "Boat Stall T_Leaves M_Land". "Land*" is
+every piece that begins with Land and was made again since it was last brought in.
 """
 import glob
 import os
@@ -16,18 +17,18 @@ import liman_import
 import liman_material
 from liman_material import OUT, link, new_material, node, number, output, picture, shader
 from liman_waves import slopes, swell
-from town_surfaces import CUT_OUT, PICTURES, PLAIN
+from town_surfaces import CUT_OUT, OFFICES, PICTURES, PLAIN, ROADS
 
 FROM = os.path.normpath(os.path.join(HERE, "..", "Saved", "Blender", "Town"))
 MATERIALS, TOWN = "/Game/Materials", "/Game/Town"
 F1, F2, F3, F4 = (getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{i}") for i in (1, 2, 3, 4))
 WORLD = dict(sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
 CLEAR = ("ClearGlass", "Water", "Fall", "Sea")                      # Light goes through these, which Nanite cannot draw.
-SEEN_THROUGH = ("TeaGlass", "TeaGlassPieces", "Fountain", "Sea", "Car")    # The pieces that have such parts.
+SEEN_THROUGH = ("TeaGlass", "TeaGlassPieces", "Fountain", "Sea", "Car", "TramStopBeach", "TramStopSquare", "TramStopUpper", "TramStopBay", "TramStopCity", "CityFountain")    # The pieces that have such parts.
 
 # How each surface is worn: how much of its own color gives way to the tint, its brightness then, bumps, and whether it gets wet by the sea.
 WORN = {"Trim": dict(Gray=0.85, Gain=1.9, Wet=1), "Rubble": dict(Gain=1.35, Wet=1), "Setts": dict(Gain=1.35), "Clay": dict(Gray=0.15, Gain=1.25), "Iron": dict(Gray=0.5, Gain=9.0), "Bark": dict(Gain=1.1),
-        "Rock": dict(Gain=1.2, Wet=1), "Sand": dict(Gray=0.9, Gain=2.0), "Scrub": dict(Gain=1.0, Bump=1.3), "Cloth": dict(Gain=1.15, Bump=0.7), "Wool": dict(Gain=1.1, Bump=1.0),
+        "Rock": dict(Gain=1.2, Wet=1), "Sand": dict(Gray=0.9, Gain=2.0), "Earth": dict(Gray=0.5, Gain=1.3), "Scrub": dict(Gain=1.0, Bump=1.3), "Cloth": dict(Gain=1.15, Bump=0.7), "Wool": dict(Gain=1.1, Bump=1.0),
         "Rugs": dict(Gain=1.15), "Tiles": dict(Gain=1.1), "Wood": dict(Gray=0.62, Gain=3.6, Wet=1)}
 
 # How smooth: the roughness that the picture's own values are stretched to, as (smoothest, roughest, picture's smoothest, picture's roughest).
@@ -40,7 +41,7 @@ def finish(m, path):
     """Without these marks Unreal quietly draws a much simpler stand-in for the piece, or grey plants."""
     if m.get_editor_property("blend_mode") != unreal.BlendMode.BLEND_TRANSLUCENT and not path.endswith("M_Sea"):
         m.set_editor_property("used_with_nanite", True)
-        if path.endswith(("M_Town", "M_TownLeaf", "M_TownPlain")):  # plain: the chessmen and board marks
+        if path.endswith(("M_Town", "M_TownLeaf", "M_TownPlain", "M_Land")):  # plain: the chessmen and board marks
             m.set_editor_property("used_with_instanced_static_meshes", True)
     liman_material.finish(m, path)
 
@@ -454,12 +455,230 @@ def bottom(pictures):
         drift = shader(m, -1200, 700 + i * 150, f"return (Where.xy + Where.z * float2(1.4, 1.35)) / {size} + Seconds * float2({way});", F2, {"Where": where, "Seconds": time})
         nets.append(sample(m, "Waves", pictures["T_WavesShape"], drift, 700 + i * 250, raw=True))
     output(shader(m, -600, 0, """
-        float3 c = lerp(Look * 1.10, float3(0.05, 0.085, 0.035) * (0.5 + Look.g), smoothstep(0.50, 0.60, Weed + (Look.g - 0.4) * 0.2 + (1 - Up.z) * 0.5));
+        // Meadows of sea grass, by the formula by which it grows: see Waves() in Undergrowth.cpp.
+        float grass = 0.5 + 0.25 * (sin(Where.x / 610 + 1.6 * sin(Where.y / 870)) + sin(Where.y / 530 + 1.4 * sin(Where.x / 790 + 1.3)));
+        grass = smoothstep(0.48, 0.66, grass + (Weed - 0.5) * 0.22 + (Look.g - 0.4) * 0.15) * smoothstep(-240, -340, Where.z);
+        float3 c = lerp(Look * 1.10, float3(0.10, 0.17, 0.06) * (0.5 + Look.g), 0.85 * max(grass, smoothstep(0.35, 0.6, 1 - Up.z)));
         // Waves gather the light into a net of thin lines. Two nets slide over each other, brightest where they cross.
         float net = One.z * One.z * 0.55 + Two.z * Two.z * 0.45 + One.z * Two.z * 0.9;
-        return saturate(c * (0.80 + 1.3 * net * saturate(Up.z)));""", F3, {"Look": (look, "RGB"), "Weed": (weed, "B"), "Up": up, "One": (nets[0], "RGB"), "Two": (nets[1], "RGB")}), "", OUT.MP_BASE_COLOR)
+        return saturate(c * (0.80 + 1.3 * net * saturate(Up.z)));""", F3, {"Look": (look, "RGB"), "Weed": (weed, "B"), "Up": up, "Where": where, "One": (nets[0], "RGB"), "Two": (nets[1], "RGB")}), "", OUT.MP_BASE_COLOR)
     output(number(m, 0.95), "", OUT.MP_ROUGHNESS)
     finish(m, f"{MATERIALS}/M_SeaFloor")
+    return m
+
+
+def country(pictures):
+    """The land outside the towns: meadow, forest floor, sand and earth, as painted on its corners by town_terrain.dress, and rock wherever it is steep.
+    What stands up most of each comes through where two of them meet. Under the sea it is sand and weed, with the net of light that waves draw on it."""
+    m = new_material(f"{MATERIALS}/M_Land")
+    m.set_editor_property("tangent_space_normal", False)
+    where, time = node(m, unreal.MaterialExpressionWorldPosition, -2300, 200), node(m, unreal.MaterialExpressionTime, -2300, 350)
+    up, far = node(m, unreal.MaterialExpressionVertexNormalWS, -2300, 500), node(m, unreal.MaterialExpressionPixelDepth, -2300, 650)
+    painted = node(m, unreal.MaterialExpressionVertexColor, -2300, -300)
+    spots = lambda y, code: shader(m, -1700, y, f"return {code};", F2, {"Where": where, "Up": up, "Seconds": time})
+    near, wide, dune = spots(0, "Where.xy / 300"), spots(150, "float2(Where.x * 0.8 - Where.y * 0.6, Where.x * 0.6 + Where.y * 0.8) / 1130"), spots(300, "float2(Where.y + 0.25 * Where.x, -Where.x) / 330")
+    side = spots(450, "(abs(Up.x) > abs(Up.y) ? Where.yz * float2(1, -1) : Where.xz * float2(1, -1)) / 620")
+    big, away = spots(600, "Where.yx / 2370"), spots(750, "Where.xy / 6000")
+    grass, grass_shape = sample(m, "Grass", pictures["T_Grass"], near, 0), sample(m, "GrassShape", pictures["T_GrassShape"], near, 200, raw=True)
+    grass_wide = sample(m, "Grass", pictures["T_Grass"], wide, 400)
+    floor, floor_shape = sample(m, "Forest", pictures["T_Forest"], near, 600), sample(m, "ForestShape", pictures["T_ForestShape"], near, 800, raw=True)
+    earth, earth_shape = sample(m, "Earth", pictures["T_Earth"], near, 1000), sample(m, "EarthShape", pictures["T_EarthShape"], near, 1200, raw=True)
+    sand, sand_shape = sample(m, "Sand", pictures["T_Sand"], dune, 1400), sample(m, "SandShape", pictures["T_SandShape"], dune, 1600, raw=True)
+    rock, rock_shape = sample(m, "Rock", pictures["T_Rock"], side, 1800), sample(m, "RockShape", pictures["T_RockShape"], side, 2000, raw=True)
+    field, hills = sample(m, "Big", pictures["T_PlasterShape"], big, 2200, raw=True), sample(m, "Hills", pictures["T_Scrub"], away, 2400)
+    nets = []
+    for i, (size, way) in enumerate(((430, "0.025, 0.015"), (330, "-0.020, 0.028"))):
+        nets.append(sample(m, "Waves", pictures["T_WavesShape"], spots(900 + i * 150, f"(Where.xy + Where.z * float2(1.4, 1.35)) / {size} + Seconds * float2({way})"), 2600 + i * 200, raw=True))
+    # How much of each there is: grass, forest floor, sand, earth.
+    share = shader(m, -700, 0, """
+        float4 w = float4(2 * Painted.rgb * Painted.rgb, 0);
+        w.w = saturate(1 - w.x - w.y - w.z);
+        w *= 0.25 + float4(Grass.a * 0.9 + 0.35 * Big.b, Floor.a * 0.9 + 0.3 * Floor.b, Sand.a * 0.7 + 0.2, Earth.a * 0.7 + 0.5 * Earth.b);
+        w = w * w * w;
+        return w / max(w.x + w.y + w.z + w.w, 0.0001);""", F4, {"Painted": (painted, ""), "Grass": (grass_shape, "RGBA"), "Floor": (floor_shape, "RGBA"), "Sand": (sand_shape, "RGBA"), "Earth": (earth_shape, "RGBA"), "Big": (field, "RGB")})
+    steep = shader(m, -700, 200, "return smoothstep(0.80, 0.66, Up.z + (Big.b - 0.5) * 0.22 + (Rock.a - 0.6) * 0.15);", F1, {"Up": up, "Big": (field, "RGB"), "Rock": (rock_shape, "RGBA")})
+    wet = shader(m, -700, 350, "return smoothstep(-48, -72, Where.z + (Big.b - 0.5) * 14);", F1, {"Where": where, "Big": (field, "RGB")})
+    skin = shader(m, -300, 0, """
+        float patch_ = Big.b, distant = smoothstep(1500, 9000, Far);
+        float3 meadow = lerp(Grass, Wide * 1.05, 0.35 + 0.45 * distant) * lerp(float3(0.98, 0.94, 0.80), float3(0.72, 0.90, 0.80), smoothstep(0.30, 0.68, patch_));
+        meadow *= 0.86 + 0.34 * Big.r;
+        float3 wood = lerp(dot(Floor, float3(0.3, 0.59, 0.11)), Floor, 0.62) * lerp(float3(1.06, 1.0, 0.94), float3(0.78, 0.96, 0.72), smoothstep(0.35, 0.65, patch_));
+        // From afar trees stand so close that one only sees their tops.
+        float3 trees = Hills * float3(0.62, 0.84, 0.60);
+        wood = lerp(wood, trees, smoothstep(6000, 16000, Far));
+        meadow = lerp(meadow, lerp(meadow, Hills * float3(1.05, 1.12, 0.85), 0.55), smoothstep(9000, 26000, Far));
+        float3 beach = Sand * float3(1.62, 1.55, 1.42) * (0.90 + 0.22 * patch_);
+        float3 c = meadow * Share.x + wood * Share.y + beach * Share.z + Earth * (0.88 + 0.3 * patch_) * Share.w;
+        // Limestone, laid down by the sea in layers. Rust and shells gave each its color.
+        float layer = Where.z / 88 + (patch_ - 0.5) * 2.2, own = frac(sin(floor(layer) * 12.9898) * 43758.5453);
+        float3 cliff = Rock * lerp(float3(1.22, 1.10, 0.92), float3(1.42, 1.36, 1.24), own) * (0.84 + 0.22 * smoothstep(0.05, 0.4, frac(layer)));
+        c = lerp(c, cliff, Steep);
+        c *= lerp(1, 0.50, Wet * (1 - 0.3 * Steep));
+        c = lerp(c, float3(0.035, 0.050, 0.014) * (0.5 + Rock.g * 2), Steep * saturate((-62 - Where.z) / 20) * 0.7);
+        if (Where.z < -90)
+        {
+            // Meadows of sea grass, by the formula by which it grows: see Waves() in Undergrowth.cpp.
+            float weed = 0.5 + 0.25 * (sin(Where.x / 610 + 1.6 * sin(Where.y / 870)) + sin(Where.y / 530 + 1.4 * sin(Where.x / 790 + 1.3)));
+            weed = smoothstep(0.46, 0.68, weed + (Big.r - 0.5) * 0.16 + (Sand.g - 0.4) * 0.25) * smoothstep(-260, -340, Where.z);
+            float3 ground = lerp(Sand * 1.10, float3(0.10, 0.17, 0.06) * (0.5 + Sand.g), 0.85 * max(weed, smoothstep(0.12, 0.35, 1 - Up.z)));
+            float net = One.z * One.z * 0.55 + Two.z * Two.z * 0.45 + One.z * Two.z * 0.9;
+            c = lerp(lerp(ground, cliff * 0.8, Steep * 0.7) * (0.80 + 1.3 * net * saturate(Up.z)), c, smoothstep(-112, -90, Where.z) * 0.5);
+        }
+        return saturate(c * lerp(0.35, 1, Shade));""", F3,
+                  {"Shade": (painted, "A"), "Grass": (grass, "RGB"), "Wide": (grass_wide, "RGB"), "Floor": (floor, "RGB"), "Sand": (sand, "RGB"), "Earth": (earth, "RGB"), "Rock": (rock, "RGB"), "Hills": (hills, "RGB"), "Big": (field, "RGB"), "Share": share,
+                   "Steep": steep, "Wet": wet, "Where": where, "Up": up, "Far": far, "One": (nets[0], "RGB"), "Two": (nets[1], "RGB")})
+    output(skin, "", OUT.MP_BASE_COLOR)
+    output(shader(m, -300, 250, "return lerp(lerp(0.93, 0.80, Steep), 0.22, Wet * step(-90, Where.z) * 0.9);", F1, {"Steep": steep, "Wet": wet, "Where": where}), "", OUT.MP_ROUGHNESS)
+    output(shader(m, -300, 450, """
+        float2 p = (Grass.xy * 2 - 1) * Share.x + (Floor.xy * 2 - 1) * Share.y * 1.1 + (Earth.xy * 2 - 1) * Share.w;
+        float2 s = (Sand.xy * 2 - 1) * Share.z;                                            // its picture lies turned a quarter
+        p = (p + float2(-s.y, -s.x)) * (1 - 0.6 * Wet) * lerp(1, 0.45, smoothstep(1500, 9000, Far));
+        float2 q = Rock.xy * 2 - 1;
+        float3 top = normalize(Up + float3(p.x, p.y, 0));
+        float3 along = abs(Up.x) > abs(Up.y) ? float3(0, 1, 0) : float3(1, 0, 0);
+        float3 front = normalize(Up + along * q.x * 0.9 + float3(0, 0, -1) * q.y * 0.9);
+        return normalize(lerp(top, front, Steep));""", F3, {"Grass": (grass_shape, "RGB"), "Floor": (floor_shape, "RGB"), "Earth": (earth_shape, "RGB"), "Sand": (sand_shape, "RGB"), "Rock": (rock_shape, "RGB"), "Share": share, "Steep": steep,
+                                                             "Wet": wet, "Up": up, "Far": far}), "", OUT.MP_NORMAL)
+    output(shader(m, -300, 700, "return lerp(dot(Share, float4(Grass.a, Floor.a, Sand.a, Earth.a)), Rock.a, Steep);", F1,
+                  {"Share": share, "Steep": steep, "Grass": (grass_shape, "RGBA"), "Floor": (floor_shape, "RGBA"), "Sand": (sand_shape, "RGBA"), "Earth": (earth_shape, "RGBA"), "Rock": (rock_shape, "RGBA")}), "", OUT.MP_AMBIENT_OCCLUSION)
+    output(number(m, 0.28), "", OUT.MP_SPECULAR)
+    finish(m, f"{MATERIALS}/M_Land")
+    return m
+
+
+def tarmac(pictures):
+    """A road. Its first coordinate runs across it, from the middle, and the second along it, both in meters. Lines are painted by these numbers in cm:
+    beside the middle, between two lanes in dashes, and along the edge. 0 is none."""
+    m = new_material(f"{MATERIALS}/M_Road")
+    at, where, far = node(m, unreal.MaterialExpressionTextureCoordinate, -1700, 100), node(m, unreal.MaterialExpressionWorldPosition, -1700, 250), node(m, unreal.MaterialExpressionPixelDepth, -1700, 400)
+    spot, big = shader(m, -1400, 100, "return Where.xy / 400;", F2, {"Where": where}), shader(m, -1400, 250, "return Where.yx / 2130;", F2, {"Where": where})
+    look, shape = sample(m, "Look", pictures["T_Asphalt"], spot, 0), sample(m, "Shape", pictures["T_AsphaltShape"], spot, 250, raw=True)
+    field = sample(m, "Big", pictures["T_PlasterShape"], big, 500, raw=True)
+    lines = value(m, "Lines", unreal.LinearColor(80, 420, 762, 0), -1050, 900)
+    paint = shader(m, -700, 300, """
+        float u = abs(At.x * 100), v = At.y * 100, soft = max(0.4, Far * 0.0012), worn = smoothstep(0.80, 0.55, Big.b + (Look.g - 0.1) * 1.2);
+        float middle = Lines.x > 0 ? smoothstep(6 + soft, 6, abs(u - Lines.x)) : 0;
+        float between = Lines.y > 0 ? smoothstep(6 + soft, 6, abs(u - Lines.y)) * smoothstep(soft, 0, abs(frac(v / 900) * 900 - 150) - 150) : 0;
+        float edge = Lines.z > 0 ? smoothstep(8 + soft, 8, abs(u - Lines.z)) : 0;
+        return max(max(middle, edge), between) * lerp(0.55, 1, worn);""", F1, {"At": at, "Far": far, "Lines": (lines, "RGB"), "Big": (field, "RGB"), "Look": (look, "RGB")})
+    output(shader(m, -400, 0, """
+        float u = abs(At.x * 100), lane = Lines.y > 0 ? min(abs(u - (Lines.x + Lines.y) / 2), abs(u - (Lines.y + Lines.z) / 2)) : 200;
+        float driven = exp(-pow((lane - 82) / 34, 2)), oil = exp(-pow(lane / 30, 2));      // where wheels run it is polished, between them oil drips
+        float3 c = Look * (0.92 + 0.35 * Big.b) * (1 + 0.16 * driven - 0.20 * oil) * lerp(float3(1.06, 1, 0.94), 1, 0.5);
+        return lerp(c, float3(0.70, 0.69, 0.65), Paint);""", F3, {"Look": (look, "RGB"), "At": at, "Lines": (lines, "RGB"), "Big": (field, "RGB"), "Paint": paint}), "", OUT.MP_BASE_COLOR)
+    output(shader(m, -400, 250, "return lerp(Rough - 0.10 * Big.r, 0.5, Paint);", F1, {"Rough": (look, "A"), "Big": (field, "RGB"), "Paint": paint}), "", OUT.MP_ROUGHNESS)
+    output(shader(m, -400, 450, BUMPS.replace("Strength;", "0.8;", 1), F3, {"Shape": (shape, "RGB")}), "", OUT.MP_NORMAL)
+    output(number(m, 0.4), "", OUT.MP_SPECULAR)
+    finish(m, f"{MATERIALS}/M_Road")
+    return m
+
+
+def under_water(_):
+    """What the camera sees when it is in the sea: red goes first, then everything turns turquoise, with rays of light from above. Where the look goes up
+    to the surface, a round window shows the world outside, and past its rim the water mirrors itself. Surface is the height of the water in cm."""
+    m = new_material(f"{MATERIALS}/M_UnderWater")
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
+    screen = node(m, unreal.MaterialExpressionScreenPosition, -1700, 0)
+    time, eye, to_eye = node(m, unreal.MaterialExpressionTime, -1700, 150), node(m, unreal.MaterialExpressionCameraPositionWS, -1700, 300), node(m, unreal.MaterialExpressionCameraVectorWS, -1700, 450)
+    surface_at = value(m, "Surface", -90.0, y=600)
+    sway = shader(m, -1300, 0, "return At + 0.0022 * float2(sin(At.y * 21 + Seconds * 1.7), cos(At.x * 17 + Seconds * 1.3));", F2, {"At": (screen, "ViewportUV"), "Seconds": time})
+    seen = node(m, unreal.MaterialExpressionSceneTexture, -900, 0, scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
+    depth = node(m, unreal.MaterialExpressionSceneTexture, -900, 250, scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH)
+    for texture in (seen, depth):
+        link(sway, "", texture, "Coordinates")
+    output(shader(m, -400, 0, """
+        float3 way = -normalize(ToEye);
+        float above = max(Surface - Eye.z, 0), up = way.z;
+        float roof = up > 0.01 ? above / up : 1e6, far = min(Depth.r, roof);
+        float3 left = exp(-far * float3(0.0034, 0.00085, 0.00068));
+        // Rays, seen from below: they stand still in the water while one turns.
+        float a = atan2(way.y, way.x);
+        float ray = pow(saturate(0.5 + 0.5 * sin(a * 13 + Seconds * 0.35) * sin(a * 29 - Seconds * 0.22)), 3) * smoothstep(-0.25, 0.75, up) * smoothstep(1, 0.8, up);
+        float dim = exp(-above * 0.0011);
+        float3 water = lerp(float3(0.015, 0.16, 0.24), float3(0.10, 0.60, 0.62), smoothstep(-0.7, 0.8, up)) * (0.45 + 0.55 * dim) + ray * dim * float3(0.10, 0.20, 0.17);
+        float3 c = Seen.rgb;
+        if (roof < Depth.r)
+        {
+            float2 p = Eye.xy + way.xy * roof;
+            float waves = sin(p.x * 0.031 + Seconds * 1.1 + 1.7 * sin(p.y * 0.019)) * sin(p.y * 0.037 - Seconds * 0.9 + 1.3 * sin(p.x * 0.023));
+            float window = smoothstep(0.60, 0.72, up + 0.05 * waves);
+            c = lerp(water * 1.12 + 0.05 * waves, saturate(c * 0.8 + float3(0.14, 0.26, 0.25)) + 0.10 * waves, window);
+            left = max(left, 0.35 * window);
+        }
+        c = c * lerp(1, float3(0.72, 0.96, 1.0), 0.6) * (0.55 + 0.45 * dim) * left + water * (1 - left);
+        return c;""", F3, {"ToEye": to_eye, "Eye": eye, "Surface": surface_at, "Depth": (depth, "Color"), "Seen": (seen, "Color"), "Seconds": time}), "", OUT.MP_EMISSIVE_COLOR)
+    liman_material.finish(m, f"{MATERIALS}/M_UnderWater")
+    return m
+
+
+OFFICE = """
+    // Which way the wall runs, and the look into the room, in meters: along the wall, up, and inwards.
+    float3 out3 = normalize(float3(Out.xy, 0.0001)), along = float3(-out3.y, out3.x, 0);
+    float3 d = float3(dot(Eye, along), Eye.z, max(-dot(Eye, out3), 0.02));
+    float2 at = float2(At.x, 1 - At.y), size = Size.xy / 100, frame = float2(Size.z, Size.w) / 200;
+    float soft = max(Far * 0.00055, 0.004);
+    float2 cell = floor(at / size), in2 = at - cell * size, edge = min(in2, size - in2);
+    float2 bar = smoothstep(frame + soft, frame - soft * 0.2, edge) * saturate(frame / soft + 0.15);
+    float front = max(bar.x, bar.y);
+
+    // The glass lies a little behind: what is seen past the edge of the opening is its side.
+    float deep = Deep.x / 100;
+    float2 on = at + d.xy / d.z * deep, off = on - cell * size, side2 = min(off, size - off);
+    float reveal = deep > 0.1 ? (1 - front) * step(min(side2.x - frame.x, side2.y - frame.y), 0) : 0;
+    float2 pane = floor(on / size);
+
+    // The room behind it: as wide as two panes of 1.5 m, or one of 3 m.
+    float3 room = float3(3, size.y, 4.6);
+    float2 door = floor(on / room.xy);
+    float3 dice = frac(sin(float3(dot(door, float2(12.99, 78.23)), dot(door, float2(39.35, 11.14)), dot(door, float2(73.16, 52.24))) + Own * 17.3) * 43758.5);
+    float2 pdice = frac(sin(float2(dot(pane, float2(27.17, 61.93)), dot(pane, float2(91.7, 33.31))) + Own * 9.1) * 24634.6);
+    float3 p = float3(on - door * room.xy, 0), t3 = (step(0, d) * room - p) / (d + step(abs(d), 1e-4) * 1e-3);
+    float t = min(t3.x, min(t3.y, t3.z));
+    float3 h = p + d * t;
+    float lit = step(dice.x, Deep.y), fade = saturate(1 - h.z / 7);
+    float3 wall = lerp(float3(0.55, 0.50, 0.42), dice.y > 0.6 ? float3(0.32, 0.42, 0.46) : float3(0.62, 0.58, 0.52), dice.z);
+    float3 c;
+    if (t == t3.y) c = d.y > 0 ? 0.55 + 6 * step(abs(h.x - 1.5), 0.55) * step(abs(frac(h.z / 1.6) - 0.5), 0.10) * lit : float3(0.20, 0.17, 0.15);
+    else if (t == t3.z) c = wall * (0.75 + 0.25 * step(h.y, 1.1)) * lerp(1, float3(0.35, 0.28, 0.22), step(abs(h.x - 0.7 - 1.4 * dice.y), 0.42) * step(h.y, 2.0));
+    else c = wall * 0.72;
+    // Desks, shelves and people are shapes against the light.
+    float2 desk = p.xy + d.xy * (1.5 / d.z);
+    float things = step(desk.y, 0.75 + 0.45 * step(abs(frac(desk.x * 1.1 + dice.y) - 0.5), 0.17)) * step(1.5, t * d.z + 0.01);
+    c = lerp(c, float3(0.07, 0.065, 0.06), things * 0.8);
+    c *= lerp(0.10, 1, lit) * fade * lerp(float3(1.0, 0.80, 0.56), float3(1, 0.95, 0.88), dice.z);
+    // Some blinds are down.
+    float blind = step(pdice.x, 0.30 * (1 - Deep.w)) * step(size.y * (0.35 + 0.5 * pdice.y), on.y - pane.y * size.y);
+    c = lerp(c, 0.34 + 0.05 * step(0.5, frac(on.y * 14)), blind);
+"""
+
+
+def office(pictures):
+    """Walls of glass with rooms behind them, all of it drawn: frames, bands between the floors, glass that lies deeper, and rooms with lamps. See OFFICES."""
+    m = new_material(f"{MATERIALS}/M_TownOffice")
+    given = dict(At=node(m, unreal.MaterialExpressionTextureCoordinate, -1700, 0), Out=node(m, unreal.MaterialExpressionVertexNormalWS, -1700, 150), Far=node(m, unreal.MaterialExpressionPixelDepth, -1700, 300),
+                 Eye=shader(m, -1500, 400, "return -normalize(Way);", F3, {"Way": node(m, unreal.MaterialExpressionCameraVectorWS, -1700, 400)}),
+                 Own=shader(m, -1500, 550, "return frac(dot(floor(Where / 100), float3(0.137, 0.271, 0.053)));", F1, {"Where": node(m, unreal.MaterialExpressionObjectPositionWS, -1700, 550)}))
+    size, deep = value(m, "Size", unreal.LinearColor(150, 360, 6, 46), -1500, 700), value(m, "Deep", unreal.LinearColor(5, 0.25, 0, 1), -1500, 900)
+    given.update(Size=shader(m, -1300, 700, "return float4(A, B);", F4, {"A": (size, "RGB"), "B": (size, "A")}), Deep=shader(m, -1300, 900, "return float4(A, B);", F4, {"A": (deep, "RGB"), "B": (deep, "A")}))
+    glass, stone = node(m, unreal.MaterialExpressionVertexColor, -1700, 1100), chosen(m, "Stone", 0, 1250)
+    given.update(Glass=glass, Stone=stone)
+    # The band between two floors of a glass wall is glass too, but nobody can look in there.
+    output(shader(m, -700, 0, OFFICE + """
+        float3 tint = Glass.rgb * Glass.rgb * 2, metal = float3(0.30, 0.31, 0.32);
+        float glassy = Deep.w * bar.y * (1 - bar.x);
+        float3 solid = Deep.w > 0.5 ? lerp(metal, tint * 0.45, glassy) : Stone.rgb * 0.8;
+        float3 pane3 = tint * lerp(0.62, 0.85, pdice.y) * (1 - blind * 0.3);
+        return lerp(lerp(pane3, solid * 0.6, reveal), solid, front);""", F3, given), "", OUT.MP_BASE_COLOR)
+    output(shader(m, -700, 200, OFFICE + "return front * (Deep.w > 0.5 ? 0.9 : 0) + (1 - front) * (1 - reveal) * 0.82;", F1, given), "", OUT.MP_METALLIC)
+    output(shader(m, -700, 400, OFFICE + "return lerp(reveal > 0 ? 0.75 : 0.035 + 0.03 * pdice.x, Deep.w > 0.5 ? lerp(0.36, 0.08, bar.y * (1 - bar.x)) : 0.72, front);", F1, given), "", OUT.MP_ROUGHNESS)
+    output(shader(m, -700, 600, OFFICE + """
+        float clear = pow(saturate(d.z / length(d)), 0.7) * lerp(1, 0.55, Deep.w);
+        return c * (1 - front) * (1 - reveal) * clear * Deep.z;""", F3, given), "", OUT.MP_EMISSIVE_COLOR)
+    # No two panes hang quite alike, and none is quite flat: that is what breaks up what is mirrored in them.
+    output(shader(m, -700, 800, OFFICE + """
+        float2 bow = (off / size - 0.5) * 0.016 + (pdice - 0.5) * 0.020;
+        return normalize(float3(bow * (1 - front) * (1 - reveal), 1));""", F3, given), "", OUT.MP_NORMAL)
+    finish(m, f"{MATERIALS}/M_TownOffice")
     return m
 
 
@@ -510,19 +729,26 @@ def sea(pictures):
         float tail = saturate(Wave.z * 1.6 + 0.35);                                    // foam stays behind on the backs of waves
         float swash = 0.5 + 0.5 * sin(Seconds * 1.1 + Where.y * 0.006 + Where.x * 0.004);
         float shore = saturate(1 - below / lerp(24, 62, swash));
+        shore *= max(smoothstep(110, 70, Near), saturate(Far / 3000 - 1));             // not on the back of a cat that swims far from any
         float touch = saturate(1 - Near / lerp(26, 95, swash)) * saturate(1 - Far / 14000);
         float band = smoothstep(0.45, 0.95, sin(Near * 0.055 - Seconds * 1.5 + Three.z * 5)) * saturate(1 - Near / 190) * 0.8 * saturate(1 - Far / 6000);
         float edge = max(shore * shore, touch * touch);
         float crest = smoothstep(0.24, 0.50, Wave.z + (Lace.b - 0.5) * 0.30) * lerp(0.75, 1, saturate((-2600 - Where.x) / 4000));
         float torn = crest * smoothstep(0.25, 0.75, Lace.r + Lace.g * 0.4) + 0.30 * tail * smoothstep(0.55, 0.9, Lace.r) * smoothstep(0.55, 0.75, Lace.b);
-        return saturate(edge * 1.5 * lace + edge * edge * 0.35 * Lace.g + band * lace + torn) * Foam;""", F1,
+        float lonely = smoothstep(70, 110, Near) * saturate(2 - Far / 3000);           // what is just under it out here swims
+        float around = lonely * smoothstep(2.4, 0.4, below + 1.6 * (Lace.b - 0.5)) * 0.45;
+        return saturate(edge * 1.5 * lace + edge * edge * 0.35 * Lace.g + band * lace + torn + around) * Foam;""", F1,
                   {"Floor": deep, "Far": far, "Near": near, "Eye": eye, "Seconds": time, "Where": where, "Wave": wave, "Foam": value(m, "Foam", 1.0, -1000, 1500), "Lace": (lace, "RGB"), **names})
-    output(shader(m, -400, 0, "return float3(0.92, 0.95, 0.95) * Foam;", F3, {"Foam": foam}), "", OUT.MP_BASE_COLOR)
+    # Water this clear hardly hides the legs of a cat, and then it seems to walk on it. A veil over what swims, denser a hand further down.
+    veil = shader(m, -700, 1450, """
+        float below = max(Floor - Far, 0) * abs(Eye.z);
+        return 0.78 * smoothstep(0.5, 17, below) * smoothstep(120, 60, below) * smoothstep(70, 110, Near) * saturate(2 - Far / 3000) * (1 - Foam);""", F1, {"Floor": deep, "Far": far, "Near": near, "Eye": eye, "Foam": foam})
+    output(shader(m, -400, 0, "return float3(0.92, 0.95, 0.95) * Foam + float3(0.004, 0.21, 0.20) * Veil;", F3, {"Foam": foam, "Veil": veil}), "", OUT.MP_BASE_COLOR)
     output(shader(m, -400, 600, "return lerp(lerp(0.02, 0.08, saturate(Far / 30000)), 0.75, Foam);", F1, {"Foam": foam, "Far": far}), "", OUT.MP_ROUGHNESS)
     # Water seen at a slant mirrors nearly everything, and by the horizon that is pale haze. Here it keeps more of its own color.
     # Under 0.25 Unreal mirrors less at a slant as well: four times this number.
     output(shader(m, -400, 700, "return lerp(0.36, 0.105, smoothstep(0.35, 0.95, 1 - saturate(dot(Eye, Up))));", F1, {"Eye": eye, "Up": ripple}), "", OUT.MP_SPECULAR)
-    output(foam, "", OUT.MP_OPACITY)
+    output(shader(m, -400, 900, "return Foam + Veil;", F1, {"Foam": foam, "Veil": veil}), "", OUT.MP_OPACITY)
     # The road of light under the sun. Every ripple that happens to stand right is a small mirror, so it is made of single sparks. They sit in
     # a net that gets wider with the distance, and longer the flatter one looks, so each stays a few pixels large. The sun counts as lower
     # than it stands in the sky: then its road reaches the horizon. Red and green say how far a ripple is from standing right, blue is the road.
@@ -632,24 +858,38 @@ def sky():
     finish(m, f"{MATERIALS}/M_HighClouds")
 
 
-def materials(pictures):
-    sky()
-    parents = dict(surface=surface(pictures), paint=paint(pictures), plaster=plaster(pictures), ground=ground(pictures), plain=plain(), glass=glass(), leaf=leaves(pictures), net=net(pictures), clear=clear(pictures), cloth=surface(pictures, thin=True), sea=sea(pictures), floor=bottom(pictures))
-    variant = lambda name, parent, **more: liman_import.variant(f"{MATERIALS}/MI_{name}", parents[parent], **more)
+def materials(pictures, names=()):
+    """Makes all materials, or those with these names and what is made from them."""
+    makers = dict(surface=("M_Town", surface), paint=("M_TownPaint", paint), plaster=("M_TownPlaster", plaster), ground=("M_TownGround", ground), plain=("M_TownPlain", lambda _: plain()), glass=("M_TownGlass", lambda _: glass()),
+                  leaf=("M_TownLeaf", leaves), net=("M_TownNet", net), clear=("M_TownClear", clear), cloth=("M_TownCloth", lambda p: surface(p, thin=True)), sea=("M_Sea", sea), floor=("M_SeaFloor", bottom), land=("M_Land", country), road=("M_Road", tarmac), office=("M_TownOffice", office), under=("M_UnderWater", under_water))
+    if not names:
+        sky()
+    parents = {kind: make(pictures) if not names or name in names else unreal.load_asset(f"{MATERIALS}/{name}") for kind, (name, make) in makers.items()}
+
+    def variant(name, parent, **more):
+        if not names or makers[parent][0] in names or f"MI_{name}" in names:
+            liman_import.variant(f"{MATERIALS}/MI_{name}", parents[parent], **more)
     variant("Sea", "sea")
     variant("SeaFloor", "floor")
+    variant("Land", "land")
+    for slot, lines in ROADS.items():
+        variant(slot, "road", colors=dict(Lines=unreal.LinearColor(*lines, 0)))
+    for slot, (wide, high, frame, band, deep, lit, glassy) in OFFICES.items():
+        variant(slot, "office", colors=dict(Size=unreal.LinearColor(wide, high, frame, band), Deep=unreal.LinearColor(deep, lit, 1.6 if slot == "Shop" else 0.8, glassy)))
     for slot, (name, wide, high) in PICTURES.items():
         both, size = dict(Look=pictures[f"T_{name}"], Shape=pictures[f"T_{name}Shape"]), dict(Size=unreal.LinearColor(wide, high, 0, 0))
         if slot in WORN:
             if slot in SHINE:
                 size["Shine"] = unreal.LinearColor(*SHINE[slot])
             variant(slot, "cloth" if slot == "Cloth" else "surface", textures=both, colors=size, numbers=dict(WORN[slot], Eaten=float(slot == "Clay")))
+        elif slot == "Wild":
+            variant(slot, "leaf", textures=both)
         elif slot not in ("Ground",):
             variant(slot, {"Plaster": "plaster", "Paint": "paint", "Leaf": "leaf", "Net": "net"}[slot])
     for slot, name, size, kind in (("Ground", "Slabs", 320, 0), ("GroundSetts", "Setts", 240, 1), ("GroundTerrace", "Setts", 240, 2)):
         variant(slot, "ground", textures=dict(Look=pictures[f"T_{name}"], Shape=pictures[f"T_{name}Shape"], Who=pictures[f"T_{name}Who"]), colors=dict(Size=unreal.LinearColor(size, size, 0, 0)), numbers=dict(Kind=float(kind)))
     for slot, (rough, metal) in PLAIN.items():
-        if slot in ("Sea", "SeaFloor"):
+        if slot in ("Sea", "SeaFloor", "Land", *ROADS):
             continue
         if slot in CLEAR:
             solid, ripples, hue = {"ClearGlass": (0.10, 0.0, (0.85, 0.9, 0.9)), "Water": (0.22, 1.0, (0.10, 0.30, 0.30)), "Fall": (0.30, 0.6, (0.75, 0.85, 0.88))}[slot]
@@ -661,7 +901,7 @@ def materials(pictures):
 
 
 # Built of large flat parts. Nanite thins a flat surface for free, and drags parts and patches out of shape with it.
-PAINTED_FLAT = ("ChessTable", "LighthouseTower", "Mountain", "Footbridge", "Beach", "Meadow", "HangGlider", "Feather", "Gull", "GullWing", "Towel", "Tram", "OpenHouse", "ClubRoom", "CarWheel", "CarHelm", "Outboard", "TrafficCar", "TrafficHatch", "TrafficTaxi", "TrafficVan", "TrafficTruck", "TrafficTanker", "TrafficBus", "TrafficMoped", "Highway", "CityLow", "CityMid", "CityTall")
+PAINTED_FLAT = ("ChessTable", "LighthouseTower", "Mountain", "Footbridge", "HangGlider", "Feather", "Gull", "GullWing", "Towel", "Tram", "OpenHouse", "ClubRoom", "CarWheel", "CarHelm", "Outboard", "TrafficCar", "TrafficHatch", "TrafficTaxi", "TrafficVan", "TrafficTruck", "TrafficTanker", "TrafficBus", "TrafficMoped", "CityCafe", "CityFountain", "CityGround", "CityLawn")
 
 
 def piece(name):
@@ -696,7 +936,7 @@ def piece(name):
         # choice leaves holes in the roofs. Half of the triangles does for a house, but takes the corners off a simple stone.
         settings.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
         settings.set_editor_property("fallback_percent_triangles", 0.5 if name.startswith("SM_House") else 1.0)
-        if "Leaf" in slots:
+        if "Leaf" in slots or "Wild" in slots:
             settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
         mesh.set_editor_property("nanite_settings", settings)
     # The importer only reads the shapes to bump into if it may also make one itself. Leaves and flags are to have none.
@@ -706,7 +946,7 @@ def piece(name):
     if not own:
         body.set_editor_property("agg_geom", unreal.KAggregateGeom())
     # Paving and the mountain are as uneven to walk on as they look.
-    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE if name.startswith(("SM_Paving", "SM_Mountain")) else unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AND_COMPLEX)
+    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE if name.startswith(("SM_Paving", "SM_Mountain", "SM_Land", "SM_Road0", "SM_Road1", "SM_Rails", "SM_Viaduct", "SM_TramBridge", "SM_Tunnel", "SM_Boardwalk", "SM_CityGround", "SM_CityCat", "SM_Crag")) else unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AND_COMPLEX)
     liman_assets.save(mesh, path)
     unreal.log(f"made {path}: {mesh.get_num_triangles(0)} triangles, {len(body.get_editor_property('agg_geom').get_editor_property('convex_elems'))} hulls, {'Nanite' if solid else 'plain'}, {' '.join(slots)}")
 
@@ -718,9 +958,15 @@ if not only or "textures" in only:
     textures()
 elif any(word.startswith("T_") for word in only):
     textures(only)
-if not only or "materials" in only:
-    materials({os.path.splitext(os.path.basename(f))[0]: unreal.load_asset(f"{MATERIALS}/{os.path.splitext(os.path.basename(f))[0]}") for f in glob.glob(os.path.join(FROM, "T_*.png")) if not f.endswith("T_Waves.png")})
+if not only or "materials" in only or any(word.startswith(("M_", "MI_")) for word in only):
+    materials({os.path.splitext(os.path.basename(f))[0]: unreal.load_asset(f"{MATERIALS}/{os.path.splitext(os.path.basename(f))[0]}") for f in glob.glob(os.path.join(FROM, "T_*.png")) if not f.endswith("T_Waves.png")},
+              [word for word in only if word.startswith(("M_", "MI_"))])
 for name in names:
-    if not only or "pieces" in only or name[3:] in only:
+    changed = lambda: not os.path.exists(kept := os.path.join(HERE, "..", "Content", "Town", f"{name}.uasset")) or os.path.getmtime(kept) < os.path.getmtime(os.path.join(FROM, f"{name}.fbx"))
+    if not only or "pieces" in only or name[3:] in only or any(word.endswith("*") and name[3:].startswith(word[:-1]) for word in only) and changed():
         piece(name)
+if not only or "BP_Cat" in only:                                       # what it leaves in sand, and how it sees the sea from below
+    import liman_assets
+    liman_assets.blueprint("/Game/Cat/BP_Cat", unreal.CatCharacter, {
+        unreal.CatTracksComponent: {"print": unreal.load_asset("/Game/Town/SM_PawPrint")}, unreal.CatSwimComponent: {"under_water": unreal.load_asset(f"{MATERIALS}/M_UnderWater")}})
 unreal.log("import_town done")

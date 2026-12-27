@@ -31,15 +31,21 @@ Close the editor first, then run these in order. Each can be run again at any ti
 3. `Tools/run-blender.ps1 -Script Tools/blender/make_meow.py`, then `Tools/make_cat_voice.py`: the cats' voices (see below)
 4. `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`: the cat, its fur and `BP_Cat`
 5. `Tools/run-blender.ps1` with `Tools/blender/make_people.py` and `Tools/blender/make_fabrics.py`, then
-   `Tools/import_people.py`: the eight townspeople, their hair and a Blueprint for each
+   `Tools/import_people.py`: the eight townspeople, their hair and a Blueprint for each, and five who wear suits across the bay
 6. `Tools/make_trinket.py`: the trinket and `BP_Trinket`
 7. `Tools/make_world_sounds.py`: a splash, a find and a pet
-8. `Tools/run-blender.ps1` with `Tools/blender/make_textures.py`, `make_leaves.py`, `make_vivid.py` and `make_town.py`, then
-   `Tools/import_town.py`: stone, plaster, wood, tiles and water, the table of colors, and the 62 pieces the town is put together from
+8. `Tools/run-blender.ps1` with `Tools/blender/make_textures.py`, `make_leaves.py`, `make_wild.py`, `make_vivid.py`, `make_land.py` and
+   `make_town.py`, then `Tools/import_town.py`: stone, plaster, wood, tiles and water, the table of colors, the land, and the pieces the towns,
+   the roads and the wood are put together from
 9. `Tools/make_particles.py`: splashes, waves that hit the quay, petals and dust. They use the same waves as the water (`Tools/liman_waves.py`)
-10. `Tools/make_missions.py`: the missions
-11. `Tools/make_map.py`: the picture of the map (see below)
-12. `Tools/build_harbor.py`: the map `L_Harbor` and `BP_LimanGameMode`
+10. `Tools/run-blender.ps1 -Script Tools/blender/make_animals.py`, then `Tools/import_animals.py`: the animals of the wood
+11. `Tools/make_missions.py`: the missions
+12. `Tools/make_map.py`: the picture of the map (see below)
+13. `Tools/build_harbor.py`: the map `L_Harbor` and `BP_LimanGameMode`
+
+Where the coast, the road and the tram run is written once, in `Tools/liman_layout.py`. Blender shapes the land around these lines
+(`town_terrain.py`), and `build_harbor.py` puts rails, lamps, traffic and trees along them. After changing a line, run `make_land.py`,
+`make_town.py Ways`, `import_town.py` and `build_harbor.py`.
 
 The map is built entirely by the last script. Changes made to it by hand are lost when the script runs again.
 

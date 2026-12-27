@@ -174,6 +174,8 @@ def voices(name):
 # The Blueprint only says what the cat looks and sounds like. How it behaves is in C++.
 liman_assets.blueprint(f"{FOLDER}/BP_Cat", unreal.CatCharacter, {
     unreal.CatPoseComponent: {"mesh": mesh, **grow("Cat", hairs)},
+    unreal.CatTracksComponent: {"print": unreal.load_asset("/Game/Town/SM_PawPrint")},
+    unreal.CatSwimComponent: {"under_water": unreal.load_asset("/Game/Materials/M_UnderWater")},
     unreal.CatVoiceComponent: {
         "meows": voices("SW_CatMeow"), "yowls": voices("SW_CatYowl"),
         "hiss": unreal.load_asset(f"{FOLDER}/Voice/MS_CatHiss"), "purr": unreal.load_asset(f"{FOLDER}/Voice/MS_CatPurr")},
