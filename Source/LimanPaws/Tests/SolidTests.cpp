@@ -24,7 +24,7 @@ namespace LimanSolid
 	const TSet<FString> Soft = { TEXT("SM_Garland"), TEXT("SM_Lights"), TEXT("SM_Umbrella"), TEXT("SM_MosaicLamps"), TEXT("SM_Weeds"), TEXT("SM_FallenLeaves"), TEXT("SM_Vine"), TEXT("SM_Bougainvillea"),
 		TEXT("SM_Rug"), TEXT("SM_Rug2"), TEXT("SM_Rug3"), TEXT("SM_Rug4"), TEXT("SM_TeaGlass"), TEXT("SM_TeaGlassPieces"), TEXT("SM_FlowerPotPieces"),
 		TEXT("SM_Shrub"), TEXT("SM_Tuft"), TEXT("SM_Cascade"), TEXT("SM_PavingQuay"), TEXT("SM_PavingLane"), TEXT("SM_PavingTerrace"), // Paving is its own shape.
-		TEXT("SM_Sea"), TEXT("SM_SeaBed"), TEXT("SM_Headland"), TEXT("SM_Hill"), TEXT("SM_Lighthouse"), TEXT("SM_SeaBream"), TEXT("SM_Island"), TEXT("SM_Mountain") }; // The cat never stands on any of these, or their shape is checked by walking them.
+		TEXT("SM_Sea"), TEXT("SM_SeaBed"), TEXT("SM_Headland"), TEXT("SM_Hill"), TEXT("SM_Lighthouse"), TEXT("SM_SeaBream"), TEXT("SM_Island"), TEXT("SM_Mountain"), TEXT("SM_Beach"), TEXT("SM_Meadow") }; // The cat never stands on any of these, or their shape is checked by walking them.
 
 	/** Neighboring cells at about the same height. */
 	struct FPatch

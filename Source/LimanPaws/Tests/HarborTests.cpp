@@ -129,6 +129,14 @@ namespace
 
 		int32 Num() const { return Reached.Num(); }
 
+		/** The box round everywhere the cat can walk to. */
+		FBox Extent() const
+		{
+			FBox Box(ForceInit);
+			for (const TPair<FIntPoint, float>& Spot : Reached) { Box += At(Spot.Key, Spot.Value); }
+			return Box;
+		}
+
 	private:
 		FVector At(const FIntPoint& Spot, float Z) const { return FVector(Origin.X + Spot.X * Cell, Origin.Y + Spot.Y * Cell, Z); }
 
@@ -300,7 +308,9 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	// Where the cat can get to.
 	const FWalkMap Walk(*Game.Instance->GetWorld(), Cat->GetActorLocation());
 	AddInfo(FString::Printf(TEXT("The cat can walk to %d spots of 40 x 40 cm"), Walk.Num()));
-	TestTrue(TEXT("It cannot walk off the map or on the water"), Walk.Num() < 100000);
+	const FBox Extent = Walk.Extent(); // cm: inside the invisible walls or on the pier, and no deeper than the foot of the beach.
+	TestTrue(FString::Printf(TEXT("It cannot walk off the map or on the water (%s)"), *Extent.ToString()),
+		Walk.Num() < 200000 && Extent.Min.X > -5200. && Extent.Max.X < 15950. && Extent.Min.Y > -11250. && Extent.Max.Y < 7350. && Extent.Min.Z > -185.);
 	for (const AHumanCharacter* Person : People)
 	{
 		TestTrue(FString::Printf(TEXT("%s can be reached on foot"), *Person->DisplayName.ToString()), Walk.Reaches(Person->GetActorLocation() - FVector(0.f, 0.f, 90.f), 90.f, 20.f));

@@ -13,7 +13,7 @@ file.
 - [x] 4. Ice cream seller
 - [x] 5. Swimming, breath, fish, *Deep Turquoise*
 - [x] 6. Rides, the tiny boat, the island, the lighthouse to climb
-- [ ] 7. The land inland: river, bridge, beach, wood, upper quarter, mountain and path
+- [x] 7. The land inland: river, bridge, beach, wood, upper quarter, mountain and path
 - [ ] 8. Gliding, updrafts, feathers, *Cliffside Aviator*
 - [ ] 9. Seagulls and sunbathers
 - [ ] 10. The tram

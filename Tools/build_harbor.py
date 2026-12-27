@@ -218,6 +218,7 @@ def river_bed(x0, x1, level, deep, bank):
     water = put("Block", (x0 + x1) / 2, (low + high) / 2, level - deep + 15, scale=((x1 - x0) / 100, (high - low - bank) / 100, 0.01), folder="Ground")
     water.static_mesh_component.set_material(0, unreal.load_asset(STILL))
     water.static_mesh_component.set_collision_profile_name("NoCollision")
+    water.static_mesh_component.set_editor_property("disallow_nanite", True)
 
 
 def inland():
@@ -225,20 +226,22 @@ def inland():
     low, high = RIVER
     # The beach, which goes on under the sea, and the ground behind it.
     slope = put("Block", -1450, (low - SOUTH) / 2, -85, pitch=math.degrees(math.atan2(170, 1300)), scale=(13.11, (low + SOUTH) / 100, 2), folder="Ground", dye="#ffe9bd")
-    slope.static_mesh_component.set_material(0, unreal.load_asset(SAND))
-    ground(-800, 1800, -SOUTH, low, QUAY, 500, "#ffe9bd", SAND)
+    ground(-800, 1800, -SOUTH, low, QUAY, 500, "#ffe9bd")
     ground(-1500, 1800, high, -EDGE, QUAY, 500, "#fff3e0")
-    ground(1800, FAR, -SOUTH, low, TERRACE, 800, "#b8c47c", SAND)
+    ground(1800, FAR, -SOUTH, low, TERRACE, 800, "#b8c47c")
     ground(1800, EDGE, high, -EDGE, TERRACE, 800, "#fff4e4", SCALES)
-    ground(EDGE, FAR, high, EDGE, TERRACE, 800, "#a9b86e", SAND)
-    ground(9500, FAR, EDGE, 7300, TERRACE, 800, "#a9b86e", SAND)
+    ground(EDGE, FAR, high, EDGE, TERRACE, 800, "#a9b86e")
+    ground(9500, FAR, EDGE, 7300, TERRACE, 800, "#a9b86e")
     river_bed(-1500, 1800, QUAY, 105, 150)
     river_bed(1800, 9500, TERRACE, 30, 150)
-    ground(9500, FAR, low, high, TERRACE, 800, "#a9b86e", SAND)       # it comes out of the ground here
+    ground(9500, FAR, low, high, TERRACE, 800, "#a9b86e")             # it comes out of the ground here
     fall = put("Block", 1800, (low + high) / 2, TERRACE - 12, scale=(0.02, 3.4, 3.9), folder="Ground")
     fall.static_mesh_component.set_material(0, unreal.load_asset(FALL))
     fall.static_mesh_component.set_collision_profile_name("NoCollision")
-    put("Footbridge", 0, (low + high) / 2, QUAY, folder="Bridge")
+    fall.static_mesh_component.set_editor_property("disallow_nanite", True)
+    for name, z in (("Beach", QUAY), ("Meadow", TERRACE)):
+        put(name, 0, 0, z, folder="Ground").static_mesh_component.set_collision_profile_name("NoCollision")
+    put("Footbridge", -800, (low + high) / 2, QUAY, folder="Bridge")
     put("Footbridge", 3600, (low + high) / 2, TERRACE - 4, folder="Bridge")
     put("Mountain", *PEAK, TERRACE, folder="Mountain")
 
@@ -263,8 +266,22 @@ def inland():
 
 
 def wood():
-    """Old olives, cypresses and undergrowth behind the town."""
+    """Old olives, cypresses and undergrowth behind the town, and what clings to the mountain."""
     dice = random.Random(31)
+    mountain, clinging, grassy = Land("Mountain"), [], []
+    for i in range(2600):
+        far_, angle = dice.uniform(300, 3300), dice.uniform(-math.pi, math.pi)
+        px, py = far_ * math.cos(angle), far_ * math.sin(angle)
+        if abs(math.degrees(angle) - 135) < 9:                        # the hidden way in
+            continue
+        try:
+            z, level = mountain.at(px, py)
+        except RuntimeError:
+            continue
+        if z > 60 and 0.3 < level < 0.8:                              # on the slopes, not on the path
+            (clinging if i % 7 == 0 else grassy).append((PEAK[0] + px, PEAK[1] + py, TERRACE + z - 8, dice.uniform(0.6, 1.4), None))
+    grow("Bushes on the mountain", "Shrub", clinging, dice, 0.2, 0.2, shadow=False, dark=0.12, petals="#d96ab0")
+    grow("Grass on the mountain", "Tuft", grassy, dice, 0.18, 0.22, shadow=False)
     olives, cypresses, shrubs, tufts = [], [], [], []
     for x0, x1, y0, y1, trees, grass in ((6200, 9400, -5900, 1600, 90, 700), (2100, 9000, -11000, -7000, 70, 450), (9700, 15500, -11000, -1200, 90, 400)):
         for i in range(trees):

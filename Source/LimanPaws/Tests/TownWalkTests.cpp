@@ -77,4 +77,43 @@ bool FLighthouseTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBeachTest, "LimanPaws.World.Town.OverTheBridgeToTheBeach", LimanTestFlags)
+bool FBeachTest::RunTest(const FString&)
+{
+	LimanWalk::FWalk Walk;
+	UTEST_NOT_NULL("The cat", Walk.Cat);
+	Walk.Put(FVector(-800.f, -5850.f, 30.f));
+	TestTrue(FString::Printf(TEXT("Over the river (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(-800.f, -7100.f), 20.f));
+	TestTrue(TEXT("on dry feet"), !Walk.Cat->GetSwim()->IsSwimming() && Walk.Cat->GetActorLocation().Z > 0.f);
+	TestTrue(FString::Printf(TEXT("Across the sand (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(-600.f, -8500.f), 30.f));
+	TestTrue(TEXT("Into the sea"), Walk.GoTo(FVector2D(-2400.f, -8500.f), 30.f));
+	TestTrue(TEXT("where it swims"), Walk.Cat->GetSwim()->IsSwimming());
+	TestTrue(TEXT("and back"), Walk.GoTo(FVector2D(-600.f, -8500.f), 30.f));
+	TestTrue(FString::Printf(TEXT("onto the sand (%s)"), *Walk.Where()), !Walk.Cat->GetSwim()->IsSwimming() && Walk.Cat->GetCatMovement()->IsMovingOnGround());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMountainTest, "LimanPaws.World.Town.ThePathGoesUpTheMountain", LimanTestFlags)
+bool FMountainTest::RunTest(const FString&)
+{
+	LimanWalk::FWalk Walk;
+	UTEST_NOT_NULL("The cat", Walk.Cat);
+	Walk.Put(FVector(4900.f, 700.f, 330.f));
+	Walk.Cat->GetCatMovement()->bWantsToHurry = true;
+	TestTrue(FString::Printf(TEXT("Out between the houses (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(6600.f, 700.f), 20.f));
+	TestTrue(FString::Printf(TEXT("along the upper quarter (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(7800.f, 1900.f), 20.f) && Walk.GoTo(FVector2D(7800.f, 3500.f), 20.f));
+	TestTrue(FString::Printf(TEXT("to the foot of the path (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(7600.f, 3500.f), 20.f) && Walk.GoTo(FVector2D(7600.f, 1900.f), 20.f) && Walk.GoTo(FVector2D(9450.f, 1900.f), 25.f) && Walk.GoTo(FVector2D(9450.f, 3500.f), 25.f));
+	for (int32 Part = 0; Part <= 50; ++Part)
+	{
+		const float Share = Part / 50.f, Angle = UE_PI + 4.f * UE_PI * Share, Radius = 2800.f - 2300.f * Share;
+		if (!Walk.GoTo(FVector2D(12500.f, 3500.f) + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius, 25.f))
+		{
+			AddError(FString::Printf(TEXT("Stuck on the path at %d of 50 (%s)"), Part, *Walk.Where()));
+			return true;
+		}
+	}
+	TestTrue(FString::Printf(TEXT("On top (%s)"), *Walk.Where()), Walk.GoTo(FVector2D(12500.f, 3500.f), 15.f) && Walk.Cat->GetActorLocation().Z > 2600.f);
+	return true;
+}
+
 #endif

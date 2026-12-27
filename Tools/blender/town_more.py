@@ -225,7 +225,16 @@ def mountain():
     at = np.arange(-3900.0, 3901.0, step)
     gx, gy = np.meshgrid(at, at, indexing="ij")
     z = np.vectorize(mountain_height)(gx, gy)
-    z += np.where(z > 1, 7.0 * np.sin(gx * 0.031 + gy * 0.017) * np.sin(gy * 0.023), 0.0)      # not as smooth as a cake
+    # Rock that is broken up everywhere but on the path and on top, which stay level.
+    r, angle = np.hypot(gx, gy), np.arctan2(gy, gx)
+    first = ((angle - np.pi) % (2 * np.pi)) / (4 * np.pi)
+    off = np.full_like(r, np.inf)
+    for turn in (0.0, 0.5):
+        off = np.minimum(off, np.abs(r - path_at(first + turn)[1]) - LEDGE)
+    rough = np.clip((off - 40.0) / 160.0, 0.0, 1.0) * np.clip(z / 150.0, 0.0, 1.0) * np.clip((TOP - z) / 150.0, 0.0, 1.0)
+    crags = (np.sin(gx * 0.011 + 2.0 * np.sin(gy * 0.007)) * np.sin(gy * 0.013 + 2.0 * np.sin(gx * 0.005))
+             + 0.5 * np.sin(gx * 0.029 + gy * 0.021) * np.sin(gy * 0.034 - gx * 0.017))
+    z += 95.0 * rough * crags
     p = np.stack((gx, gy, z), -1)
     n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
     n /= np.linalg.norm(n, axis=2, keepdims=True)
@@ -241,7 +250,7 @@ def mountain():
     keep &= ~((along > 600) & (across < 160) & (flat[:, :, 2].min(1) < 325))
     faces = faces[keep]
     steep = n.reshape(-1, 3)[:, 2] < 0.75
-    color = np.where(steep[:, None], paint("#8d7b66"), paint("#c9b28a"))
+    color = np.where(steep[:, None], paint("#8b877e"), paint("#b8ac94"))
     color = np.where((p.reshape(-1, 3)[:, 2] > TOP - 20)[:, None], paint("#8a9a54"), color)
     uv = np.stack((p[..., 0] + p[..., 2], p[..., 1] + p[..., 2]), -1).reshape(-1, 2) / 100
     b.add("Rubble", color, p.reshape(-1, 3), n.reshape(-1, 3), uv, faces)
@@ -272,7 +281,44 @@ def footbridge():
     return b
 
 
+# The same numbers as in Tools/build_harbor.py: where the old town ends, to the south and inland, and where the river runs.
+EDGE, SOUTH, FAR, RIVER = 6000.0, 11200.0, 15900.0, (-6750.0, -6250.0)
+
+
+def _cover(b, slot, color, x0, x1, y0, y1, height, lift):
+    """A sheet over a piece of ground, with a texture that is as large everywhere."""
+    x = np.linspace(x0, x1, int((x1 - x0) / 100) + 2)
+    y = np.linspace(y0, y1, int((y1 - y0) / 100) + 2)
+    gx, gy = np.meshgrid(x, y, indexing="ij")
+    p = np.stack((gx, gy, height(gx, gy) + lift), -1)
+    n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    index = np.arange(gx.size).reshape(gx.shape)
+    faces = np.stack((index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, 1:]), -1).reshape(-1, 4)
+    shade = 1.0 + 0.16 * np.sin(gx * 0.0047 + np.sin(gy * 0.0031) * 2) * np.sin(gy * 0.0053 + np.sin(gx * 0.0029) * 2)
+    colors = paint(color) * np.stack((shade, shade, shade, np.ones_like(shade)), -1)
+    b.add(slot, colors.reshape(-1, 4), p.reshape(-1, 3), n.reshape(-1, 3), (p[..., :2] / 100).reshape(-1, 2), faces)
+
+
+def beach():
+    """Sand from behind the beach down into the sea. In world places."""
+    b = Build("SM_Beach")
+    _cover(b, "Sand", "#d8c9a4", -2100.0, -800.0, -SOUTH, RIVER[0], lambda x, y: (x + 800.0) * 170.0 / 1300.0, 1.5)
+    _cover(b, "Sand", "#d8c9a4", -800.0, 1800.0, -SOUTH, RIVER[0], lambda x, y: x * 0.0, 1.5)
+    return b
+
+
+def meadow():
+    """Dry grass over the land behind the town, at the height of the terrace. In world places, with z from the terrace."""
+    b = Build("SM_Meadow")
+    low, high = RIVER
+    for x0, x1, y0, y1 in ((1800.0, FAR, -SOUTH, low), (EDGE, FAR, high, EDGE), (9500.0, FAR, EDGE, 7300.0), (9500.0, FAR, low, high)):
+        _cover(b, "Scrub", "#c7c585", x0, x1, y0, y1, lambda x, y: x * 0.0, 1.5)
+    return b
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
-          "Mountain": mountain, "Footbridge": footbridge}
+          "Mountain": mountain, "Footbridge": footbridge,
+          "Beach": beach, "Meadow": meadow}
