@@ -12,14 +12,24 @@ reason, own a hang glider.
 |---|---|
 | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
 
-**Status: 0.2.3, with 0.3 under way.** One harbor, six people, mice and a guard dog in the bazaar, a rival cat in the square, and six missions, most of them from
-an old cat who wants a warm house before winter. Diving, the hang glider and more missions come later; see the [roadmap](docs/roadmap.md).
+**Status: 1.0.** A harbor town with a beach, a river, a wood, a mountain and an island; eight missions, most of them from an old cat who
+wants a warm house before winter; and a lot to do besides. It appears on the Releases page once the author has played it. See the
+[roadmap](docs/roadmap.md).
+
+## Things to find
+
+- Swim and dive, catch fish, and climb the lighthouse on the island.
+- Take the tiny boat, ride the tram, or drive the car up the road to the city, with the radio on.
+- Climb the mountain, take the hang glider, ride the warm air and collect five feathers on the way down.
+- Sit down to a game of chess with the old man. The opponent is our own engine, and it is not easy.
+- Try your luck with the ice cream seller.
+- Chase seagulls, get into a house, and find out what is behind the bushes at the foot of the mountain.
 
 ## Playing it
 
 You need 64-bit Windows 10 or 11 and a graphics card that supports DirectX 12.
 
-1. Download `LimanPaws-0.2.3-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases/latest).
+1. Download the newest `LimanPaws-…-win64.zip` from the [Releases page](https://github.com/Resniick/Liman-Paws/releases/latest).
    The other files there are for the game itself.
 2. Right-click it, choose **Extract All**, and open the folder. Playing from inside the zip does not work. Coming from
    0.2.0 or earlier? Use a new folder, one last time; your progress comes along.
@@ -48,6 +58,8 @@ window can stay black for up to half a minute while the game gets its graphics r
 | Groom (hold) | R | D-pad down |
 | Swipe | Left click | RB |
 | Arch your back, or block in a fight (hold) | Right click | LT |
+| Dive, and come up (in water) | Ctrl to dive, Space to come up | B to dive, A to come up |
+| Get on or off a boat, tram, car or glider; sit down to chess | T | LB |
 | Missions | Q | View |
 | Map | M | D-pad up |
 | Pause | Esc | Menu |
@@ -86,7 +98,8 @@ powershell -ExecutionPolicy Bypass -File play.ps1
 - Every model, animation, material and sound effect is made for this project, by code in this repository that runs in
   Unreal or [Blender](https://www.blender.org). [How to rebuild them](docs/editor-tools.md). There are no Marketplace or Fab assets and no third-party plugins.
 - How it is meant to look, with every number behind the water, the light and the colors: [VISUAL_STYLE.md](VISUAL_STYLE.md).
-- The three music tracks are AI-generated. See [AUDIO_CREDITS.md](AUDIO_CREDITS.md).
+- The three town music tracks are AI-generated; the club's and the car radio's songs are computed by `Tools/make_music.py`. See
+  [AUDIO_CREDITS.md](AUDIO_CREDITS.md).
 
 ## License
 

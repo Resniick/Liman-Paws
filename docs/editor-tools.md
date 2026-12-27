@@ -25,7 +25,8 @@ The first run on a computer is slow while Unreal compiles its own shaders. Later
 
 Close the editor first, then run these in order. Each can be run again at any time.
 
-1. `Tools/import_music.py`: the three tracks and the tension bed
+1. `Tools/run-blender.ps1 -Script Tools/make_music.py` (the club's and the radio's songs), then `Tools/import_music.py`: all songs and the
+   tension bed
 2. `Tools/make_materials.py`: the material of the trinket
 3. `Tools/run-blender.ps1 -Script Tools/blender/make_meow.py`, then `Tools/make_cat_voice.py`: the cats' voices (see below)
 4. `Tools/run-blender.ps1 -Script Tools/blender/make_cat.py`, then `Tools/import_cat.py`: the cat, its fur and `BP_Cat`

@@ -104,3 +104,5 @@ The harbor looked dull and flat. What it is meant to look like now, with all num
   - **A house the cat can get into**, at least one, for instance through a window that someone forgot to close.
   - **A highway** outside the town with cars driving on it. The cat can take over a car and drive it to a nearby city. The car radio plays pop music, our own.
 - Release 1.0
+
+All of the above is built and is version 1.0. Its release is published once the author has played it.

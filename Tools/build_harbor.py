@@ -53,8 +53,10 @@ INTRO = [
 
 # The map shows this much of the world: up is +X, inland. The picture is painted from the level itself, so after changing
 # the level: run-tests.ps1 -Filter LimanVisual.Map -Render, then run-blender.ps1 Tools/blender/paint_map.py, then make_map.py.
-MAP_MIDDLE, MAP_WIDTH = (150, 0), 12800
-MAP_NAMES = [("The pier", -3750, -350), ("The bazaar", 1000, 3000), ("The square", 4050, 900), ("The tea garden", 3950, -2700), ("The quay", -750, 4300)]
+MAP_MIDDLE, MAP_WIDTH = (3200, -1500), 28800   # the road runs off the top, on to the city
+MAP_NAMES = [("The pier", -3750, -350), ("The bazaar", 1000, 3000), ("The square", 4050, 900), ("The tea garden", 3950, -2700), ("The quay", -750, 4300),
+             ("The beach", 200, -8900), ("The wood", 8200, -4200), ("The mountain", 12500, 3500), ("The island", -9300, -4000),
+             ("The upper town", 7600, 6100), ("To the city", 16000, 5500)]
 
 
 def map_name(text, x, y):

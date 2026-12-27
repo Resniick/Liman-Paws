@@ -160,6 +160,8 @@ bool FMapAreaTest::RunTest(const FString& Parameters)
 	Check(TEXT("The middle"), FVector(100.f, 200.f, 50.f), FVector2D(0.5f, 0.5f));
 	Check(TEXT("Inland is up"), FVector(600.f, 200.f, 0.f), FVector2D(0.5f, 0.f));
 	Check(TEXT("With the sea behind, right is right"), FVector(100.f, 700.f, 0.f), FVector2D(1.f, 0.5f));
+	Check(TEXT("What is off the page stays at its edge"), FVector(100.f, 9000.f, 0.f), FVector2D(1.f, 0.5f));
+	Check(TEXT("on either side"), FVector(-9000.f, -9000.f, 0.f), FVector2D(0.f, 1.f));
 	return true;
 }
 

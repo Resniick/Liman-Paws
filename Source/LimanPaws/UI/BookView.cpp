@@ -14,7 +14,7 @@
 
 FVector2D FMapArea::Place(const FVector& World) const
 {
-	return FVector2D(0.5 + (World.Y - Middle.Y) / Width, 0.5 - (World.X - Middle.X) / Width);
+	return FVector2D(FMath::Clamp(0.5 + (World.Y - Middle.Y) / Width, 0.0, 1.0), FMath::Clamp(0.5 - (World.X - Middle.X) / Width, 0.0, 1.0));
 }
 
 namespace LimanBookView
