@@ -79,7 +79,7 @@ void AClub::Tick(float DeltaSeconds)
 	{
 		bInside = bNow;
 		FLimanGameEvent Event;
-		Event.Tag = bNow ? LimanTags::World_Event_Club_Entered : LimanTags::World_Event_Club_Left;
+		Event.Tag = bNow ? LimanTags::World_Event_OtherMusic_Began : LimanTags::World_Event_OtherMusic_Over;
 		Event.Instigator = Cat ? *Cat : nullptr;
 		Event.Target = this;
 		Event.Location = GetActorLocation();

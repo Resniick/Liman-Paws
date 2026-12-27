@@ -8,6 +8,7 @@
 #include "Core/LimanPlayerController.h"
 #include "EngineUtils.h"
 #include "Interaction/InteractionComponent.h"
+#include "World/Car.h"
 #include "World/HangGlider.h"
 #include "World/Tram.h"
 
@@ -139,6 +140,22 @@ bool FCrackTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("In between the bushes and down the tunnel (%s)"), *Walk.Where()), Walk.GoTo(Peak + Way * 1500.f, 20.f) && Walk.GoTo(Peak + Way * 400.f, 20.f));
 	TestTrue(TEXT("onto the dance floor"), FVector2D::Distance(FVector2D(Walk.Cat->GetActorLocation()), Peak) < 450.f);
 	TestTrue(FString::Printf(TEXT("and out again (%s)"), *Walk.Where()), Walk.GoTo(Peak + Way * 1500.f, 20.f) && Walk.GoTo(Outside, 25.f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRoadTest, "LimanPaws.World.Town.ByCarToTheCity", LimanTestFlags)
+bool FRoadTest::RunTest(const FString&)
+{
+	LimanWalk::FWalk Walk;
+	UTEST_NOT_NULL("The cat", Walk.Cat);
+	TActorIterator<ACar> Car(Walk.Instance->GetWorld());
+	UTEST_TRUE("There is a car", bool(Car));
+	Car->GetOn(*Walk.Cat);
+	Walk.Run(22.f, [&Walk] { Walk.Cat->AddMovementInput(FVector::RightVector); }, 30.f);
+	TestTrue(FString::Printf(TEXT("Up the road to the city (%s)"), *Car->GetActorLocation().ToCompactString()), Car->GetActorLocation().Y > 26000.f && FMath::Abs(Car->GetActorLocation().X - 16240.f) < 300.f);
+	Car->GetOff();
+	Walk.Run(1.f, [] {}, 30.f);
+	TestTrue(FString::Printf(TEXT("where the cat gets out (%s)"), *Walk.Where()), Walk.Cat->GetCatMovement()->IsMovingOnGround() && Walk.Cat->GetActorLocation().Y > 26000.f);
 	return true;
 }
 

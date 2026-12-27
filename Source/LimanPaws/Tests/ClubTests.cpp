@@ -15,11 +15,11 @@ bool FClubMusicTest::RunTest(const FString&)
 	UMusicDirectorSubsystem& Music = Game.Get<UMusicDirectorSubsystem>();
 	Game.Cat->SetActorLocation(FVector(0.f, 0.f, 20.f));
 	Game.Run(0.5f);
-	TestFalse(TEXT("Outside, the town plays"), Music.GetMood() == LimanTags::Music_Mood_Club);
+	TestFalse(TEXT("Outside, the town plays"), Music.GetMood() == LimanTags::Music_Mood_Elsewhere);
 
 	Game.Cat->SetActorLocation(FVector(1900.f, 100.f, 20.f));
 	Game.Run(0.5f);
-	TestTrue(TEXT("In at the club, its own music"), Music.GetMood() == LimanTags::Music_Mood_Club);
+	TestTrue(TEXT("In at the club, its own music"), Music.GetMood() == LimanTags::Music_Mood_Elsewhere);
 	TestTrue(TEXT("and the town's is silent"), UMusicDirectorSubsystem::ResolveMood(Music.GetMood(), 1).AmbientVolume < 0.01f);
 
 	Game.Cat->SetActorLocation(FVector(0.f, 0.f, 20.f));

@@ -312,7 +312,7 @@ def meadow():
     """Dry grass over the land behind the town, at the height of the terrace. In world places, with z from the terrace."""
     b = Build("SM_Meadow")
     low, high = RIVER
-    for x0, x1, y0, y1 in ((1800.0, FAR, -SOUTH, low), (EDGE, FAR, high, EDGE), (9500.0, FAR, EDGE, 7300.0), (9500.0, FAR, low, high)):
+    for x0, x1, y0, y1 in ((1800.0, FAR, -SOUTH, low), (EDGE, FAR, high, EDGE), (9500.0, FAR, EDGE, 7300.0), (9500.0, FAR, low, high), (FAR, HIGHWAY + 800, -SOUTH, 24000.0)):
         _cover(b, "Scrub", "#c7c585", x0, x1, y0, y1, lambda x, y: x * 0.0, 1.5)
     return b
 
@@ -566,6 +566,83 @@ def club_room():
     return b
 
 
+def car():
+    """A small open car, turquoise and cream, looking along +X. The origin is on the road under its middle."""
+    b = Build("SM_Car")
+    body, cream, black, chrome, red = paint("#2fa6a0"), paint("#f1e6c8"), paint("#1c1b1e"), paint("#cfd3da"), paint("#b8423a")
+    for x in (-82, 82):
+        for y in (-62, 62):
+            _egg(b, "Iron", black, (x, y, 27.0), (27.0, 10.0, 27.0))
+            _egg(b, "Iron", chrome, (x, y * 1.14, 27.0), (11.0, 3.0, 11.0))
+    b.box("Wood", body, (236, 112, 20), (0, 0, 22), edge=6.0, own=False)
+    b.box("Wood", body, (74, 120, 30), (84, 0, 38), edge=12.0, own=False)            # the bonnet
+    b.box("Wood", body, (54, 120, 28), (-94, 0, 38), edge=12.0, own=False)           # the boot
+    for y in (-55, 55):
+        b.box("Wood", body, (122, 11, 26), (-7, y, 40), edge=4.0, own=False)
+        b.box("Wood", cream, (240, 8, 5), (0, y * 1.09, 44), edge=1.5, own=False)
+    for x in (-32, 24):                                                             # two rows of seats
+        b.box("Cloth", red, (32, 92, 9), (x, 0, 40), edge=3.0, own=False)
+        b.box("Cloth", red, (10, 92, 30), (x - 19, 0, 46), edge=4.0, own=False)
+    _tube(b, "Iron", chrome, (52.0, -50.0, 66.0), (38.0, -50.0, 96.0), 3.5)
+    _tube(b, "Iron", chrome, (52.0, 50.0, 66.0), (38.0, 50.0, 96.0), 3.5)
+    _tube(b, "Iron", chrome, (38.0, -52.0, 96.0), (38.0, 52.0, 96.0), 3.5)          # the frame of the windscreen
+    _tube(b, "Iron", black, (50.0, -26.0, 62.0), (40.0, -26.0, 76.0), 3.0)
+    _egg(b, "Iron", black, (39.0, -26.0, 77.0), (3.0, 13.0, 13.0))                  # the wheel one steers with
+    for y in (-42, 42):
+        _egg(b, "Tea", paint("#fff0b0"), (121.0, y, 54.0), (5.0, 10.0, 10.0))
+        _egg(b, "Tea", paint("#e0483a"), (-121.0, y, 52.0), (4.0, 7.0, 7.0))
+    for x in (-124, 124):
+        b.box("Iron", chrome, (9, 122, 9), (x, 0, 24), edge=3.0, own=False)
+    return b
+
+
+HIGHWAY = 16500.0                  # cm inland: the middle of the road, as in Tools/build_harbor.py
+
+
+def highway():
+    """The road to the city, in world places with z from the terrace."""
+    b = Build("SM_Highway")
+    _cover(b, "Rock", "#55545a", HIGHWAY - 520, HIGHWAY + 520, -SOUTH, 33000.0, lambda x, y: x * 0.0, 1.8)
+    white, yellow = paint("#f0eee4"), paint("#e8c04a")
+    for x in (-495.0, 495.0):
+        b.box("Paint", white, (14, 33000 + SOUTH, 0.6), (HIGHWAY + x, (33000 - SOUTH) / 2, 1.8), edge=0.1, own=False)
+    for y in np.arange(-SOUTH + 200, 32800, 700):
+        b.box("Paint", yellow, (16, 300, 0.6), (HIGHWAY, y, 1.8), edge=0.1, own=False)
+    return b
+
+
+def _block(name, wide, deep, floors, wall, glass, roof):
+    """A house of many floors, seen from the road: bands of windows round a box. The origin is in the middle of its foot."""
+    b = Build(name)
+    tall = floors * 300.0
+    b.box("Plaster", paint(wall), (wide, deep, tall), (0, 0, 0), edge=3.0, solid=True, own=False)
+    for floor in range(floors):
+        z = floor * 300.0 + 100.0
+        for i in range(int(wide // 260)):
+            x = -wide / 2 + (i + 0.5) * wide / int(wide // 260)
+            for y in (-deep / 2 - 1, deep / 2 + 1):
+                b.box("Enamel", paint(glass), (130, 4, 150), (x, y, z), edge=0.3, own=False)
+        for i in range(int(deep // 260)):
+            y = -deep / 2 + (i + 0.5) * deep / int(deep // 260)
+            for x in (-wide / 2 - 1, wide / 2 + 1):
+                b.box("Enamel", paint(glass), (4, 130, 150), (x, y, z), edge=0.3, own=False)
+    b.box("Plaster", paint(roof), (wide + 60, deep + 60, 40), (0, 0, tall), edge=4.0, solid=True, own=False)
+    b.box("Plaster", paint(wall), (wide * 0.3, deep * 0.3, 160), (wide * 0.15, 0, tall + 40), edge=4.0, solid=True, own=False)
+    return b
+
+
+def city_low():
+    return _block("SM_CityLow", 900, 800, 4, "#e7c9a0", "#3d6f8f", "#b8553a")
+
+
+def city_mid():
+    return _block("SM_CityMid", 800, 800, 7, "#d9dde2", "#2f5f86", "#8a8f98")
+
+
+def city_tall():
+    return _block("SM_CityTall", 700, 700, 12, "#f0e8da", "#2b7d92", "#c9a24a")
+
+
 PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": chess_knight, "ChessBishop": chess_bishop, "ChessRook": chess_rook,
           "ChessQueen": chess_queen, "ChessKing": chess_king, "BoardMark": board_mark, "IcePaddle": ice_paddle, "IceCone": ice_cone, "SeaBream": sea_bream,
           "LighthouseTower": lighthouse_tower, "Island": island,
@@ -575,4 +652,5 @@ PIECES = {"ChessTable": chess_table, "ChessPawn": chess_pawn, "ChessKnight": che
           "Gull": gull, "GullWing": gull_wing, "Towel": towel,
           "Tram": tram,
           "OpenHouse": open_house,
-          "ClubRoom": club_room}
+          "ClubRoom": club_room,
+          "Car": car, "Highway": highway, "CityLow": city_low, "CityMid": city_mid, "CityTall": city_tall}

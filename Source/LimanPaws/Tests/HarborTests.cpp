@@ -83,7 +83,7 @@ namespace
 				Reached.Add(FIntPoint::ZeroValue, Ground);
 				Open.Add(FIntPoint::ZeroValue);
 			}
-			while (!Open.IsEmpty() && Reached.Num() < 200000)
+			while (!Open.IsEmpty() && Reached.Num() < 400000)
 			{
 				const FIntPoint From = Open.Pop(EAllowShrinking::No);
 				const float FromGround = Reached[From];
@@ -311,7 +311,7 @@ bool FHarborTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("The cat can walk to %d spots of 40 x 40 cm"), Walk.Num()));
 	const FBox Extent = Walk.Extent(); // cm: inside the invisible walls or on the pier, and no deeper than the foot of the beach.
 	TestTrue(FString::Printf(TEXT("It cannot walk off the map or on the water (%s)"), *Extent.ToString()),
-		Walk.Num() < 200000 && Extent.Min.X > -5200. && Extent.Max.X < 15950. && Extent.Min.Y > -11250. && Extent.Max.Y < 7350. && Extent.Min.Z > -185.);
+		Walk.Num() < 400000 && Extent.Min.X > -5200. && Extent.Max.X < 20050. && Extent.Min.Y > -11250. && Extent.Max.Y < 33100. && Extent.Min.Z > -185.);
 	for (const AHumanCharacter* Person : People)
 	{
 		TestTrue(FString::Printf(TEXT("%s can be reached on foot"), *Person->DisplayName.ToString()), Walk.Reaches(Person->GetActorLocation() - FVector(0.f, 0.f, 90.f), 90.f, 20.f));

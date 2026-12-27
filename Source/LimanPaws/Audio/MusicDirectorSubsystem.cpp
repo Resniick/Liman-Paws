@@ -36,8 +36,8 @@ void UMusicDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		this, &UMusicDirectorSubsystem::HandleMissionChanged);
 	StandoffHandle = Collection.InitializeDependency<UGameEventSubsystem>()->Subscribe(FGameplayTag::RequestGameplayTag(TEXT("World.Event.Standoff")),
 		FOnLimanEvent::FDelegate::CreateUObject(this, &UMusicDirectorSubsystem::HandleStandoff));
-	ClubHandle = Collection.InitializeDependency<UGameEventSubsystem>()->Subscribe(LimanTags::World_Event_Club,
-		FOnLimanEvent::FDelegate::CreateUObject(this, &UMusicDirectorSubsystem::HandleClub));
+	OtherMusicHandle = Collection.InitializeDependency<UGameEventSubsystem>()->Subscribe(LimanTags::World_Event_OtherMusic,
+		FOnLimanEvent::FDelegate::CreateUObject(this, &UMusicDirectorSubsystem::HandleOtherMusic));
 }
 
 void UMusicDirectorSubsystem::Deinitialize()
@@ -49,7 +49,7 @@ void UMusicDirectorSubsystem::Deinitialize()
 	if (UGameEventSubsystem* Events = GetGameInstance()->GetSubsystem<UGameEventSubsystem>())
 	{
 		Events->Unsubscribe(StandoffHandle);
-		Events->Unsubscribe(ClubHandle);
+		Events->Unsubscribe(OtherMusicHandle);
 	}
 	for (UAudioComponent* Player : { AmbientPlayer.Get(), CombatPlayer.Get(), TensionPlayer.Get() })
 	{
@@ -116,7 +116,7 @@ int32 UMusicDirectorSubsystem::PickNextTrack(int32 Count, int32 Last, FRandomStr
 FMusicPlan UMusicDirectorSubsystem::ResolveMood(FGameplayTag Mood, int32 CombatTrackCount)
 {
 	FMusicPlan Plan;
-	if (Mood.MatchesTag(LimanTags::Music_Mood_Club))
+	if (Mood.MatchesTag(LimanTags::Music_Mood_Elsewhere))
 	{
 		Plan.AmbientVolume = 0.f;
 	}
@@ -210,12 +210,12 @@ void UMusicDirectorSubsystem::HandleMissionChanged(FGameplayTag Mission, EMissio
 	const UMissionSubsystem* Missions = GetGameInstance()->GetSubsystem<UMissionSubsystem>();
 	const UMissionDataAsset* Focused = Missions->GetActiveData(Missions->GetFocusedMission());
 	const FGameplayTag Asked = Focused && Focused->MusicMood.IsValid() ? Focused->MusicMood : LimanTags::Music_Mood_Ambient.GetTag();
-	SetMood(bAtTheClub ? LimanTags::Music_Mood_Club.GetTag() : bStandoff ? LimanTags::Music_Mood_Combat.GetTag() : Asked);
+	SetMood(bOtherMusic ? LimanTags::Music_Mood_Elsewhere.GetTag() : bStandoff ? LimanTags::Music_Mood_Combat.GetTag() : Asked);
 }
 
-void UMusicDirectorSubsystem::HandleClub(const FLimanGameEvent& Event)
+void UMusicDirectorSubsystem::HandleOtherMusic(const FLimanGameEvent& Event)
 {
-	bAtTheClub = Event.Tag == LimanTags::World_Event_Club_Entered;
+	bOtherMusic = Event.Tag == LimanTags::World_Event_OtherMusic_Began;
 	HandleMissionChanged(FGameplayTag(), EMissionStatus());
 }
 

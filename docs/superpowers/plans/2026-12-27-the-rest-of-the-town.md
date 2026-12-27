@@ -19,5 +19,5 @@ file.
 - [x] 10. The tram
 - [x] 11. The house with the open window
 - [x] 12. The cats' nightclub and its music
-- [ ] 13. The highway, the car, the city, pop on the radio
+- [x] 13. The highway, the car, the city, pop on the radio
 - [ ] 14. Map, README, roadmap, version 1.0, package and check

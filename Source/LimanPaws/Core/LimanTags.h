@@ -26,9 +26,9 @@ namespace LimanTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Standoff_Began);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Standoff_Over);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Chess_Won);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Club);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Club_Entered);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Club_Left);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_OtherMusic);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_OtherMusic_Began);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_OtherMusic_Over);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Cone_Caught);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Caught_Fish);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(World_Event_Feather_Quay);
@@ -39,5 +39,5 @@ namespace LimanTags
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Ambient);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Combat);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Club); // Someone else's music: the town's is silent.
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Music_Mood_Elsewhere); // Someone else's music: the town's is silent.
 }

@@ -32,6 +32,8 @@ SOUTH = 11200                  # and to the south, past the river and the beach
 RIVER = (-6750, -6250)         # from which y to which
 FAR = 15900                    # as far inland as one can walk
 PEAK = (12500, 3500)           # the middle of the mountain
+HIGHWAY = 16500                # the road to the city, inland of everything
+CITY = (14000, 20000, 24000, 33000)   # from which x to which, and y
 CAPE = -6                                                             # so that its foot is just under the flat bottom of the sea
 HILLS = ((24000, -9000, 0, 3.6), (26000, 8000, 20, 4.2), (5500, -15500, 80, 3.0), (6500, 16000, 100, 3.1), (-42000, -26000, 60, 4.5), (-52000, 21000, 110, 5.0))
 
@@ -186,11 +188,18 @@ def land():
     for name, value in dict(cast_shadow=False, affect_distance_field_lighting=False, bounds_scale=1.01).items():
         sea.set_editor_property(name, value)
 
-    invisible_wall((FAR - 1550) / 2, -SOUTH - 50, FAR + 1550, 100)
+    east, (cx0, cx1, cy0, cy1) = HIGHWAY + 800, CITY
+    invisible_wall((east - 1550) / 2, -SOUTH - 50, east + 1550, 100)
     invisible_wall(3975, EDGE + 50, 11050, 100)
     invisible_wall((9500 + FAR) / 2, 7250, FAR - 9500, 100)
     invisible_wall(9500, 6650, 100, 1300)
-    invisible_wall(FAR + 50, (7300 - SOUTH) / 2, 100, 7300 + SOUTH)
+    invisible_wall(FAR - 50, (7300 + cy0) / 2, 100, cy0 - 7300)        # the road runs on alone, up to the city
+    invisible_wall(east + 50, (cy0 - SOUTH) / 2, 100, cy0 + SOUTH)
+    invisible_wall((cx0 + FAR) / 2, cy0 - 50, FAR - cx0, 100)
+    invisible_wall((east + cx1) / 2, cy0 - 50, cx1 - east, 100)
+    invisible_wall(cx0 - 50, (cy0 + cy1) / 2, 100, cy1 - cy0)
+    invisible_wall(cx1 + 50, (cy0 + cy1) / 2, 100, cy1 - cy0)
+    invisible_wall((cx0 + cx1) / 2, cy1 + 50, cx1 - cx0, 100)
 
 
 WALLS, LANE = [], []                                                  # where houses stand: x, and from which y to which; those with shops on the lane
@@ -791,6 +800,30 @@ def night_club():
     cat("DJ", 455, 315, 56, 135, 0, 1.3, 1, disc=True)
 
 
+def driving():
+    """The road, the car beside it, and the city it leads to."""
+    cx0, cx1, cy0, cy1 = CITY
+    ground(FAR, HIGHWAY + 800, -SOUTH, cy0, TERRACE, 800, "#a9b86e")
+    ground(cx0, cx1, cy0, cy1, TERRACE, 800, "#fff4e4", SCALES)
+    put("Highway", 0, 0, TERRACE, folder="Road").static_mesh_component.set_collision_profile_name("NoCollision")
+    car = spawn(unreal.Car, HIGHWAY - 260, 200, TERRACE + 44, 90, folder="Road")
+    car.get_editor_property("body").set_static_mesh(piece("Car"))
+    car.get_editor_property("body").set_editor_property("relative_location", unreal.Vector(0, 0, -44))
+    car.set_editor_property("song", unreal.load_asset("/Game/Audio/Music/Radio/SW_WindowDown"))
+    dice = random.Random(77)
+    for side, x in ((-1, HIGHWAY - 1400), (1, HIGHWAY + 1600)):
+        y = cy0 + 800
+        while y < cy1 - 800:
+            for row in range(2):
+                kind = dice.choice(("CityLow", "CityMid", "CityTall") if row else ("CityLow", "CityLow", "CityMid"))
+                put(kind, x + side * row * 1500 + dice.uniform(-120, 120), y + dice.uniform(-100, 100), TERRACE, yaw=dice.choice((0, 90, 180, 270)), folder="City")
+            y += dice.uniform(1300, 1700)
+    for y in range(-9000, cy1 - 500, 2000):
+        put("Lamp", HIGHWAY + 640, y, TERRACE, scale=(1.6, 1.6, 1.6), folder="Road")
+    for y in range(cy0 + 500, cy1 - 500, 900):
+        put("Palm", HIGHWAY - 700, y, TERRACE - 2, yaw=y % 360, folder="Road")
+
+
 def beach_life():
     """People lying on towels under parasols, and gulls on the sand and the quay."""
     for name, x, y, yaw, dye in (("Elif", -150, -7500, 6, "#e05463"), ("Yusuf", -260, -8150, -12, "#56b8d8"), ("Zeynep", 120, -9100, 15, "#e0bc43"), ("Deniz", -380, -9900, -5, "#5bc875")):
@@ -1030,6 +1063,7 @@ beach_life()
 tram_line()
 open_house()
 night_club()
+driving()
 kaptan()
 sunny_spots()
 mice()
