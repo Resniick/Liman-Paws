@@ -8,9 +8,12 @@ reason, own a hang glider.
 
 ![A tabby cat on the pier of a sunny harbor town, with fishing boats and palms](docs/pictures/pier.jpg)
 
-| ![Umbrellas in every color hang over the bazaar](docs/pictures/town.jpg) | ![The low sun blazes in the sea](docs/pictures/waves.jpg) |
+| ![Umbrellas in every color hang over the bazaar](docs/pictures/town.jpg) | ![Glass towers across the bay](docs/pictures/city.jpg) |
 |---|---|
-| ![Someone crouches to pet the cat](docs/pictures/petting.jpg) | ![The map in the cat's book](docs/pictures/map.jpg) |
+| ![The cat at the edge of a sunny wood with a pond](docs/pictures/wood.jpg) | ![The cat leaves paw prints in the sand](docs/pictures/beach.jpg) |
+| ![The tram's stone bridge over the bay, with trucks on the road behind it](docs/pictures/bridge.jpg) | ![Someone crouches to pet the cat](docs/pictures/petting.jpg) |
+
+![The map in the cat's book](docs/pictures/map.jpg)
 
 **Status: 1.0.** A harbor town with dunes, a river, a wood full of animals, a mountain and an island, and across the bay a business district
 of glass towers; eight missions, most of them from an old cat who
@@ -66,7 +69,7 @@ window can stay black for up to half a minute while the game gets its graphics r
 | Drive a boat or car | W for more throttle, S to brake and reverse, A and D turn the wheel | Left stick |
 | Fly the glider | Run and jump to take off, from any ground. A and D lean into turns, W dives, S pulls up | The same, with the left stick |
 | Missions | Q | View |
-| Map | M | D-pad up |
+| Map (Enter or the mouse wheel shows the whole land) | M | D-pad up |
 | Pause | Esc | Menu |
 
 Start by talking to **Kaptan**, the old cat with one eye who sits on the quay. The town is voting on a house for its

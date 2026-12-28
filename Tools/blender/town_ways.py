@@ -145,6 +145,10 @@ def tunnel():
     sweep(b, "Trim", CONCRETE, way, [(-990, 25), (-HALF, 25), (-HALF, -2)])
     sweep(b, "Trim", CONCRETE, way, [(HALF, -2), (HALF, 25), (990, 25)])
     sweep(b, "Trim", CONCRETE, way, [(-MEDIAN, -2), (-MEDIAN, 17), (MEDIAN, 17), (MEDIAN, -2)])
+    for k, out in ((0, -1), (len(way.p) - 1, 1)):                      # the ends of the walkways and the strip, seen from outside
+        for left, right, high in ((-990, -HALF, 25), (HALF, 990, 25), (-MEDIAN, MEDIAN, 17)):
+            q = [way.at(k, left, -2), way.at(k, right, -2), way.at(k, right, high), way.at(k, left, high)]
+            b.add("Trim", CONCRETE, q, [way.ahead[k] * out] * 4, np.array([(left, -2), (right, -2), (right, high), (left, high)]) / 100, [(0, 1, 2, 3)])
     inner = [(-u, z) for u, z in TUBE]                                 # drawn the other way round, so that it faces in
     sweep(b, "Enamel", "#e9e2cf", way, [(984, 25), (984, 215)])
     sweep(b, "Enamel", "#e9e2cf", way, [(-984, 215), (-984, 25)])

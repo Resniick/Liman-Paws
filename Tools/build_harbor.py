@@ -59,7 +59,7 @@ MAP_MIDDLE, MAP_WIDTH = (6500, 15500), 57000   # both towns, and the bay between
 # Name, where, and whether it is written on the map of what is around the cat ("near"), of the whole land ("far") or on both.
 MAP_NAMES = [("The pier", -3750, -350, "near"), ("The bazaar", 1000, 3000, "near"), ("The square", 4050, 900, "near"), ("The tea garden", 3950, -2700, "near"), ("The quay", -750, 4300, "near"),
              ("The upper town", 7600, 6100, "near"), ("The avenue", 11250, 32000, "near"), ("The cat's square", 4600, 32900, "near"), ("The hotel", 5500, 28500, "near"), ("The old bridge", 9900, 17000, "near"),
-             ("The beach", 200, -8900, "near far"), ("The wood", 8200, -5200, "near far"), ("The mountain", 12500, 3500, "near far"), ("The island", -9300, -4000, "near far"), ("The harbor", 2600, 500, "far"),
+             ("The beach", 200, -8900, "near far"), ("The wood", 8200, -5200, "near far"), ("The mountain", 12500, 3500, "near far"), ("The island", -9300, -4000, "near far"), ("The harbor", -3600, 6200, "far"),
              ("The bay", 3000, 17500, "near far"), ("The city", 8000, 34500, "far")]
 
 
@@ -981,7 +981,7 @@ def driving():
     dice, green = random.Random(5), []
     for s in range(900, int(ROAD_LONG[-1]) - 600, 1000):
         x, y, z, yaw = beside_the_road(s, 0, 14)
-        if (s - 900) % 3000 == 0:
+        if (s - 900) % 3000 == 0 and 2500 < s < ROAD_LONG[-1] - 2500:  # none in front of the names over the tunnels
             put("RoadLamp", x, y, z, yaw=yaw, folder="Road")
         else:
             green += [(x + dice.uniform(-15, 15), y + d, z, dice.uniform(0.55, 0.85), None) for d in (-250, 0, 250)]

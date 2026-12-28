@@ -81,14 +81,14 @@ drop = look("Drop", "return Alpha * smoothstep(1, 0.86, Far) * lerp(0.62, 1, Far
 # Water torn into a white sheet, as a wave throws it up.
 sheet = look("Sheet", "return Alpha * smoothstep(1, 0.45, Far + (Wave.g - 0.5) * 0.5) * saturate(Wave.r * 1.7 - 0.45 * (1 - Alpha) + 0.25 * Wave.b);",
              "return lerp(float3(0.30, 0.85, 0.90), float3(1.0, 0.98, 0.94) * 1.7, saturate(Wave.r * 1.2 + 0.25)) + float3(1, 0.85, 0.6) * 0.9 * pow(saturate(dot(-Eye, Sun)), 3);", grain=0.55, texture="T_Foam", fade=12.0)
-foam = look("Foam", "return Alpha * smoothstep(1, 0.4, Far + (Wave.g - 0.5) * 0.7) * saturate(0.12 + 1.2 * Wave.r + 0.2 * Wave.g);", "return float3(0.95, 0.98, 0.97) * 1.5;", grain=0.30, floats=True, texture="T_Foam")
+foam = look("Foam", "return Alpha * smoothstep(1, 0.4, Far + (Wave.g - 0.5) * 0.7) * saturate(0.12 + 1.2 * Wave.r + 0.2 * Wave.g);", "return float3(0.95, 0.98, 0.97) * 1.5;", grain=0.30, floats=True, texture="T_Foam", fade=7.0)
 bubble = look("Bubble", "return Alpha * smoothstep(1, 0.9, Far) * saturate(0.16 + pow(Far, 4) + 1.6 * smoothstep(0.32, 0.12, length(From - float2(-0.35, -0.38))));", "return float3(0.75, 1.0, 1.0) * 1.1;")
 ring = look("Ring", """
     float wide = 0.055 + 0.05 * (1 - Alpha);
     float line_ = exp(-pow((Far - 0.82) / wide, 2)) + 0.45 * exp(-pow((Far - 0.58) / wide, 2));
     return saturate(line_ * Alpha * (0.70 + 0.6 * Wave.b));""", """
     float lit = 0.5 + 0.5 * dot(normalize(From + 0.001), normalize(Sun.xy + 0.001));
-    return lerp(float3(0.10, 0.50, 0.55), float3(1.0, 0.96, 0.86) * 2.0, lit);""", grain=1.1, floats=True)
+    return lerp(float3(0.10, 0.50, 0.55), float3(1.0, 0.96, 0.86) * 2.0, lit);""", grain=1.1, floats=True, fade=7.0)
 mist = look("Mist", "return Alpha * pow(saturate(1 - Far), 1.4) * (0.45 + 1.1 * Wave.b);",
             "return float3(0.95, 0.97, 0.98) * 1.35 + float3(1, 0.85, 0.62) * 1.5 * pow(saturate(dot(-Eye, Sun)), 4);", fade=45.0)
 petal = look("Petal", "float2 q = From * float2(1.25, 1); return Alpha * smoothstep(1, 0.88, length(q) + 0.30 * saturate(q.y) * abs(q.x)) * step(0.1, 1 - abs(q.x) * step(0.75, q.y));",
@@ -137,10 +137,10 @@ system("NS_Splash",
              "Particles.SpriteSize": "Particles.SpriteSize + float2(1, 1) * 17 * Engine.DeltaTime",
              "Particles.Color": "float4(Particles.Color.rgb, 0.85 * saturate(Particles.NormalizedAge * 14) * pow(1 - Particles.NormalizedAge, 1.3))"},
             burst=18, seconds=0.2, flat=True, together=True, reach=unreal.Vector(220, 220, 60)),
-       # Rings, one after the other, wider and fainter.
-       kind("Rings", ring, {"Particles.Turn": "rand(6.2832)", "Particles.Lifetime": "2.4", "Particles.Position": "float3(0, 0, 3.4)", "Particles.SpriteSize": "float2(14, 14)",
+       # Rings, one after the other, wider and fainter. Only their corners follow the sea, so they stay smaller than its waves.
+       kind("Rings", ring, {"Particles.Turn": "rand(6.2832)", "Particles.Lifetime": "2.1", "Particles.Position": "float3(0, 0, 3.4)", "Particles.SpriteSize": "float2(14, 14)",
                             "Particles.Color": WHITE.format("0"), **FLAT},
-            {"Particles.SpriteSize": "float2(1, 1) * (14 + 330 * pow(Particles.NormalizedAge, 0.72))",
+            {"Particles.SpriteSize": "float2(1, 1) * (14 + 190 * pow(Particles.NormalizedAge, 0.72))",
              "Particles.Color": "float4(Particles.Color.rgb, 0.8 * saturate(Particles.NormalizedAge * 10) * pow(1 - Particles.NormalizedAge, 1.6))"},
             rate=4.5, seconds=1.0, flat=True, together=True, reach=unreal.Vector(260, 260, 60)))
 

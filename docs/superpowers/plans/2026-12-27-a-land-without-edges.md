@@ -18,8 +18,8 @@ and a push.
   - [x] The map in the book shows both towns, at two scales
   - [x] Documents
   - [x] Speed check (numbers in `VISUAL_STYLE.md`)
-  - [ ] Look at the whole map and the gallery once more: the land from above at its old edges, tunnel mouths, a tram on the bay bridge, the steps
+  - [x] Look at the whole map and the gallery once more: the land from above at its old edges, tunnel mouths, a tram on the bay bridge, the steps
         into the sea in the city, the rim of the chess board
-  - [ ] New pictures for the README: the city, the wood, the beach, and the map
-  - [ ] `Tools/build.ps1 -Merged` and `-Target LimanPaws -Configuration Shipping`
+  - [x] New pictures for the README: the city, the wood, the beach, and the map
+  - [x] `Tools/build.ps1 -Merged` and `-Target LimanPaws -Configuration Shipping`
   - [ ] `Tools/package.ps1 -Zip`, then a report to the author with guesses and what to try
