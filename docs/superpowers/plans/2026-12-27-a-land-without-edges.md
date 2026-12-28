@@ -14,7 +14,7 @@ and a push.
 - [x] 9. The wood: trees, undergrowth, animals (item 4)
 - [x] 10. The beach: what lies on it, and paw prints (item 1)
 - [x] 11. Swimming: pose, diving, what there is to see (item 2)
-- [ ] 12. Map, documents, speed check, package
+- [x] 12. Map, documents, speed check, package
   - [x] The map in the book shows both towns, at two scales
   - [x] Documents
   - [x] Speed check (numbers in `VISUAL_STYLE.md`)
@@ -22,4 +22,4 @@ and a push.
         into the sea in the city, the rim of the chess board
   - [x] New pictures for the README: the city, the wood, the beach, and the map
   - [x] `Tools/build.ps1 -Merged` and `-Target LimanPaws -Configuration Shipping`
-  - [ ] `Tools/package.ps1 -Zip`, then a report to the author with guesses and what to try
+  - [x] `Tools/package.ps1 -Zip`, then a report to the author with guesses and what to try
